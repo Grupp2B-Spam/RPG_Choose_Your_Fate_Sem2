@@ -11,9 +11,11 @@ mvn -f microservices/accountManager/pom.xml clean verify
 docker compose up --build -d keycloak account-manager
 ```
 
-Keycloak starts in development mode at `http://localhost:8082`. For a new Keycloak data volume, set `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD` in your shell before starting Compose to create the initial admin. Use credentials unique to your local environment. The root Compose file imports the `choose-your-fate` realm on first start and persists it in `keycloak-data`. Keycloak skips the import when the realm already exists.
+Keycloak starts in development mode at `http://localhost:8082`. For a new Keycloak data volume, set `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD` in your shell before starting Compose to create the initial admin. Use credentials unique to your local environment. The root Compose file imports the `choose-your-fate` realm on first start and persists it in `keycloak-data`. Keycloak skips the import when the realm already exists. For an existing realm, add `http://localhost:5173/` under **Clients → choose-your-fate-web → Valid post logout redirect URIs** so the sign-out button can return to the app.
 
-In the Keycloak admin console, create a test user in the `choose-your-fate` realm and set its password. The imported public client `choose-your-fate-web` allows Authorization Code with PKCE (S256). Its registered callback is `http://localhost:5173/auth/callback`. Use a client that handles that callback to sign in and obtain an access token. The project frontend still needs this client integration.
+In the Keycloak admin console, create a test user in the `choose-your-fate` realm and set its password. Start the frontend from its directory with `npm ci` and `npm run dev`, or start the Compose frontend from the repository root with `docker compose up --build -d frontend`. Open `http://localhost:5173` and choose **Sign in with Keycloak**. After sign-in, `/auth/callback` exchanges the authorization code using PKCE and displays the identity returned by AccountManager. Use `localhost` in the browser so the origin matches the registered client.
+
+The frontend keeps Keycloak tokens in memory. Vite and the Docker frontend proxy `/api/accounts/me` to AccountManager on the browser's own origin. The existing game login still handles character and gameplay routes.
 
 | Setting | Local value |
 | --- | --- |
@@ -38,6 +40,6 @@ The included Keycloak configuration is for local development. A deployed provide
 
 ## Remaining integration
 
-- Connect the frontend to Keycloak using Authorization Code with PKCE and route AccountManager traffic through the gateway.
+- Route the new AccountManager endpoint through the gateway when it is available, and switch game login after the gameplay services accept Keycloak tokens.
 - Add AccountManager's profile database and map existing account IDs to Keycloak identities before migrating ownership checks.
 - Move RecapManager and other services to provider JWKS after deciding their audience and role mapping. RecapManager currently uses the PEM-based configuration and role claims from its existing setup.

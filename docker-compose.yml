@@ -34,6 +34,7 @@ services:
       context: ./choose-your-fate-frontend
       args:
         VITE_API_URL: http://localhost:8080/
+        VITE_KEYCLOAK_URL: "${OIDC_BASE_URL:-http://localhost:8082}"
     ports:
       - "5173:80"
 
