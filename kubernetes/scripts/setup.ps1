@@ -12,10 +12,6 @@
     regenerating one against an existing volume locks the service out of its own
     database, with an error that looks nothing like the cause.
 
-.PARAMETER WithKeda
-    Also install KEDA. Nothing in this tree uses it yet; it is the autoscaler the
-    serverless text-to-speech work and the scene indexer will need.
-
 .PARAMETER WithDashboard
     Also install the Kubernetes Dashboard, a read-only web UI. Off by default:
     five more containers for a view Lens already gives.
@@ -28,7 +24,6 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$WithKeda,
     [switch]$WithDashboard
 )
 
@@ -160,6 +155,19 @@ Invoke-Kubectl @('apply', '-f', (Join-Path $PSScriptRoot '..\00-namespace\namesp
 # with no port and no tunnel.
 Write-Step "Installing ingress-nginx ($IngressVersion)"
 $ingressUrl = "https://raw.githubusercontent.com/kubernetes/ingress-nginx/$IngressVersion/deploy/static/provider/cloud/deploy.yaml"
+
+# The manifest contains two one-shot Jobs that generate the admission webhook's
+# certificate. A finished Job's spec is immutable, so applying the manifest a
+# second time -- while those Jobs still exist -- is rejected with
+# "The request is invalid: the server rejected our request due to an error in
+# our request", which names nothing and explains less.
+#
+# They have already done their work by then, and the apply recreates them, so
+# removing them first is what makes this script safe to re-run. Whether that
+# apply happens to land before or after the Jobs' own TTL deletes them is not a
+# good thing to depend on.
+Invoke-Quietly { kubectl delete job --namespace ingress-nginx --selector app.kubernetes.io/component=admission-webhook --ignore-not-found } | Out-Null
+
 Invoke-Kubectl @('apply', '-f', $ingressUrl) 'installing ingress-nginx'
 
 # --enable-metrics is off by default in this controller version, and port 10254
@@ -169,13 +177,32 @@ Invoke-Kubectl @('apply', '-f', $ingressUrl) 'installing ingress-nginx'
 # Patched rather than edited into the upstream manifest, which is applied from a
 # pinned URL. Done before the readiness wait, so the controller starts once with
 # the flag instead of being restarted into it.
+#
+# It has to run after every apply, not once at install time. A client-side apply
+# reconciles against its own last-applied annotation, which knows nothing about
+# an argument added afterwards, so each re-run of the apply above strips the flag
+# back out. Re-adding it here is what makes this converge rather than oscillate.
+# It is also why autoscaling quietly stops working if someone applies the
+# ingress manifest by hand without running this script afterwards.
 $controllerArgs = kubectl get deployment ingress-nginx-controller --namespace ingress-nginx `
     -o jsonpath='{.spec.template.spec.containers[0].args}' 2>$null
 if ($controllerArgs -and $controllerArgs -notmatch '--enable-metrics') {
-    $patch = '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--enable-metrics=true"}]'
-    Invoke-Kubectl @('patch', 'deployment', 'ingress-nginx-controller', '--namespace', 'ingress-nginx',
-        '--type=json', '-p', $patch) 'enabling controller metrics'
-    Write-Ok 'metrics enabled on the controller'
+    # --patch-file, not -p. Windows PowerShell strips the embedded double quotes
+    # when it builds a native command line, so a JSON patch passed inline
+    # arrives at kubectl as invalid JSON and comes back as "The request is
+    # invalid: the server rejected our request due to an error in our request"
+    # -- which names neither the field nor the reason. A file never touches the
+    # command line. Same trap as the jsonpath queries in verify.ps1.
+    $patchFile = Join-Path ([System.IO.Path]::GetTempPath()) 'cyf-ingress-metrics-patch.json'
+    $patchJson = '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--enable-metrics=true"}]'
+    [System.IO.File]::WriteAllText($patchFile, $patchJson, (New-Object System.Text.UTF8Encoding $false))
+    try {
+        Invoke-Kubectl @('patch', 'deployment', 'ingress-nginx-controller', '--namespace', 'ingress-nginx',
+            '--type=json', "--patch-file=$patchFile") 'enabling controller metrics'
+        Write-Ok 'metrics enabled on the controller'
+    } finally {
+        Remove-Item -LiteralPath $patchFile -Force -ErrorAction SilentlyContinue
+    }
 } else {
     Write-Kept 'controller metrics already enabled'
 }
@@ -415,24 +442,26 @@ Set-SqlConfigMap -Name 'character-vault-init' -KeyName '01_create_schema.sql' `
     -SourcePath (Join-Path $RepoRoot 'microservices\character-manager-service\character-vault\01_create_schema.sql')
 
 # ---------------------------------------------------------------------------
-# 6. KEDA, on request
+# 6. KEDA
 # ---------------------------------------------------------------------------
-if ($WithKeda) {
-    Write-Step "Installing KEDA ($KedaVersion)"
-    $kedaPlain = $KedaVersion.TrimStart('v')
-    $kedaUrl = "https://github.com/kedacore/keda/releases/download/$KedaVersion/keda-$kedaPlain.yaml"
-    # Server-side apply: the KEDA CRDs have annotations too large for client-side
-    # apply.
-    Invoke-Kubectl @('apply', '--server-side', '-f', $kedaUrl) 'installing KEDA'
-    kubectl wait --namespace keda --for=condition=Available deployment --all --timeout=300s
-    if ($LASTEXITCODE -ne 0) {
-        Write-Note 'KEDA did not become available in time. Look at:  kubectl -n keda get pods'
-    } else {
-        Write-Ok 'KEDA is ready. Nothing in this tree uses it yet.'
-    }
+# No longer optional. kubernetes/ now contains ScaledObjects, and a ScaledObject
+# is a custom resource -- without KEDA's CRDs installed first, deploy.ps1 fails
+# on a kind the cluster has never heard of.
+#
+# This is the one ordering dependency in the whole setup that a readiness probe
+# cannot solve, because it is not about a service being slow to start. The API
+# has to know the type before the object can exist.
+Write-Step "Installing KEDA ($KedaVersion)"
+$kedaPlain = $KedaVersion.TrimStart('v')
+$kedaUrl = "https://github.com/kedacore/keda/releases/download/$KedaVersion/keda-$kedaPlain.yaml"
+# Server-side apply: the KEDA CRDs have annotations too large for client-side
+# apply.
+Invoke-Kubectl @('apply', '--server-side', '-f', $kedaUrl) 'installing KEDA'
+kubectl wait --namespace keda --for=condition=Available deployment --all --timeout=300s
+if ($LASTEXITCODE -ne 0) {
+    Write-Note 'KEDA did not become available in time. Look at:  kubectl -n keda get pods'
 } else {
-    Write-Host ''
-    Write-Host '    KEDA was not installed. Add -WithKeda when the first ScaledObject needs it.' -ForegroundColor DarkGray
+    Write-Ok 'KEDA is ready'
 }
 
 # ---------------------------------------------------------------------------

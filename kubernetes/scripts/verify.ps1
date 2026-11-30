@@ -14,10 +14,16 @@
                                 contract says it should have
         4  Readiness is real    take RabbitMQ away and watch readiness fall
                                 while liveness holds
+        5  Autoscaling wiring   the chain from the gateway's counter through
+                                Prometheus to KEDA actually carries a number
 
     Check 4 stops the broker for about a minute and then puts it back. It is the
     only one that proves the probes are wired to anything, which is why it is on
     by default. Use -SkipDisruptive to leave the broker alone.
+
+    Check 5 does not generate load -- it checks that every link in the chain is
+    connected and carrying a value, which is where autoscaling fails silently.
+    To watch it actually scale, use loadtest.ps1.
 
 .PARAMETER SkipDisruptive
     Skip check 4, which scales RabbitMQ to zero and back.
@@ -296,6 +302,102 @@ if ($SkipDisruptive) {
         } else {
             Write-Fail 'readiness did not recover. Look at the pod logs.'
         }
+    }
+}
+
+# ===========================================================================
+# 5. Autoscaling: is the chain connected?
+# ===========================================================================
+# Autoscaling fails quietly. Every link can be healthy on its own while the
+# chain carries nothing: Prometheus scrapes successfully but the query matches
+# no series, or KEDA reads a metric that is always zero. In every one of those
+# cases the pods look fine, the ScaledObject says Ready, and the service simply
+# never scales.
+#
+# So this walks the chain and insists on a number at the end of it:
+#
+#   gateway counter  ->  Prometheus  ->  KEDA  ->  HPA
+#
+# Checks 1 and 1b above have already put traffic through the gateway, which is
+# what gives the query something to match.
+Write-Check '5. Autoscaling wiring'
+
+function Invoke-PromQuery {
+    <#
+        Reaches Prometheus through the API server's service proxy rather than a
+        port-forward or a throwaway curl pod -- no extra process, no extra
+        image, and it works the same from any machine with a kubeconfig.
+
+        The query is URL-encoded, which also keeps its double quotes off the
+        command line. Windows PowerShell eats embedded quotes when it builds a
+        native command, and a PromQL query is almost entirely quotes.
+    #>
+    param([string]$Query)
+    $encoded = [uri]::EscapeDataString($Query)
+    $path = "/api/v1/namespaces/$Namespace/services/prometheus:9090/proxy/api/v1/query?query=$encoded"
+    $raw = kubectl get --raw $path 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $raw) { return $null }
+    try { return ($raw | ConvertFrom-Json) } catch { return $null }
+}
+
+$scaledObjects = kubectl get scaledobject -n $Namespace -o json 2>$null | ConvertFrom-Json
+if (-not $scaledObjects -or $scaledObjects.items.Count -eq 0) {
+    Write-Fail 'no ScaledObjects found. KEDA may not be installed: setup.ps1 -WithKeda'
+} else {
+    $notReady = @()
+    foreach ($so in $scaledObjects.items) {
+        $ready = ($so.status.conditions | Where-Object { $_.type -eq 'Ready' }).status
+        if ($ready -ne 'True') { $notReady += $so.metadata.name }
+    }
+    if ($notReady.Count -eq 0) {
+        Write-Pass "$($scaledObjects.items.Count) ScaledObject(s), all Ready"
+        foreach ($so in $scaledObjects.items) {
+            Write-Info ("{0}: {1} to {2} replicas" -f $so.metadata.name, $so.spec.minReplicaCount, $so.spec.maxReplicaCount)
+        }
+    } else {
+        Write-Fail "ScaledObject(s) not ready: $($notReady -join ', ')"
+    }
+
+    # The link that breaks silently. If the scrape config labels its targets
+    # "namespace" or "service", Prometheus keeps the target's value and renames
+    # the metric's own to exported_namespace -- and this query, which is the one
+    # in the ScaledObject, matches nothing at all. No error, no warning, just an
+    # autoscaler that reads zero for ever.
+    $query = 'count(nginx_ingress_controller_requests{namespace="' + $Namespace + '",service="scene-manager"})'
+    $result = Invoke-PromQuery $query
+    if (-not $result) {
+        Write-Fail 'Prometheus did not answer. Is the prometheus pod running?'
+    } elseif ($result.status -ne 'success') {
+        Write-Fail "Prometheus rejected the query: $($result.error)"
+    } elseif (-not $result.data.result -or $result.data.result.Count -eq 0) {
+        Write-Fail 'the gateway metric has no series matching the labels the ScaledObject queries on'
+        Write-Info 'Most likely the scrape config overwrote the metric namespace/service labels.'
+        Write-Info 'Check for exported_namespace with:'
+        Write-Info '  kubectl -n choose-your-fate port-forward svc/prometheus 9090:9090'
+        Write-Info '  then query  nginx_ingress_controller_requests  in the browser'
+    } else {
+        Write-Pass "Prometheus has the gateway's request counter, labelled as the ScaledObject expects"
+        Write-Info "series matching namespace=$Namespace, service=scene-manager: $($result.data.result[0].value[1])"
+    }
+
+    # KEDA publishes what it read as an external metric, and the HPA shows it.
+    # "<unknown>" here means KEDA has not managed to get a number yet, which is
+    # what a wrong serverAddress or an unreachable Prometheus looks like.
+    $hpas = kubectl get hpa -n $Namespace -o json 2>$null | ConvertFrom-Json
+    $withValue = @($hpas.items | Where-Object { $_.status.currentMetrics })
+    if ($withValue.Count -gt 0) {
+        Write-Pass "KEDA is delivering a value to $($withValue.Count) of $($hpas.items.Count) HPA(s)"
+        foreach ($h in $hpas.items) {
+            $cur = $h.status.currentMetrics.external.current.averageValue
+            if (-not $cur) { $cur = 'none yet' }
+            Write-Info ("{0}: current {1}, replicas {2}" -f $h.metadata.name, $cur, $h.status.currentReplicas)
+        }
+        Write-Info 'A value of 0 is correct when nothing is sending traffic. What matters'
+        Write-Info 'is that a number arrives at all -- that is the whole chain working.'
+        Write-Info 'To watch it scale:  .\kubernetes\scripts\loadtest.ps1'
+    } else {
+        Write-Fail 'no HPA has a metric value yet. KEDA cannot read Prometheus.'
+        Write-Info 'Look at:  kubectl -n keda logs deploy/keda-operator --tail=50'
     }
 }
 

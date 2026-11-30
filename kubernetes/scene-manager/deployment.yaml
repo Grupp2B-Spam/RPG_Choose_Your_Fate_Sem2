@@ -4,9 +4,14 @@
 # connects as the "manager" user, which the database grants read only, so the
 # query side cannot write the model it reads.
 #
-# replicas: 2 because a player hits this on every scene and it is stateless. It
-# is also where an HPA would go, scaling on request rate rather than the
-# indexer's queue depth.
+# There is deliberately no replicas field. The ScaledObject next to this file
+# owns the replica count, and leaving a number here would make every
+# "kubectl apply" reset what the autoscaler had decided -- scaling the service
+# back down mid-load, with nothing in the logs to explain it.
+#
+# The floor is minReplicaCount: 2 in that file, which is where the old
+# "replicas: 2" went: a player hits this on every scene, so it should not drop
+# to a single pod.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,7 +22,6 @@ metadata:
     app.kubernetes.io/component: service
     app.kubernetes.io/part-of: choose-your-fate
 spec:
-  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: scene-manager

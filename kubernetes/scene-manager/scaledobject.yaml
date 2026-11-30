@@ -1,0 +1,68 @@
+# Autoscaling for the read side of the scene model.
+#
+# The signal is request rate measured at the gateway, not CPU. Three reasons,
+# in order of how much they mattered:
+#
+#   1. It measures demand, not a symptom. This service spends its time waiting
+#      on MongoDB, so requests queue up long before CPU moves. CPU would react
+#      late, or not at all.
+#   2. It needs no change to anyone's code. The gateway already counts every
+#      request by backend service; adding a service to this scheme is a
+#      manifest, not a pull request against someone else's repository.
+#   3. CPU scaling would need metrics-server, which on Docker Desktop requires
+#      turning off a certificate check. This route avoids that decision.
+#
+# Memory was never a candidate: a JVM takes heap and keeps it, so the number
+# plateaus near the limit regardless of load.
+#
+# This is not a rejection of CPU scaling in general. TextToSpeechManager, when
+# it exists, is genuinely CPU-bound and should scale on CPU or run as a
+# ScaledJob per message. The rule is to scale on the signal closest to the
+# work.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: scene-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: scene-manager
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  scaleTargetRef:
+    name: scene-manager
+  minReplicaCount: 2
+  maxReplicaCount: 5
+  # How often KEDA asks Prometheus. The default is 30s; 15s halves the time
+  # between load arriving and the first new pod being asked for, which matters
+  # more here than the negligible query cost.
+  pollingInterval: 15
+  # How long the metric must stay below the threshold before scaling down. The
+  # default is 300s, which is sensible in production and makes a demo look
+  # broken.
+  cooldownPeriod: 60
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          # The HPA's own stabilisation window, which is separate from
+          # cooldownPeriod above and also defaults to 300s. Both have to be
+          # lowered or scale-down still takes five minutes.
+          stabilizationWindowSeconds: 60
+        scaleUp:
+          stabilizationWindowSeconds: 0
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.choose-your-fate.svc.cluster.local:9090
+        # Requests per second currently routed to this service, from the
+        # gateway's own counter.
+        #
+        # The namespace and service labels here are the metric's own, meaning
+        # the backend the gateway routed to. They survive scraping only because
+        # the Prometheus config renames its target labels to scrape_namespace
+        # and scrape_target -- see kubernetes/prometheus/configmap.yaml.
+        query: |
+          sum(rate(nginx_ingress_controller_requests{namespace="choose-your-fate",service="scene-manager"}[1m]))
+        # One pod per 10 requests/second. KEDA divides the query result by this
+        # and rounds up, so 35 req/s asks for 4 pods.
+        threshold: "10"

@@ -69,11 +69,16 @@ password into its data directory the first time it starts, so regenerating one
 against an existing volume locks the service out of its own database, with an
 error that looks nothing like the cause.
 
-Two optional extras:
+It also installs **KEDA**, which is no longer optional: the tree contains
+ScaledObjects, and a ScaledObject is a custom resource. Without KEDA's CRDs in
+place first, `deploy.ps1` fails on a kind the cluster has never heard of. That
+is the one ordering dependency here that a readiness probe cannot solve — the
+API has to know the type before the object can exist.
+
+One optional extra:
 
 | Switch | What it adds |
 |---|---|
-| `-WithKeda` | KEDA. Nothing uses it yet; it is the autoscaler the serverless text-to-speech work will need. |
 | `-WithDashboard` | The Kubernetes Dashboard, a read-only web UI. Five containers in their own namespace. See **Looking at the cluster** below. |
 
 ### What `deploy.ps1` does
@@ -493,7 +498,7 @@ gave it time to finish.
 
 ## What verification actually proves
 
-`verify.ps1` runs four checks. What each one establishes:
+`verify.ps1` runs five checks. What each one establishes:
 
 **1 — Gateway routing.** `POST /admin/v1/test-events/scene-content` through the
 ingress returns `202`. One request confirms the ingress is listening on
@@ -520,18 +525,112 @@ Service endpoints, and the restart count should **not** change. That last part i
 what proves the broker is in readiness and not in liveness. RabbitMQ is then
 scaled back and readiness should recover on its own.
 
+**5 — Autoscaling wiring.** Walks the chain from the gateway's counter through
+Prometheus to KEDA and insists on a number arriving at the far end. It generates
+no load; `loadtest.ps1` does that. The point is that autoscaling fails *quietly* —
+every link can be healthy while the chain carries nothing, and the only symptom
+is a service that never scales. A current value of `0` is a pass when nothing is
+sending traffic. An empty query result is not.
+
+---
+
+## Autoscaling
+
+Two services scale automatically on how many requests the gateway is routing to
+them:
+
+| Service | Floor | Ceiling | Scales at |
+|---|---|---|---|
+| `scene-manager` | 2 | 5 | 10 requests/second per pod |
+| `character-manager` | 1 | 5 | 10 requests/second per pod |
+
+The chain is `gateway counter → Prometheus → KEDA → HorizontalPodAutoscaler`.
+KEDA runs a PromQL query every 15 seconds, divides the result by the threshold
+and rounds up.
+
+### Watching it work
+
+```powershell
+.\kubernetes\scripts\loadtest.ps1
+```
+
+Runs k6 in a container — nothing to install — and prints the replica count
+while the load runs. `-Service character-manager`, `-Rate 30` and `-Duration 2m`
+all work. A measured run against `scene-manager` at 45 requests/second:
+
+```
+   t=0s     load starts, 2 pods
+   t=86s    KEDA raises desired replicas 2 -> 5
+   t=225s   all 5 pods ready and serving
+   10668 requests, 0 failed, 0 rate-limited, p95 196ms
+```
+
+**The number that matters is 225, not 86.** Deciding to scale took 86 seconds;
+the capacity took another 139. That is Spring Boot starting — about 20 seconds
+of scheduling and init container, then a minute before the readiness probe
+passes.
+
+So autoscaling here does not rescue a sudden spike: by the time the pods are
+ready, a burst is over. It handles a *rising* load, which is what this system
+would actually see. It is also why `scene-manager` has a floor of 2 rather
+than 1.
+
+### Do not put `replicas` back
+
+`scene-manager`'s Deployment deliberately has no `replicas` field. Once a
+ScaledObject owns the count, a number there makes every `kubectl apply` reset
+what the autoscaler decided — scaling the service down mid-load with nothing in
+any log to explain it.
+
+### Why request rate and not CPU
+
+Short version, because it comes up:
+
+- **CPU measures a symptom.** These services wait on a database, so requests
+  queue long before CPU moves.
+- **Memory is worse.** A JVM takes heap and keeps it, so the number plateaus
+  near the limit whatever the load.
+- **This needs no change to anyone's code.** The gateway already counts every
+  request by backend service.
+- **CPU scaling would need `metrics-server`**, which on Docker Desktop means
+  turning off a certificate check — a decision the group has not taken.
+
+None of this says CPU is wrong in general. The rule is to scale on the signal
+closest to the work: request rate for HTTP services, queue depth for consumers,
+CPU for something genuinely CPU-bound like text-to-speech. KEDA does all three,
+so starting here locks nothing in.
+
+### The ceiling is the rate limit
+
+The public route group allows 50 requests/second per client IP, and a load
+generator is one client. At a threshold of 10 that is exactly 5 replicas, so the
+load test cannot demonstrate anything above its own ceiling. Real traffic from
+many clients would not hit that wall.
+
+Rate-limited requests are correctly not counted: the gateway's counter records
+the backend it routed to, and a rejected request was never routed anywhere.
+Autoscaling responds to work that arrived, not work that was turned away.
+
 ---
 
 ## Metrics: what is exposed, and what collects it
 
-**Nothing collects them.** There is no Prometheus, Grafana, Loki or Promtail in
-this cluster, whatever the architecture diagram says. What the cluster does is
-advertise where its numbers are, so whoever installs a collector does not have to
-go looking.
+There is **one Prometheus**, and it exists to feed the autoscaler. It is not the
+monitoring system: 10 second scrape interval, two hour retention, `emptyDir`
+storage, no Grafana, no Loki, no alerting. If the group builds real monitoring,
+this is the thing to replace, and the ScaledObjects only need their
+`serverAddress` repointed.
+
+Look at it with:
+
+```powershell
+kubectl -n choose-your-fate port-forward svc/prometheus 9090:9090
+```
 
 Two sources, both annotated with `prometheus.io/scrape`, `prometheus.io/port`
-and `prometheus.io/path` — the convention a plain Prometheus discovers targets
-by:
+and `prometheus.io/path` — the convention Prometheus discovers targets by, so
+adding a target is a change to that service's own manifest and not to a central
+list:
 
 | Source | Address | What it gives you |
 |---|---|---|
@@ -540,6 +639,23 @@ by:
 
 A Prometheus Operator install would want `ServiceMonitor` objects instead, which
 need a CRD this cluster does not have. The annotations work either way.
+
+### Never call a scrape label `namespace` or `service`
+
+This cost a debugging session and generalises. Prometheus attaches the
+*target's* labels to everything it scrapes, and when a target label collides
+with one the metric already has, the target's wins and the metric's own is
+renamed to `exported_<name>`.
+
+`nginx_ingress_controller_requests` carries `namespace` and `service` labels
+meaning the backend the gateway routed to — which is exactly what the autoscaler
+queries on. The obvious scrape config overwrites both, and then the query
+matches nothing at all: a valid query over a valid metric returning an empty
+result, with no error anywhere.
+
+The config in `kubernetes/prometheus/configmap.yaml` therefore calls its own
+labels `scrape_namespace` and `scrape_target`. Check 5 in `verify.ps1` exists to
+catch this exact failure.
 
 ### One thing to know about the gateway's metrics
 
@@ -617,9 +733,9 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
 
 ## Known gaps
 
-- **Nothing scrapes the metrics.** The gateway and the broker expose them; no
-  collector is installed. See above.
-- **No service exposes application metrics.** Missing Micrometer. See above.
+- **No service exposes application metrics.** Missing Micrometer. So the
+  autoscaler can see how much traffic a service receives, but nothing about what
+  happens inside it. See above.
 - **`metrics-server` is not installed**, so there are no CPU or memory numbers
   anywhere, including in Lens and the Dashboard. See above for why and how.
 - **`scene-indexer` has no probes.** No listening port to probe. See above.
@@ -637,11 +753,15 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
   rather than failing at call time with a connection error.
 - **StoryContentManager declares its exchange but no consumer queues on
   `main`.** The branch that declares the full topology is not merged.
-- **No monitoring.** Promtail, Loki, Grafana and Prometheus are on the
-  architecture diagram and in no part of this repository. Nothing here pretends
-  otherwise.
-- **No autoscaling.** No HPA and no KEDA `ScaledObject`. KEDA can be installed
-  with `setup.ps1 -WithKeda`, and nothing uses it yet.
+- **No monitoring.** There is a Prometheus, but it is the autoscaler's input and
+  is configured as such — two hours of retention, no storage, no Grafana, no
+  alerting, no logs. Promtail, Loki and Grafana are on the architecture diagram
+  and in no part of this repository.
+- **Only two services autoscale.** `scene-manager` and `character-manager`, both
+  on request rate. The queue consumers do not, because `scene-indexer`'s queue
+  stays at zero until the messaging mismatch above is fixed — scaling on a queue
+  that never fills would prove nothing. TextToSpeechManager, the serverless
+  candidate, does not exist yet.
 - **The TLS certificate is self-signed**, and HTTP→HTTPS redirect is off so that
   `curl` and browsers do not stop to complain about it. TLS still terminates at
   the gateway, which is the part that matters.
