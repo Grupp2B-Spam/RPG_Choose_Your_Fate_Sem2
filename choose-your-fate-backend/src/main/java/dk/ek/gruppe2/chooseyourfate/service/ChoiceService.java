@@ -13,6 +13,17 @@ import dk.ek.gruppe2.chooseyourfate.model.mysql.Scene;
 import dk.ek.gruppe2.chooseyourfate.repository.mysql.ChoiceRepository;
 import dk.ek.gruppe2.chooseyourfate.repository.mysql.SceneRepository;
 
+/**
+ * MOVED: {@code choice} now belongs to StoryContentManager, in {@code
+ * microservices/storycontent-manager}.
+ *
+ * <p>Published as part of its scene, never on its own. Over there a choice also has a
+ * {@code beat} and typed effects, which have no counterpart here.
+ *
+ * <p>This code is left here deliberately and still works: the monolith runs the game, and
+ * nothing consumes the new events yet. Where the two disagree StoryContentManager is the
+ * one that is right, and new content belongs there — {@code /admin/scenes/{id}/choices}.
+ */
 @Service
 public class ChoiceService {
     private final ChoiceRepository choiceRepository;

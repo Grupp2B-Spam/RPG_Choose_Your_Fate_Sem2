@@ -4,6 +4,17 @@ import jakarta.persistence.Embeddable;
 import java.io.Serializable;
 import java.util.Objects;
 
+/**
+ * MOVED: {@code quest_has_item} now belongs to StoryContentManager, in {@code
+ * microservices/storycontent-manager}.
+ *
+ * <p>Called {@code quest_reward_item} there. It is the reward an author promised; {@code
+ * inventory_has_item} here is what a player actually holds.
+ *
+ * <p>This code is left here deliberately and still works: the monolith runs the game, and
+ * nothing consumes the new events yet. Where the two disagree StoryContentManager is the
+ * one that is right, and new content belongs there — the reward items on a quest.
+ */
 @Embeddable
 public class QuestHasItemId implements Serializable {
 

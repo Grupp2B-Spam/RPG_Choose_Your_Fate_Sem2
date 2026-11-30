@@ -14,6 +14,16 @@ import dk.ek.gruppe2.chooseyourfate.model.mysql.Scene;
 import dk.ek.gruppe2.chooseyourfate.repository.mysql.ChapterRepository;
 import dk.ek.gruppe2.chooseyourfate.repository.mysql.SceneRepository;
 
+/**
+ * MOVED: {@code chapter} now belongs to StoryContentManager, in {@code
+ * microservices/storycontent-manager}.
+ *
+ * <p>It has no event of its own; it reaches consumers inside scene and race messages.
+ *
+ * <p>This code is left here deliberately and still works: the monolith runs the game, and
+ * nothing consumes the new events yet. Where the two disagree StoryContentManager is the
+ * one that is right, and new content belongs there — {@code /admin/chapters}.
+ */
 //TODO: add handling for moving player to different chapter.
 @Service
 public class ChapterService {
