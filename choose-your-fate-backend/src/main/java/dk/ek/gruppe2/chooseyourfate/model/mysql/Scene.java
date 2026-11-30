@@ -4,6 +4,16 @@ import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * MOVED: {@code scene} now belongs to StoryContentManager, in {@code
+ * microservices/storycontent-manager}.
+ *
+ * <p>Published there as {@code scene-content.updated}, carrying the whole scene.
+ *
+ * <p>This code is left here deliberately and still works: the monolith runs the game, and
+ * nothing consumes the new events yet. Where the two disagree StoryContentManager is the
+ * one that is right, and new content belongs there — {@code /admin/scenes}.
+ */
 @Entity
 @Table(name = "scene")
 public class Scene {

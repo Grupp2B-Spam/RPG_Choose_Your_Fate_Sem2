@@ -21,6 +21,16 @@ import dk.ek.gruppe2.chooseyourfate.enums.DataSourceType;
 import dk.ek.gruppe2.chooseyourfate.service.SceneService;
 
 
+/**
+ * MOVED: {@code scene} now belongs to StoryContentManager, in {@code
+ * microservices/storycontent-manager}.
+ *
+ * <p>Published there as {@code scene-content.updated}, carrying the whole scene.
+ *
+ * <p>This code is left here deliberately and still works: the monolith runs the game, and
+ * nothing consumes the new events yet. Where the two disagree StoryContentManager is the
+ * one that is right, and new content belongs there — {@code /admin/scenes}.
+ */
 @RestController
 @RequestMapping("/choose-your-fate/scene")
 public class SceneController {
