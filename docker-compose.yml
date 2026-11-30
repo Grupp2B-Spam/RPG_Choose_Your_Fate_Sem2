@@ -17,6 +17,8 @@ services:
       KC_HOSTNAME: "${OIDC_BASE_URL:-http://localhost:8082}"
       KC_BOOTSTRAP_ADMIN_USERNAME:
       KC_BOOTSTRAP_ADMIN_PASSWORD:
+      ACCOUNT_OIDC_CLIENT_SECRET:
+      ACCOUNT_WEB_ORIGIN: "${ACCOUNT_WEB_ORIGIN:-http://localhost:5173}"
     ports:
       - "127.0.0.1:8082:8080"
     volumes:
@@ -34,7 +36,7 @@ services:
       context: ./choose-your-fate-frontend
       args:
         VITE_API_URL: http://localhost:8080/
-        VITE_KEYCLOAK_URL: "${OIDC_BASE_URL:-http://localhost:8082}"
+        VITE_ACCOUNT_LOGIN: "true"
     ports:
       - "5173:80"
 

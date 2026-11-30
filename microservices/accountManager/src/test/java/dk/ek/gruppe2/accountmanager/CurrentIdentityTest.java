@@ -1,115 +1,148 @@
 package dk.ek.gruppe2.accountmanager;
 
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.crypto.RSASSASigner;
-import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
-import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.AfterAll;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.web.util.UriComponentsBuilder;
 
-import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Date;
+import java.util.Locale;
+import java.util.UUID;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(properties = {
+        "app.oidc.client-secret=test-client-secret",
+        "spring.datasource.url=${ACCOUNT_TEST_DB_URL:jdbc:h2:mem:account-test;MODE=MySQL;DB_CLOSE_DELAY=-1}",
+        "spring.datasource.username=${ACCOUNT_TEST_DB_USERNAME:sa}",
+        "spring.datasource.password=${ACCOUNT_TEST_DB_PASSWORD:}"
+})
+@AutoConfigureMockMvc
 class CurrentIdentityTest {
-    private static final String ISSUER = "https://identity.example.test/realms/choose-your-fate";
-    private static final String AUDIENCE = "account-manager";
-    private static HttpServer jwksServer;
-    private static RSAKey signingKey;
+    private static final String ISSUER = "http://localhost:8082/realms/choose-your-fate";
+    private static final String PROFILE = "/api/accounts/me";
 
-    @LocalServerPort
-    private int port;
+    @Autowired
+    private MockMvc mvc;
 
-    @DynamicPropertySource
-    static void startJwksServer(DynamicPropertyRegistry registry) throws IOException, JOSEException {
-        signingKey = new RSAKeyGenerator(2048).keyID("test-key").generate();
-        jwksServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        byte[] jwks = new JWKSet(signingKey.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
-        jwksServer.createContext("/certs", exchange -> {
-            try (exchange) {
-                exchange.getResponseHeaders().set("Content-Type", "application/json");
-                exchange.sendResponseHeaders(200, jwks.length);
-                exchange.getResponseBody().write(jwks);
-            }
-        });
-        jwksServer.start();
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> ISSUER);
-        registry.add("spring.security.oauth2.resourceserver.jwt.audiences[0]", () -> AUDIENCE);
-        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
-                () -> "http://127.0.0.1:" + jwksServer.getAddress().getPort() + "/certs");
-    }
+    @Autowired
+    private JdbcClient jdbc;
 
-    @AfterAll
-    static void stopJwksServer() {
-        if (jwksServer != null) {
-            jwksServer.stop(0);
-        }
+    @Test
+    void startsKeycloakLoginWithPkceAndKeepsTheClientSecretOnTheServer() throws Exception {
+        var response = mvc.perform(get("/oauth2/authorization/keycloak"))
+                .andExpect(status().isFound()).andReturn().getResponse();
+
+        String destination = response.getRedirectedUrl();
+        assertThat(destination).startsWith(ISSUER + "/protocol/openid-connect/auth?");
+        assertThat(destination).doesNotContain("test-client-secret");
+        var params = UriComponentsBuilder.fromUriString(destination).build().getQueryParams();
+        assertThat(params.getFirst("client_id")).isEqualTo("account-manager");
+        assertThat(params.getFirst("code_challenge_method")).isEqualTo("S256");
+        assertThat(params.getFirst("state")).isNotBlank();
+        assertThat(params.getFirst("nonce")).isNotBlank();
     }
 
     @Test
-    void returnsIdentityFromAValidAccessToken() throws Exception {
-        var response = getIdentity(token(ISSUER, AUDIENCE, Instant.now().plusSeconds(300), signingKey));
+    void requiresASessionAndProtectsProfileWritesAndLogoutWithCsrf() throws Exception {
+        mvc.perform(get(PROFILE)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/accounts/csrf")).andExpect(status().isUnauthorized());
+        mvc.perform(get(PROFILE).header("Authorization", "Bearer not-a-session"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(PROFILE).with(player("player"))
+                        .contentType("application/json").content("{\"displayName\":\"Scout\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/auth/keycloak/logout").with(player("player")))
+                .andExpect(status().isForbidden());
 
-        assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).contains(ISSUER, "player-123", "test-player");
-        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        mvc.perform(get("/api/accounts/csrf").with(player("player")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.token").isNotEmpty());
     }
 
     @Test
-    void rejectsRequestsWithoutAToken() throws Exception {
-        assertThat(getIdentity(null).statusCode()).isEqualTo(401);
+    void logoutRedirectsWithoutPuttingATokenInTheBrowserUrl() throws Exception {
+        var response = mvc.perform(post("/auth/keycloak/logout").with(player("player")).with(csrf()))
+                .andExpect(status().isFound()).andReturn().getResponse();
+
+        assertThat(response.getRedirectedUrl())
+                .startsWith(ISSUER + "/protocol/openid-connect/logout?")
+                .contains("client_id=account-manager", "post_logout_redirect_uri=")
+                .doesNotContain("id_token_hint", "access_token");
     }
 
     @Test
-    void rejectsWrongIssuerAudienceExpiryAndSignature() throws Exception {
-        Instant validExpiry = Instant.now().plusSeconds(300);
-        var untrustedKey = new RSAKeyGenerator(2048).keyID(signingKey.getKeyID()).generate();
-        assertThat(getIdentity(token("https://wrong.example.test", AUDIENCE, validExpiry, signingKey))
-                .statusCode()).isEqualTo(401);
-        assertThat(getIdentity(token(ISSUER, "choose-your-fate-web", validExpiry, signingKey))
-                .statusCode()).isEqualTo(401);
-        assertThat(getIdentity(token(ISSUER, AUDIENCE, Instant.now().minusSeconds(120), signingKey))
-                .statusCode()).isEqualTo(401);
-        assertThat(getIdentity(token(ISSUER, AUDIENCE, validExpiry, untrustedKey)).statusCode()).isEqualTo(401);
+    void savesAndReadsOnlyTheAuthenticatedPlayersProfile() throws Exception {
+        String subject = "player-" + UUID.randomUUID();
+        mvc.perform(get(PROFILE).with(player(subject)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.profile").isEmpty());
+
+        String result = mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
+                        .contentType("application/json").content("{\"displayName\":\"  River Walker  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.displayName").value("River Walker"))
+                .andReturn().getResponse().getContentAsString();
+        String accountId = JsonPath.read(result, "$.profile.accountId");
+
+        mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
+                        .contentType("application/json").content("{\"displayName\":\"River Scout\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.accountId").value(accountId));
+        mvc.perform(get(PROFILE).with(player(subject)))
+                .andExpect(jsonPath("$.profile.displayName").value("River Scout"));
+        mvc.perform(get(PROFILE).with(player(subject.toUpperCase(Locale.ROOT))))
+                .andExpect(jsonPath("$.profile").isEmpty());
     }
 
-    private static String token(String issuer, String audience, Instant expiry, RSAKey key) throws JOSEException {
-        var claims = new JWTClaimsSet.Builder().issuer(issuer).audience(audience).subject("player-123")
-                .claim("preferred_username", "test-player").expirationTime(Date.from(expiry)).build();
-        var header = new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build();
-        var token = new SignedJWT(header, claims);
-        token.sign(new RSASSASigner(key));
-        return token.serialize();
+    @Test
+    void preservesTrustedLegacyLinksAndRejectsClientSuppliedLinks() throws Exception {
+        String subject = UUID.randomUUID().toString();
+        int existingId = 4032;
+        jdbc.sql("""
+                INSERT INTO account_profile (oidc_issuer, oidc_subject, display_name, legacy_account_id)
+                VALUES (:issuer, :subject, 'Existing player', :legacyId)
+                """)
+                .param("issuer", ISSUER.getBytes(UTF_8))
+                .param("subject", subject.getBytes(UTF_8))
+                .param("legacyId", existingId)
+                .update();
+        try {
+            mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
+                            .contentType("application/json").content("{\"displayName\":\"  \"}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
+                            .contentType("application/json").content("{\"displayName\":\"Name\",\"legacyAccountId\":999}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
+                            .contentType("application/json").content("{\"displayName\":\"Player renamed\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.profile.legacyAccountId").value(existingId));
+        } finally {
+            jdbc.sql("DELETE FROM account_profile WHERE oidc_issuer = :issuer AND oidc_subject = :subject")
+                    .param("issuer", ISSUER.getBytes(UTF_8))
+                    .param("subject", subject.getBytes(UTF_8))
+                    .update();
+        }
     }
 
-    private HttpResponse<String> getIdentity(String token) throws IOException, InterruptedException {
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/accounts/me"))
-                .timeout(Duration.ofSeconds(5));
-        if (token != null) {
-            request.header("Authorization", "Bearer " + token);
-        }
-        try (var client = HttpClient.newHttpClient()) {
-            return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
-        }
+    private static RequestPostProcessor player(String subject) {
+        return oidcLogin().idToken(token -> token.issuer(ISSUER).subject(subject)
+                .claim("preferred_username", "test-player").audience(java.util.List.of("account-manager")));
     }
 }

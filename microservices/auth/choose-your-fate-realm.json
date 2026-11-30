@@ -1,34 +1,25 @@
 {
   "realm": "choose-your-fate",
   "enabled": true,
-  "registrationAllowed": false,
+  "registrationAllowed": true,
   "clients": [
     {
-      "clientId": "choose-your-fate-web",
+      "clientId": "account-manager",
       "enabled": true,
       "protocol": "openid-connect",
-      "publicClient": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ACCOUNT_OIDC_CLIENT_SECRET}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:5173/auth/callback"],
-      "webOrigins": ["http://localhost:5173"],
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["${ACCOUNT_WEB_ORIGIN}/login/oauth2/code/keycloak"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/"
-      },
-      "protocolMappers": [
-        {
-          "name": "AccountManager access token audience",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "config": {
-            "included.custom.audience": "account-manager",
-            "access.token.claim": "true",
-            "id.token.claim": "false"
-          }
-        }
-      ]
+        "post.logout.redirect.uris": "${ACCOUNT_WEB_ORIGIN}/"
+      }
     }
   ]
 }
