@@ -2,6 +2,7 @@ package dk.ek.gruppe2.chooseyourfate.service;
 
 import dk.ek.gruppe2.chooseyourfate.dto.QuestRequestDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.QuestResponseDTO;
+import dk.ek.gruppe2.chooseyourfate.handlers.RabbitPublisher;
 import dk.ek.gruppe2.chooseyourfate.model.Quest;
 import dk.ek.gruppe2.chooseyourfate.repository.QuestRepository;
 import org.springframework.http.HttpStatus;
@@ -15,9 +16,11 @@ import java.util.List;
 public class QuestService {
 
     private final QuestRepository questRepository;
+    private final RabbitPublisher rabbitPublisher;
 
-    public QuestService(QuestRepository questRepository) {
+    public QuestService(QuestRepository questRepository, RabbitPublisher rabbitPublisher) {
         this.questRepository = questRepository;
+        this.rabbitPublisher = rabbitPublisher;
     }
 
     public List<QuestResponseDTO> getAllQuests() {
@@ -43,8 +46,9 @@ public class QuestService {
         quest.setDescription(questRequestDTO.getDescription());
         quest.setSceneId(questRequestDTO.getSceneId());
         questRepository.save(quest);
-        return new QuestResponseDTO(quest);
-
+        QuestResponseDTO response = new QuestResponseDTO(quest);
+        rabbitPublisher.publishQuestUpdated(response);
+        return response;
     }
 
     public void deleteQuest(Integer id) {
