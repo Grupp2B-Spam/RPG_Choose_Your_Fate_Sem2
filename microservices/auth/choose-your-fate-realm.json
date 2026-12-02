@@ -11,6 +11,16 @@
       {
         "name": "ADMIN",
         "description": "Authors story content. Required by StoryContentManager's /admin API."
+      },
+      {
+        "name": "default-roles-choose-your-fate",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "clientRole": false,
+        "containerId": "choose-your-fate",
+        "composites": {
+          "realm": ["USER"]
+        }
       }
     ]
   },
