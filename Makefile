@@ -67,6 +67,17 @@ accountmanager:
 # wait for container name
 #	docker compose --profile prod build --no-cache
 
+.PHONY: monitoring-up monitoring-down monitoring-logs
+
+monitoring-up:
+	docker compose -f monitoring/monitoring-compose.yml up -d
+
+monitoring-down:
+	docker compose -f monitoring/monitoring-compose.yml down
+
+monitoring-logs:
+	docker compose -f monitoring/monitoring-compose.yml logs -f
+
 # Both scene services
 scenes:
 	mvn -f microservices/Scenes/scene-indexer/pom.xml clean package -U
