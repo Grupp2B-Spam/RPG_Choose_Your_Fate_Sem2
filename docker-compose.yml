@@ -81,7 +81,7 @@ services:
       RABBIT_USER: ${RABBITMQ_USER:-guest}
       RABBIT_PASS: ${RABBITMQ_PASSWORD:-guest}
     ports:
-      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8084:8080"
     depends_on:
       scenes-mongo:
         condition: service_healthy
