@@ -72,12 +72,18 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- Table `character-vault`.`item`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `character-vault`.`item` (
-  `id` INT NOT NULL AUTO_INCREMENT,
+  `id` INT NOT NULL,
   `name` VARCHAR(45) NULL DEFAULT NULL,
   `description` TEXT NULL DEFAULT NULL,
-  `type` VARCHAR(45) NULL DEFAULT NULL,
+  `type` VARCHAR(45) NOT NULL,
+  `slot` VARCHAR(8) NULL DEFAULT NULL,
+  `item_version` INT NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  INDEX `idx_item_type` (`type` ASC) VISIBLE
+  INDEX `idx_item_type` (`type` ASC) VISIBLE,
+  CONSTRAINT `ck_item_type_slot` CHECK (
+    (`type` = 'EQUIPMENT' AND `slot` IS NOT NULL AND `slot` IN ('HEAD', 'CHEST', 'LEGS', 'MAINHAND'))
+    OR (`type` IN ('CONSUMABLE', 'QUEST') AND `slot` IS NULL)
+  )
 )
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb3;
@@ -90,11 +96,13 @@ CREATE TABLE IF NOT EXISTS `character-vault`.`equipment` (
   `head` INT NULL DEFAULT NULL,
   `legs` INT NULL DEFAULT NULL,
   `chest` INT NULL DEFAULT NULL,
+  `mainhand` INT NULL DEFAULT NULL,
   PRIMARY KEY (`character_id`),
   INDEX `fk_equipment_character1_idx` (`character_id` ASC) VISIBLE,
   INDEX `fk_equipment_item_idx` (`head` ASC) VISIBLE,
   INDEX `fk_equipment_chest_idx` (`chest` ASC) VISIBLE,
   INDEX `fk_equipment_legs_idx` (`legs` ASC) VISIBLE,
+  INDEX `fk_equipment_mainhand_idx` (`mainhand` ASC) VISIBLE,
   CONSTRAINT `fk_equipment_character`
     FOREIGN KEY (`character_id`)
     REFERENCES `character-vault`.`character_avatar` (`id`),
@@ -103,6 +111,9 @@ CREATE TABLE IF NOT EXISTS `character-vault`.`equipment` (
     REFERENCES `character-vault`.`item` (`id`),
   CONSTRAINT `fk_equipment_head`
     FOREIGN KEY (`head`)
+    REFERENCES `character-vault`.`item` (`id`),
+  CONSTRAINT `fk_equipment_mainhand`
+    FOREIGN KEY (`mainhand`)
     REFERENCES `character-vault`.`item` (`id`),
   CONSTRAINT `fk_equipment_legs`
     FOREIGN KEY (`legs`)

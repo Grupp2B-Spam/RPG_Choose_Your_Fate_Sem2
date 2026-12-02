@@ -1,6 +1,7 @@
 package dk.ek.gruppe2.chooseyourfate.service;
 
 import dk.ek.gruppe2.chooseyourfate.dto.EquipmentResponseDTO;
+import dk.ek.gruppe2.chooseyourfate.enums.EquipmentSlot;
 import dk.ek.gruppe2.chooseyourfate.enums.ItemType;
 import dk.ek.gruppe2.chooseyourfate.exception.ResourceNotFoundException;
 import dk.ek.gruppe2.chooseyourfate.model.Equipment;
@@ -46,62 +47,33 @@ public class EquipmentService{
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment not found for character id: " + characterId));
     }
 
-    private Item resolveItem(Integer itemId) {
-        if (itemId == null) {
-            return null;
-        }
-
-        return itemService.getItemEntity(itemId);
-    }
-
     private EquipmentResponseDTO toDto(Equipment equipment) {
         return new EquipmentResponseDTO(
                 equipment.getCharacterId(),
                 equipment.getHead() == null ? null : itemService.toDto(equipment.getHead()),
                 equipment.getChest() == null ? null : itemService.toDto(equipment.getChest()),
-                equipment.getLegs() == null ? null : itemService.toDto(equipment.getLegs())
+                equipment.getLegs() == null ? null : itemService.toDto(equipment.getLegs()),
+                equipment.getMainhand() == null ? null : itemService.toDto(equipment.getMainhand())
         );
     }
 
-    private ItemType resolveItemType(Equipment equipment, Integer itemId) {
-        if(equipment.getHead().getId().equals(itemId)) {
-            return equipment.getHead().getType();
+    EquipmentSlot requireEquipmentSlot(Item item) {
+        if (item.getType() != ItemType.EQUIPMENT || item.getSlot() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Item must be equipment with a slot");
         }
-        if(equipment.getChest().getId().equals(itemId)) {
-            return equipment.getChest().getType();
-        }
-        if(equipment.getLegs().getId().equals(itemId)) {
-            return equipment.getLegs().getType();
-        }
-        else {
-            return null;
-        }
+        return item.getSlot();
     }
 
-
     public void validateItemEquipped(Integer characterId, Item item) {
-        Equipment equipment = equipmentRepository.findById(characterId).orElseThrow(() -> new ResourceNotFoundException("Equipment not found for character id: " + characterId));
-        switch (item.getType()) {
-            case ARMOR_HEAD -> {
-                if (equipment.getHead() == null || !equipment.getHead().getId().equals(item.getId())) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Character does not have this head item equipped");
-                }
-            }
-            case ARMOR_CHEST -> {
-                if (equipment.getChest() == null || !equipment.getChest().getId().equals(item.getId())) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Character does not have this chest item equipped");
-                }
+        validateItemEquipped(getEquipmentEntity(characterId), item);
+    }
 
-            }
-            case ARMOR_LEGS -> {
-                if (equipment.getLegs() == null || !equipment.getLegs().getId().equals(item.getId())) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Character does not have this leg item equipped");
-                }
-
-            }
-            default -> {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid item type: " + item.getType());
-            }
+    EquipmentSlot validateItemEquipped(Equipment equipment, Item item) {
+        EquipmentSlot slot = requireEquipmentSlot(item);
+        Item equippedItem = equipment.getItem(slot);
+        if (equippedItem == null || !equippedItem.getId().equals(item.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Character does not have this item equipped");
         }
+        return slot;
     }
 }
