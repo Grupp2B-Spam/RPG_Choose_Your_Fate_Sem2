@@ -2,11 +2,10 @@
 
 - [Recap Manager](recapManager/) generates recaps and optional narration.
 
-- [AccountManager](accountManager/README.md) handles Keycloak sign-in, browser sessions, and player profiles in its MySQL Account vault.
+- [AccountManager](accountManager/README.md) handles Keycloak sign-in, browser sessions, and player profiles in its MySQL Account vault. See [how other microservices use the login](accountManager/README.md#how-other-microservices-use-the-login) for the planned gateway handoff.
 
 - [RecapManager's StoryPath gRPC contract](recapManager/contracts/STORYPATH_GRPC_CONTRACT.md) describes the journey data and pagination required from StoryPathManager, with request/response examples.
 - [TextToSpeechManager](textToSpeechManager/README.md) generates reusable audio with Knative activation, MinIO audio storage and a MySQL metadata vault.
-- [AccountManager](accountManager/README.md) owns identity and JWT issuance in the architecture. Its scaffold publishes the public verification key via SOAP.
 
 Each service keeps its own architecture decisions and reasons:
 
