@@ -16,10 +16,5 @@ public class RabbitPublisher {
         this.rabbitTemplate = rabbitTemplate;
     }
 
-    public void publishQuestUpdated(QuestResponseDTO quest) {
-        log.info("Publishing quest update");
-        rabbitTemplate.convertAndSend(RabbitConfig.QUEST_UPDATED_QUEUE, quest);
-        log.info("convertAndSend returned");
-    }
 
 }

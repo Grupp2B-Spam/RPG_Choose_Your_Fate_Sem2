@@ -1,6 +1,7 @@
 package dk.ek.gruppe2.chooseyourfate.model;
 
 
+import dk.ek.gruppe2.chooseyourfate.enums.EquipmentSlot;
 import dk.ek.gruppe2.chooseyourfate.enums.ItemType;
 import jakarta.persistence.*;
 
@@ -20,6 +21,9 @@ public class Item {
 
     private ItemType type;
 
+    @Enumerated(EnumType.STRING)
+    private EquipmentSlot slot;
+
     public Item() {}
 
     public Integer getId() { return id; }
@@ -33,4 +37,7 @@ public class Item {
 
     public ItemType getType() { return type; }
     public void setType(ItemType type) { this.type = type; }
+
+    public EquipmentSlot getSlot() { return slot; }
+    public void setSlot(EquipmentSlot slot) { this.slot = slot; }
 }

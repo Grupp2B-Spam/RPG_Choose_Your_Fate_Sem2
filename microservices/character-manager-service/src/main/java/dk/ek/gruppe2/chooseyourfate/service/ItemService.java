@@ -2,6 +2,7 @@ package dk.ek.gruppe2.chooseyourfate.service;
 
 import dk.ek.gruppe2.chooseyourfate.dto.ItemRequestDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.ItemResponseDTO;
+import dk.ek.gruppe2.chooseyourfate.enums.ItemType;
 import dk.ek.gruppe2.chooseyourfate.model.Item;
 import dk.ek.gruppe2.chooseyourfate.repository.ItemRepository;
 import org.springframework.http.HttpStatus;
@@ -40,9 +41,7 @@ public class ItemService {
 
     public ItemResponseDTO updateItem(Integer itemId, ItemRequestDTO requestDTO) {
         Item item = itemRepository.findById(itemId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
-        item.setName(requestDTO.getName());
-        item.setDescription(requestDTO.getDescription());
-        item.setType(requestDTO.getType());
+        applyRequest(item, requestDTO);
         itemRepository.save(item);
         return new ItemResponseDTO(item);
     }
@@ -61,10 +60,26 @@ public class ItemService {
 
     public Item toEntity(ItemRequestDTO requestDTO) {
         Item item = new Item();
+        applyRequest(item, requestDTO);
+        return item;
+    }
+
+    private void applyRequest(Item item, ItemRequestDTO requestDTO) {
+        ItemType type = requestDTO.getType();
+        if (type == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Item type is required");
+        }
+        if (type == ItemType.EQUIPMENT && requestDTO.getSlot() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Equipment requires a slot");
+        }
+        if (type != ItemType.EQUIPMENT && requestDTO.getSlot() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only equipment can have a slot");
+        }
+
         item.setName(requestDTO.getName());
         item.setDescription(requestDTO.getDescription());
         item.setType(requestDTO.getType());
-        return item;
+        item.setSlot(requestDTO.getSlot());
     }
 
     public ItemResponseDTO toDto(Item item) {
