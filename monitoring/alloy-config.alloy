@@ -7,6 +7,12 @@ discovery.relabel "containers" {
     targets = discovery.docker.containers.targets
 
     rule {
+        source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+        regex = "rpg_choose_your_fate_sem2"
+        action = "keep"
+    }
+
+    rule {
         source_labels = ["__meta_docker_container_name"]
         regex = "/(.*)"
         target_label = "container"
