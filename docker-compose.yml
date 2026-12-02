@@ -44,5 +44,52 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  scenes-mongo:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: root-local-only
+    volumes:
+      - scenes-mongo-data:/data/db
+      - ./microservices/Scenes/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username root --password root-local-only --authenticationDatabase admin --eval 'db.adminCommand({ping: 1}).ok' | grep 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  scene-indexer:
+    build:
+      context: ./microservices/Scenes/scene-indexer
+    environment:
+      MONGODB_URI: mongodb://indexer:indexer-local-only@scenes-mongo:27017/scenes?authSource=scenes
+      RABBIT_HOST: rabbitmq
+      RABBIT_USER: ${RABBITMQ_USER:-guest}
+      RABBIT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    depends_on:
+      scenes-mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  scene-manager:
+    build:
+      context: ./microservices/Scenes/scene-manager
+    environment:
+      MONGODB_URI: mongodb://manager:manager-local-only@scenes-mongo:27017/scenes?authSource=scenes
+      RABBIT_HOST: rabbitmq
+      RABBIT_USER: ${RABBITMQ_USER:-guest}
+      RABBIT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "127.0.0.1:8084:8080"
+    depends_on:
+      scenes-mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   rabbitmq-data:
+  scenes-mongo-data:
