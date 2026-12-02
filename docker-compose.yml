@@ -33,7 +33,7 @@ services:
           create_host_path: false
 
   frontend:
-    profiles: ["prod"]
+    profiles: ["prod", "gateway"]
     build:
       context: ./choose-your-fate-frontend
       args:
@@ -41,6 +41,25 @@ services:
         VITE_ACCOUNT_LOGIN: "true"
     ports:
       - "5173:80"
+
+  gateway:
+    profiles: ["gateway"]
+    image: nginx:alpine
+    environment:
+      ACCOUNT_GATEWAY_SECRET:
+      NGINX_ENVSUBST_FILTER: "^ACCOUNT_GATEWAY_SECRET$"
+    ports:
+      - "127.0.0.1:8083:8080"
+    volumes:
+      - type: bind
+        source: ./microservices/gateway/gateway.conf.template
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      - account-manager
+      - frontend
 
   # Shared message broker. The management plugin exposes a UI on 15672 where exchanges,
   # queues and bindings can be inspected while developing — without a bound queue a topic
