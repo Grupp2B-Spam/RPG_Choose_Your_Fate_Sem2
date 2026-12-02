@@ -57,6 +57,37 @@ server:
   port: ${SERVER_PORT:8081}
   shutdown: graceful
 
+# Token validation. A caller gets a token from Keycloak and sends it here; this service
+# checks the signature against Keycloak's public key, fetched once from the JWKS endpoint
+# and cached. Nothing here issues tokens or sees a password.
+app:
+  security:
+    # The issuer exactly as it appears in the token, which is whatever KC_HOSTNAME says.
+    # It is compared as a string, so it does not have to be reachable from here.
+    issuer: ${KEYCLOAK_ISSUER_URI:http://localhost:8082/realms/choose-your-fate}
+
+    # Where the keys are actually fetched from — this one does have to be reachable.
+    # Inside Docker that is the container address while the issuer above stays
+    # localhost, which is why the two are separate settings. Blank derives it from the
+    # issuer, which is correct when running from the IDE.
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+
+    # Blank disables the audience check, so the service still starts against a realm
+    # that has no audience mapper yet.
+    audience: ${KEYCLOAK_AUDIENCE:choose-your-fate-api}
+
+    # Keycloak writes realm roles to realm_access.roles. `client` or `both` reads
+    # resource_access.<role-client-id>.roles instead or as well.
+    role-source: ${KEYCLOAK_ROLE_SOURCE:realm}
+    role-client-id: ${KEYCLOAK_ROLE_CLIENT_ID:}
+
+    # The Keycloak role name required by /admin/**. Spring's ROLE_ prefix is added for it.
+    admin-role: ${KEYCLOAK_ADMIN_ROLE:ADMIN}
+
+    # Swagger without a token. True while this is a development stack; set it false
+    # anywhere the API is reachable by someone who should not read it.
+    public-docs: ${SWAGGER_PUBLIC:true}
+
 management:
   endpoints:
     web:

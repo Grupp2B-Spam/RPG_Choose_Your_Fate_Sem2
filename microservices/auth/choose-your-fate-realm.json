@@ -2,6 +2,25 @@
   "realm": "choose-your-fate",
   "enabled": true,
   "registrationAllowed": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "USER",
+        "description": "A player. Granted to everyone who signs in."
+      },
+      {
+        "name": "ADMIN",
+        "description": "Authors story content. Required by StoryContentManager's /admin API."
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-choose-your-fate",
+    "description": "${role_default-roles}",
+    "composite": true,
+    "clientRole": false,
+    "containerId": "choose-your-fate"
+  },
   "clients": [
     {
       "clientId": "account-manager",
@@ -20,6 +39,72 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${ACCOUNT_WEB_ORIGIN}/"
       }
+    },
+    {
+      "clientId": "choose-your-fate-web",
+      "name": "Choose Your Fate client",
+      "description": "The client the game is called through. Today that is a Postman collection; when a frontend exists it uses this same client with authorization code and PKCE. Direct access grants are enabled so the API can be driven from a script.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": ["${ACCOUNT_WEB_ORIGIN}/*"],
+      "webOrigins": ["${ACCOUNT_WEB_ORIGIN}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "choose-your-fate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "choose-your-fate-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "author",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "author@choose-your-fate.local",
+      "firstName": "Content",
+      "lastName": "Author",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "author-local-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["USER", "ADMIN"]
+    },
+    {
+      "username": "player",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "player@choose-your-fate.local",
+      "firstName": "Ordinary",
+      "lastName": "Player",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "player-local-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["USER"]
     }
   ]
 }
