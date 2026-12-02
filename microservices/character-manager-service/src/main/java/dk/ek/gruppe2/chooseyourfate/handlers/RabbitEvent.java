@@ -1,4 +1,4 @@
-package dk.ek.gruppe2.chooseyourfate.dto;
+package dk.ek.gruppe2.chooseyourfate.handlers;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

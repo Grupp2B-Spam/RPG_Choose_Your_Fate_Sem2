@@ -72,11 +72,12 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- Table `character-vault`.`item`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `character-vault`.`item` (
-  `id` INT NOT NULL AUTO_INCREMENT,
+  `id` INT NOT NULL,
   `name` VARCHAR(45) NULL DEFAULT NULL,
   `description` TEXT NULL DEFAULT NULL,
   `type` VARCHAR(45) NOT NULL,
   `slot` VARCHAR(8) NULL DEFAULT NULL,
+  `item_version` INT NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   INDEX `idx_item_type` (`type` ASC) VISIBLE,
   CONSTRAINT `ck_item_type_slot` CHECK (
