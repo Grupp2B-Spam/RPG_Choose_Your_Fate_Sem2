@@ -8,4 +8,11 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] })
   ],
+  server: {
+    strictPort: true,
+    proxy: {
+      '^/(api/accounts/(me|csrf)|oauth2/authorization/keycloak|login/oauth2/code/keycloak|auth/keycloak/logout)$':
+        'http://127.0.0.1:8092',
+    },
+  },
 })

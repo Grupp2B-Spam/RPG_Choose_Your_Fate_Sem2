@@ -1,65 +1,100 @@
 # AccountManager
 
-AccountManager owns accounts, login, and RS256 JWT issuance in [Patrick's architecture revision](../../architecture-chooseYourFate-Patrick-revision1.drawio). It will own the MySQL Account vault. The API Gateway and each protected service verify tokens locally.
+AccountManager signs players in with Keycloak and stores their game profiles in the MySQL Account vault. AccountManager exchanges the authorization code and keeps the tokens in its server-side session. The browser receives an `HttpOnly` session cookie. Profile changes and sign-out require a CSRF token.
 
-This scaffold implements public verification key distribution. The gateway and protected services can retrieve the configured key through a versioned SOAP contract during provisioning or a controlled refresh. Account persistence, login, and signing are future work for this service.
+## How Keycloak is used
 
-| Component | Responsibility |
-| --- | --- |
-| AccountManager | Owns the Account vault, authenticates users, and signs JWTs in the draft. The scaffold serves the configured RSA public key, issuer, audience, and algorithm. |
-| API Gateway | Verifies JWTs, enforces route policy, and applies routing and rate limits. |
-| Protected services | Verify JWTs locally and enforce their own domain rules, such as character ownership. |
-
-The browser continues to use the gateway's HTTP APIs. Queue-based game events continue on the broker.
+1. **Sign in with Keycloak** opens AccountManager's `/oauth2/authorization/keycloak` route. AccountManager starts an OpenID Connect Authorization Code flow with PKCE and redirects the player to Keycloak to sign in or register.
+2. Keycloak returns the authorization code to `/login/oauth2/code/keycloak`. AccountManager exchanges the code using the confidential `account-manager` client and validates the ID token. The frontend receives the `ACCOUNT_SESSION` cookie and opens `/player-profile`.
+3. The browser sends the cookie with profile requests. AccountManager looks up the profile in MySQL using the signed-in user's issuer and subject. A player gets an AccountManager ID the first time they save their profile.
+4. On sign-out, AccountManager ends the local session and redirects the player to Keycloak to confirm sign-out there as well.
 
 ## Run locally
 
-From this directory with Java 21 and Maven, place an X.509/SPKI RSA public key of at least 2048 bits in `.local/account-jwt-public.pem`. Use the `BEGIN PUBLIC KEY` PEM format. For a local smoke run, generate a throwaway key pair outside the repository and copy only its public key to this directory.
+With Java 21, Maven, and Docker running, set `ACCOUNT_OIDC_CLIENT_SECRET` in your shell. For a fresh realm, generate it once and reuse the same value when restarting the stack.
 
-| Environment variable | Default |
+```powershell
+$env:ACCOUNT_OIDC_CLIENT_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+mvn -f microservices/accountManager/pom.xml clean verify
+docker compose up --build -d keycloak account-manager frontend
+```
+
+Compose starts MySQL before AccountManager. Spring Boot runs [create_account_profile.sql](src/main/resources/db/create_account_profile.sql) on startup to create the table if needed. The Account vault uses a named volume and listens locally on port `3310` for database tools.
+
+Open [the game](http://localhost:5173), choose **Sign in with Keycloak**, and use **Register** to create a login if needed. After sign-in, save a display name on the player profile page. Sign out, confirm in Keycloak, and sign back in. The display name should still appear. Gameplay uses the existing game login while its services are being migrated.
+
+### Upgrade an existing local realm
+
+Keycloak imports the realm configuration only on first startup. Keep the existing realm and users. In the `choose-your-fate` realm, create an OpenID Connect client called `account-manager` with **Client authentication** and **Standard flow** on, **Direct access grants** off, and **S256** for PKCE. Set the following URLs:
+
+| Client setting | Local URL |
 | --- | --- |
-| `JWT_PUBLIC_KEY_FILE` | `./.local/account-jwt-public.pem` |
-| `JWT_ISSUER` | `http://localhost:8092` |
-| `JWT_AUDIENCE` | `choose-your-fate` |
-| `ACCOUNT_MANAGER_BIND_ADDRESS` | `127.0.0.1` |
-| `ACCOUNT_MANAGER_PORT` | `8092` |
+| Valid redirect URI | `http://localhost:5173/login/oauth2/code/keycloak` |
+| Valid post logout redirect URI | `http://localhost:5173/` |
 
-```powershell
-mvn test
-mvn spring-boot:run
+Set `ACCOUNT_OIDC_CLIENT_SECRET` to the secret shown on the client's **Credentials** tab before starting AccountManager. Disable the old `choose-your-fate-web` client after switching over. Enable **Realm settings → Login → User registration** if players should be able to register. To access the admin console on a fresh local Keycloak instance, set `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD` before its first start.
+
+### Use the Vite dev server
+
+Start `keycloak` and `account-manager` with Compose, then run `npm ci` and `npm run dev` in `choose-your-fate-frontend` with Node 24. Vite proxies the login, callback, profile, and logout requests on the same origin. Use `localhost:5173` to match the registered redirect.
+
+## Profile API
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/accounts/me` | Returns issuer, subject, username, and the saved profile. `profile` is null before the first save. |
+| `PUT /api/accounts/me` | Accepts `{"displayName":"River Scout"}` and creates or updates the authenticated player's profile. The display name must be nonblank and at most 80 characters. |
+| `GET /api/accounts/csrf` | Returns the CSRF token and the header and form parameter names needed for profile changes and sign-out. |
+
+Profile reads require an AccountManager session. The exact issuer and subject identify the profile, even if the Keycloak username changes. A saved profile has a stable AccountManager `accountId` and a nullable `legacyAccountId` for existing character ownership.
+
+## How other microservices use the login
+
+**The gateway handoff is planned.** AccountManager's session and profile endpoints are available today. The login for existing gameplay routes still uses the legacy flow.
+
+For the first integration, the gateway can forward the browser's `ACCOUNT_SESSION` cookie to AccountManager's read-only profile endpoint. The address below is for services on the local Compose network.
+
+```http
+GET /api/accounts/me HTTP/1.1
+Host: account-manager:8092
+Cookie: ACCOUNT_SESSION=<value from the browser request>
 ```
 
-The tests generate their own key and exercise the contract over HTTP. The service loads the configured public key at startup and exits if it cannot read or validate it.
+| What the gateway receives | What it should do |
+| --- | --- |
+| `200` with `profile.accountId` | Use that string as the player's AccountManager ID on routes that support new accounts. |
+| `200` with `profile: null` | Ask the player to save their profile before proceeding to a route that needs an account ID. |
+| `401` | Reject the protected request and let the frontend prompt for sign-in. |
+| Timeout, upstream error, or unexpected response | Deny the protected request and report that the session check is unavailable. |
 
-## Run with Docker Compose
+The gateway should discard any player identity supplied by the browser and forward only the identity it verified with AccountManager. Use authenticated internal connections for the session check and the downstream request. Gameplay services receive the verified AccountManager ID and enforce their own rules, such as ownership checks. Keep the cookie between the browser, gateway, and AccountManager. Keycloak credentials and tokens stay on the authentication side of that boundary.
 
-With Docker Desktop running, build the JAR and start Compose from this directory. Compose publishes port `8092` on the host's loopback interface and mounts the public key read-only. Place the key at `.local/account-jwt-public.pem` or set `JWT_PUBLIC_KEY_FILE` to another host path. The file must be readable by the container's non-root user.
+Start with a protected test route that returns the verified AccountManager ID. Check that it rejects a missing session and ignores a fake player ID in a browser header. Keep legacy accounts out of this test. AccountManager generates IDs in its own database, so its IDs can overlap with the numeric IDs already used for legacy character ownership.
 
-```powershell
-mvn package
-docker compose up --build
+## Link an existing game account
+
+An operator can link a profile after verifying both the player's Keycloak identity and the legacy account they own. Verify the legacy numeric ID against the legacy account record and obtain the exact issuer and subject from Keycloak. The player can create their profile first by saving a display name. The API accepts display-name changes only.
+
+In the **Account vault**, set `@issuer`, `@subject`, and `@legacy_id` to the verified values and run this transaction. Check that the selected row shows the expected legacy ID before committing. Roll back if there is no matching profile, a different link already exists, or MySQL reports a uniqueness violation.
+
+```sql
+START TRANSACTION;
+UPDATE account_profile
+SET legacy_account_id = @legacy_id
+WHERE oidc_issuer = CAST(@issuer AS BINARY)
+  AND oidc_subject = CAST(@subject AS BINARY)
+  AND (legacy_account_id IS NULL OR legacy_account_id = @legacy_id);
+
+SELECT account_id, legacy_account_id
+FROM account_profile
+WHERE oidc_issuer = CAST(@issuer AS BINARY)
+  AND oidc_subject = CAST(@subject AS BINARY);
+-- COMMIT after verifying the result, or ROLLBACK.
 ```
 
-The root `docker-compose.yml` also includes AccountManager. After building its JAR and provisioning the key, run `docker compose up --build` from the repository root to start it with the default stack. Use `--profile prod` to also enable the profiled applications after preparing their build artifacts and settings. If AccountManager and RecapManager use the same public-key file, set `JWT_PUBLIC_KEY_FILE` to its absolute host path so both mounts resolve to the same file.
+## Configuration
 
-## SOAP v1
-
-Import [the running WSDL](http://127.0.0.1:8092/ws/account-v1.wsdl) from `GET /ws/account-v1.wsdl`. Spring Web Services generates it from [the v1 XSD](src/main/resources/contracts/account-v1.xsd). The `GetVerificationKey` operation accepts an empty request and returns `issuer`, `audience`, `algorithm` (RS256), and `publicKey` (base64-encoded DER SubjectPublicKeyInfo). A Java client can load the decoded bytes using `X509EncodedKeySpec` and an RSA `KeyFactory`.
-
-Send this envelope to `POST /ws` with `Content-Type: text/xml; charset=utf-8` and `SOAPAction: ""`.
-
-```xml
-<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
-               xmlns:acc="urn:choose-your-fate:account:v1">
-  <soap:Body>
-    <acc:GetVerificationKeyRequest/>
-  </soap:Body>
-</soap:Envelope>
-```
-
-## Integration steps
-
-1. Move account persistence and login into AccountManager with its own MySQL Account vault. Issue RS256 tokens with matching `iss` and `aud`, a stable account identifier in `sub`, and an expiry. RecapManager already expects RS256 and recognizes `ROLE_USER` and `ROLE_ADMIN` in a single `role` claim. The legacy backend currently signs HMAC tokens, so plan the issuer migration before connecting consumers.
-2. Provision the public verification key and configure the issuer and audience to match the tokens AccountManager will issue. Deploy the SOAP endpoint on an internal network with authenticated TLS and access controls at the ingress or service mesh. The scaffold serves public metadata over HTTP and relies on deployment to enforce transport and caller identity.
-3. Wire the gateway first. Generate a SOAP client from the WSDL and call it during provisioning or refresh. Configure the trusted endpoint, expected issuer and audience, and RS256 in the consumer. Retain the last trusted key through a transient outage and require a trusted key before accepting requests. RecapManager can initially keep using its configured PEM file.
-4. Before enabling automatic rotation, extend the contract to return multiple keys with `kid` values, then test the overlap window against token expiry and consumer refresh timing. This outline serves one configured key per process lifetime.
+- `ACCOUNT_WEB_ORIGIN` is the browser origin, without a trailing slash. It defaults to `http://localhost:5173` and must match the Keycloak client URLs.
+- Use `OIDC_ISSUER_URI` for the browser-facing Keycloak realm URL and `OIDC_BACKCHANNEL_ISSUER_URI` if AccountManager reaches that realm through a different address. Inside Compose, AccountManager connects to `http://keycloak:8080` for token exchange and public keys.
+- For a custom database, configure `ACCOUNT_DB_URL`, `ACCOUNT_DB_USERNAME`, and `ACCOUNT_DB_PASSWORD`. Inside Compose, AccountManager connects to `account-vault:3306`. The default local database is `jdbc:mysql://127.0.0.1:3310/account_vault`.
+- The profile flow uses a single AccountManager instance with server-memory sessions and a 30-minute idle timeout. Local Compose allows the session cookie over HTTP. Use HTTPS and `ACCOUNT_SESSION_SECURE=true` when deploying outside local development.

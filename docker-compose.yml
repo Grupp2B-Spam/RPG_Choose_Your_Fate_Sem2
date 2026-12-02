@@ -12,12 +12,33 @@ include:
   - microservices/character-manager-service/docker-compose-character-manager.yml
 
 services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: "${OIDC_BASE_URL:-http://localhost:8082}"
+      KC_BOOTSTRAP_ADMIN_USERNAME:
+      KC_BOOTSTRAP_ADMIN_PASSWORD:
+      ACCOUNT_OIDC_CLIENT_SECRET:
+      ACCOUNT_WEB_ORIGIN: "${ACCOUNT_WEB_ORIGIN:-http://localhost:5173}"
+    ports:
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - type: bind
+        source: ./microservices/auth/choose-your-fate-realm.json
+        target: /opt/keycloak/data/import/choose-your-fate-realm.json
+        read_only: true
+        bind:
+          create_host_path: false
+
   frontend:
     profiles: ["prod"]
     build:
       context: ./choose-your-fate-frontend
       args:
         VITE_API_URL: http://localhost:8080/
+        VITE_ACCOUNT_LOGIN: "true"
     ports:
       - "5173:80"
 
@@ -91,5 +112,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  keycloak-data:
   rabbitmq-data:
   scenes-mongo-data:
