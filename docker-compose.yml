@@ -12,12 +12,33 @@ include:
   - microservices/character-manager-service/docker-compose-character-manager.yml
 
 services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: "${OIDC_BASE_URL:-http://localhost:8082}"
+      KC_BOOTSTRAP_ADMIN_USERNAME:
+      KC_BOOTSTRAP_ADMIN_PASSWORD:
+      ACCOUNT_OIDC_CLIENT_SECRET:
+      ACCOUNT_WEB_ORIGIN: "${ACCOUNT_WEB_ORIGIN:-http://localhost:5173}"
+    ports:
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - type: bind
+        source: ./microservices/auth/choose-your-fate-realm.json
+        target: /opt/keycloak/data/import/choose-your-fate-realm.json
+        read_only: true
+        bind:
+          create_host_path: false
+
   frontend:
     profiles: ["prod"]
     build:
       context: ./choose-your-fate-frontend
       args:
         VITE_API_URL: http://localhost:8080/
+        VITE_ACCOUNT_LOGIN: "true"
     ports:
       - "5173:80"
 
@@ -44,5 +65,53 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  scenes-mongo:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: root-local-only
+    volumes:
+      - scenes-mongo-data:/data/db
+      - ./microservices/Scenes/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username root --password root-local-only --authenticationDatabase admin --eval 'db.adminCommand({ping: 1}).ok' | grep 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  scene-indexer:
+    build:
+      context: ./microservices/Scenes/scene-indexer
+    environment:
+      MONGODB_URI: mongodb://indexer:indexer-local-only@scenes-mongo:27017/scenes?authSource=scenes
+      RABBIT_HOST: rabbitmq
+      RABBIT_USER: ${RABBITMQ_USER:-guest}
+      RABBIT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    depends_on:
+      scenes-mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  scene-manager:
+    build:
+      context: ./microservices/Scenes/scene-manager
+    environment:
+      MONGODB_URI: mongodb://manager:manager-local-only@scenes-mongo:27017/scenes?authSource=scenes
+      RABBIT_HOST: rabbitmq
+      RABBIT_USER: ${RABBITMQ_USER:-guest}
+      RABBIT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "127.0.0.1:8084:8080"
+    depends_on:
+      scenes-mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
+  keycloak-data:
   rabbitmq-data:
+  scenes-mongo-data:
