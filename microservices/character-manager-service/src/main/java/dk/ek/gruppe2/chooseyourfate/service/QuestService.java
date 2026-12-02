@@ -47,7 +47,6 @@ public class QuestService {
         quest.setSceneId(questRequestDTO.getSceneId());
         questRepository.save(quest);
         QuestResponseDTO response = new QuestResponseDTO(quest);
-        rabbitPublisher.publishQuestUpdated(response);
         return response;
     }
 

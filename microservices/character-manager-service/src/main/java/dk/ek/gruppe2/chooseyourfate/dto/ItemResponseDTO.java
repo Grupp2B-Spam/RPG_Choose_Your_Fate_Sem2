@@ -1,5 +1,6 @@
 package dk.ek.gruppe2.chooseyourfate.dto;
 
+import dk.ek.gruppe2.chooseyourfate.enums.EquipmentSlot;
 import dk.ek.gruppe2.chooseyourfate.enums.ItemType;
 import dk.ek.gruppe2.chooseyourfate.model.Item;
 import lombok.AllArgsConstructor;
@@ -18,10 +19,13 @@ public class ItemResponseDTO {
     private String description;
     private ItemType type;
 
+    private EquipmentSlot slot;
+
     public ItemResponseDTO(Item item) {
         this.id = item.getId();
         this.name = item.getName();
         this.description = item.getDescription();
         this.type = item.getType();
+        this.slot = item.getSlot();
     }
 }
