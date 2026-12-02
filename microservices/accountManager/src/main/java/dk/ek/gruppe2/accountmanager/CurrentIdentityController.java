@@ -3,6 +3,7 @@ package dk.ek.gruppe2.accountmanager;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,9 +13,12 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.security.MessageDigest;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -22,9 +26,30 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 @RequestMapping("/api/accounts")
 class CurrentIdentityController {
     private final AccountProfileRepository profiles;
+    private final byte[] gatewaySecret;
 
-    CurrentIdentityController(AccountProfileRepository profiles) {
+    CurrentIdentityController(AccountProfileRepository profiles,
+                              @Value("${app.gateway.secret}") String gatewaySecret) {
         this.profiles = profiles;
+        this.gatewaySecret = gatewaySecret.getBytes(UTF_8);
+    }
+
+    @GetMapping("/gateway-session")
+    ResponseEntity<Void> checkGatewaySession(@AuthenticationPrincipal OidcUser user,
+                                             @RequestHeader(name = "X-Gateway-Secret", defaultValue = "")
+                                             String presentedSecret) {
+        if (gatewaySecret.length == 0 || !MessageDigest.isEqual(gatewaySecret, presentedSecret.getBytes(UTF_8))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+
+        var identity = Identity.from(user);
+        var profile = profiles.find(identity.issuerBytes(), identity.subjectBytes())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .header("X-Account-Manager-Id", profile.accountId())
+                .build();
     }
 
     @GetMapping("/me")
