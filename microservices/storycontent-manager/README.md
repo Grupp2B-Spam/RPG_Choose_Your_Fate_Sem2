@@ -279,3 +279,36 @@ entities, so `ddl-auto: validate` makes starting the context a check that the tw
 
 **If `verify` fails before any test runs, check Docker Desktop is actually running.**
 Testcontainers does not say so clearly.
+
+## When running it locally goes wrong
+
+**`ACCESS_REFUSED` from RabbitMQ on startup.** The broker's credentials come from
+`RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS`, and those apply **only when the
+volume is first created**. A container started later with different values keeps whatever
+users the volume already has, so compose and the broker can disagree indefinitely — and
+the error names neither.
+
+Check what the broker actually has:
+
+```powershell
+docker exec choose-your-fate-rabbitmq rabbitmqctl list_users
+```
+
+Then either match it with `RABBITMQ_USER` and `RABBITMQ_PASSWORD`, or recreate the volume
+to start clean.
+
+A second cause gives the same message: **RabbitMQ refuses `guest` from anywhere but
+loopback.** Running this service from the IDE against a broker in Docker is a non-local
+connection as far as the broker is concerned, even though the address says `localhost` —
+it arrives from the Docker bridge. Use a real user rather than `guest`.
+
+**Readiness answers 503, not 401.** That is the probe working: reachable without a token,
+and reporting a dependency as down. The body names which one.
+
+**`Port 8081 was already in use`.** `spring-boot:run` forks a JVM that outlives the Maven
+process, so stopping Maven does not always free the port. Find the holder before killing
+anything — an IDE instance may be the one holding it:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8081 -State Listen | Select-Object OwningProcess
+```
