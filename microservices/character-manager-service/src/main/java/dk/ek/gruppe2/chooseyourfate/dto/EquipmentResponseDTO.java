@@ -4,6 +4,7 @@ public record EquipmentResponseDTO(
         Integer characterId,
         ItemResponseDTO headItem,
         ItemResponseDTO chestItem,
-        ItemResponseDTO legsItem
+        ItemResponseDTO legsItem,
+        ItemResponseDTO mainhandItem
 ) {
 }

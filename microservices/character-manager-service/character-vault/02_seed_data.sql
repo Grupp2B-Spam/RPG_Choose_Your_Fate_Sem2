@@ -38,27 +38,27 @@ INSERT INTO `character_details` (`character_id`, `intelligence`, `charisma`, `fa
                                                                                             (9, 11, 13,  9),
                                                                                             (10, 20, 20, 20);
 
-INSERT INTO `item` (`id`, `name`, `description`, `type`) VALUES
-                                                             (1,  'Leather Cap',      'A simple cap of worn leather.',          'HEAD'),
-                                                             (2,  'Iron Helm',        'Heavy, dented and dependable.',          'HEAD'),
-                                                             (3,  'Wizard Hat',       'Pointed and slightly singed.',           'HEAD'),
-                                                             (4,  'Feathered Hat',    'Very fashionable, barely protective.',   'HEAD'),
-                                                             (5,  'Crown of BOB',     'BOB rules them all.',                    'HEAD'),
-                                                             (6,  'Linen Shirt',      'Light and breathable.',                  'CHEST'),
-                                                             (7,  'Chainmail Vest',   'Rings of steel linked by hand.',         'CHEST'),
-                                                             (8,  'Velvet Robe',      'Soft, deep purple fabric.',              'CHEST'),
-                                                             (9,  'Leather Jerkin',   'Flexible protection for travellers.',    'CHEST'),
-                                                             (10, 'Plate Armour',     'Shiny and loud.',                        'CHEST'),
-                                                             (11, 'Cloth Trousers',   'Patched at both knees.',                 'LEGS'),
-                                                             (12, 'Iron Greaves',     'Protects the shins.',                    'LEGS'),
-                                                             (13, 'Leather Leggings', 'Quiet when sneaking.',                   'LEGS'),
-                                                             (14, 'Silk Pantaloons',  'Turns heads at court.',                  'LEGS'),
-                                                             (15, 'Steel Legplates',  'Sturdy plates for the front line.',      'LEGS'),
-                                                             (16, 'Health Potion',    'Restores a bit of vigour.',              'CONSUMABLE'),
-                                                             (17, 'Loaf of Bread',    'Only slightly stale.',                   'CONSUMABLE'),
-                                                             (18, 'Rusty Key',        'Opens something, somewhere.',            'QUEST'),
-                                                             (19, 'Ancient Map',      'Half of the ink has faded.',             'QUEST'),
-                                                             (20, 'Moon Gem',         'Glows faintly after dusk.',              'QUEST');
+INSERT INTO `item` (`id`, `name`, `description`, `type`, `slot`) VALUES
+                                                             (1,  'Leather Cap',      'A simple cap of worn leather.',          'EQUIPMENT', 'HEAD'),
+                                                             (2,  'Iron Helm',        'Heavy, dented and dependable.',          'EQUIPMENT', 'HEAD'),
+                                                             (3,  'Wizard Hat',       'Pointed and slightly singed.',           'EQUIPMENT', 'HEAD'),
+                                                             (4,  'Feathered Hat',    'Very fashionable, barely protective.',   'EQUIPMENT', 'HEAD'),
+                                                             (5,  'Crown of BOB',     'BOB rules them all.',                    'EQUIPMENT', 'HEAD'),
+                                                             (6,  'Linen Shirt',      'Light and breathable.',                  'EQUIPMENT', 'CHEST'),
+                                                             (7,  'Chainmail Vest',   'Rings of steel linked by hand.',         'EQUIPMENT', 'CHEST'),
+                                                             (8,  'Velvet Robe',      'Soft, deep purple fabric.',              'EQUIPMENT', 'CHEST'),
+                                                             (9,  'Leather Jerkin',   'Flexible protection for travellers.',    'EQUIPMENT', 'CHEST'),
+                                                             (10, 'Plate Armour',     'Shiny and loud.',                        'EQUIPMENT', 'CHEST'),
+                                                             (11, 'Cloth Trousers',   'Patched at both knees.',                 'EQUIPMENT', 'LEGS'),
+                                                             (12, 'Iron Greaves',     'Protects the shins.',                    'EQUIPMENT', 'LEGS'),
+                                                             (13, 'Leather Leggings', 'Quiet when sneaking.',                   'EQUIPMENT', 'LEGS'),
+                                                             (14, 'Silk Pantaloons',  'Turns heads at court.',                  'EQUIPMENT', 'LEGS'),
+                                                             (15, 'Steel Legplates',  'Sturdy plates for the front line.',      'EQUIPMENT', 'LEGS'),
+                                                             (16, 'Health Potion',    'Restores a bit of vigour.',              'CONSUMABLE', NULL),
+                                                             (17, 'Loaf of Bread',    'Only slightly stale.',                   'CONSUMABLE', NULL),
+                                                             (18, 'Rusty Key',        'Opens something, somewhere.',            'QUEST', NULL),
+                                                             (19, 'Ancient Map',      'Half of the ink has faded.',             'QUEST', NULL),
+                                                             (20, 'Moon Gem',         'Glows faintly after dusk.',              'QUEST', NULL);
 
 INSERT INTO `equipment` (`character_id`, `head`, `chest`, `legs`) VALUES
                                                                       (1,  1,    6,    11),
