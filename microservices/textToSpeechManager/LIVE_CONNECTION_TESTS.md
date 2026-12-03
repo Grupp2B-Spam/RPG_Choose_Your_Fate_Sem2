@@ -64,6 +64,11 @@ attempt to remove only their own broker resources. Jobs/objects remain in test
 stores. Because the fixture starts real TTS, MySQL credentials need schema/write
 permissions as well as the test's observation reads.
 
+Application startup now applies Flyway migrations. The live suite checks that the
+real MySQL vault contains a successful V1 entry in `flyway_schema_history`. Ordinary
+`TtsMigrationsIT` uses H2 to exercise fresh creation, existing-job preservation and
+repeat startup; those checks complement, rather than replace, the MySQL run.
+
 The HTTP test emulates the event-delivery component with its configured event secret;
 it does not install/prove Knative activation, ingress routing or RabbitMQ Source
 deployment. The fixture starts the real local Rabbit consumer for the queue test.

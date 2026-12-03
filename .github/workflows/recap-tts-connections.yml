@@ -106,7 +106,7 @@ jobs:
           done
           echo "TTS test host did not become ready within 180 seconds"
           exit 1
-      - name: RecapManager production gRPC client to independently running TTS
+      - name: RecapManager MySQL migrations and production gRPC client to TTS
         working-directory: microservices/recapManager
         env:
           MYSQL_URI: jdbc:mysql://localhost:3307/recap-vault
@@ -114,7 +114,7 @@ jobs:
           MYSQL_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
         # StoryPathManager does not exist yet. Its client/contract and future live tests remain;
         # do not launch a replacement or claim those two StoryPath-dependent tests passed.
-        run: bash ./mvnw -B -ntp -Plive-connections '-Dit.test=RecapConnectionsLiveIT#recapProductionGrpcClientReceivesCompletedSpeechFromTheRealTtsService' verify
+        run: bash ./mvnw -B -ntp -Plive-connections '-Dit.test=RecapMigrationsLiveIT,RecapConnectionsLiveIT#recapProductionGrpcClientReceivesCompletedSpeechFromTheRealTtsService' verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:

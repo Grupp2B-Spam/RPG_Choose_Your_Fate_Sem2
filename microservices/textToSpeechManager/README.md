@@ -7,7 +7,7 @@ vault. The whole application can scale to zero when deployed with Knative.
 
 - [Architecture decisions and reasons](TEXT_TO_SPEECH_MANAGER_DECISIONS.md)
 - [Serverless operation and cluster integration guide](SERVERLESS_GUIDE.md)
-- [Metadata schema](src/main/resources/schema.sql)
+- [Metadata migrations](src/main/resources/db/migration)
 - [gRPC contract](src/main/proto/speech/v1/speech.proto)
 - [Live connection test setup and coverage](LIVE_CONNECTION_TESTS.md)
 - [Tests ported from the old backend and their provenance](LEGACY_TEST_PORTS.md)
@@ -32,6 +32,18 @@ responsibility-based package structure:
 The application entry point stays in the root package. Protobuf-generated classes
 stay under Maven's generated-source directories. Tests retain `unit`, `integration`
 and `connection` packages; the shared workflow fixture is under test-only `support`.
+
+## Database migrations
+
+Flyway applies versioned SQL from `src/main/resources/db/migration` before the
+application uses the metadata vault. It records versions/checksums in
+`flyway_schema_history`; later starts validate history and run only pending changes.
+Existing pre-Flyway vaults are adopted at version 0, then V1 registers the existing
+table without deleting speech jobs or changing their state. Empty vaults run V1
+directly. The original `schema.sql` is retained unchanged as historical SQL and is
+not executed by the application. Add V2 and later migrations for future changes;
+do not edit an applied migration or seed Flyway's history table. Flyway clean is
+disabled. The configured database must belong to TTS, not another service.
 
 ## Build and verify
 

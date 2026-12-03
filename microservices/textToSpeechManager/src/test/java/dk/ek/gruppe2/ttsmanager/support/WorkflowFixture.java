@@ -13,10 +13,9 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.springframework.core.io.ClassPathResource;
+import org.flywaydb.core.Flyway;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -38,7 +37,7 @@ public final class WorkflowFixture {
 
     public WorkflowFixture() {
         var db = new DriverManagerDataSource("jdbc:h2:mem:tts_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
-        new ResourceDatabasePopulator(new ClassPathResource("schema.sql")).execute(db);
+        Flyway.configure().dataSource(db).load().migrate();
         jdbc = new JdbcTemplate(db);
         jobs = new JobStore(jdbc, clock, 3, Duration.ofSeconds(120));
         processor = new SpeechProcessor(jobs, audio, requested -> {

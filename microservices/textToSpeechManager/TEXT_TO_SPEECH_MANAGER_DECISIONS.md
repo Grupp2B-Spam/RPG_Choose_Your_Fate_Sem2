@@ -368,3 +368,24 @@ Move the shared workflow fixture into a test-only support package and update
 imports in existing tests. Preserve class names, business logic, wire contracts,
 configuration keys and the existing unit/integration/connection test grouping.
 
+## 2026 12 03 Track metadata schema changes with Flyway
+
+Match RecapManager's migration approach: add Boot's Flyway starter and MySQL module,
+disable basic Spring SQL initialization, and version SQL under db/migration. V1
+preserves the historical speech_job definition; schema.sql remains unchanged and
+is no longer run at application startup. Future changes require new migrations.
+Flyway records versions/checksums, validates applied migrations and runs pending
+changes before JDBC-dependent application beans start. Clean is disabled.
+
+Non-empty pre-Flyway TTS vaults baseline at version 0 before applying the idempotent
+V1; existing jobs, attempts, leases and cached audio identities remain intact.
+Empty vaults apply V1 directly. The configured target must be TTS's own database.
+MinIO objects and synthesis behavior do not change. No extra credentials are needed.
+
+Ordinary database-backed fixtures now use Flyway. Integration tests cover fresh
+creation, adoption preserving a READY job, checksum validation and a second startup
+with no pending changes. The existing live MySQL suite also checks recorded V1
+history after starting the real TTS process. Remove its obsolete requirement for
+LIVE_TEST_GATEWAY_TOKEN; authentication already uses INTERNAL_GATEWAY_SECRET and
+the verified account ID. Provider mocks remain confined to tests.
+

@@ -26,9 +26,14 @@ class SpeechConnectionsLiveIT {
 
     @BeforeEach void connectToRealSpeech() throws Exception {
         live = new LiveSupport();
-        live.required("LIVE_TEST_GATEWAY_TOKEN");
         live.required("LIVE_TEST_ACCOUNT_ID");
         application = new LiveSpeechApplication(live::value, java.nio.file.Path.of("target"), "");
+        // The real application's MySQL startup must use Flyway, not just create speech_job.
+        try (var database = live.database(); var statement = database.createStatement();
+             var history = statement.executeQuery("SELECT COUNT(*) FROM flyway_schema_history WHERE version='1' AND success=1")) {
+            assertThat(history.next()).isTrue();
+            assertThat(history.getInt(1)).as("TTS recorded its initial metadata migration once").isEqualTo(1);
+        }
         var builder = ManagedChannelBuilder.forTarget(application.target()).usePlaintext();
         channel = builder.build();
         var headers = new Metadata();

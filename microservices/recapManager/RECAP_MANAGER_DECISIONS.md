@@ -357,3 +357,61 @@ includes application containers. This is a Compose startup selection and does no
 change the application's Spring profile. Explicitly targeting a service can also
 start it without enabling the profile.
 
+## 2026 12 03 Manual saved-narrative seed only
+
+Provide tools/sql/seed_demo_recaps.sql for manually seeding existing recap tables.
+The user explicitly declined a separate test setup or a StoryPath replacement.
+Seed saved summaries/recaps and their checkpoints without altering existing rows,
+adding raw-choice tables, fabricating ownership or queueing narration work. The
+script is not loaded automatically and does not change normal request behavior.
+
+## 2026 12 03 Extend the seed to related recap-owned tables
+
+The user clarified that all recap-vault tables should contain related seed data.
+Extend the same manual SQL script with missing character_ownership associations
+and pending RecapGenerated v2 outbox records for the existing demonstration
+character IDs. Preserve existing narratives and ownership. Build outbox payloads
+from the stored narrative/checkpoint/version and publish PATH_SUMMARY only, as
+the application does. Re-running can requeue delivered messages; TTS's normal
+text/settings cache controls audio reuse. No StoryPath substitute, new runtime
+profile or provider invocation is added to the script itself. This supersedes
+the earlier decision to leave ownership and outbox tables unseeded.
+
+## 2026 12 03 Audio storage belongs exclusively to TTS
+
+Remove inherited audio blob/timestamp fields from CharacterPath, its response DTO
+and the manual seed. Remove local audio-clearing code from
+summary persistence. The current request flow already obtains status and a signed
+download URL through the TTS gRPC client; it does not persist audio bytes or URLs
+in the recap vault. TTS owns audio metadata and MinIO objects. Keep the original
+initialization SQL unchanged and apply schema changes through versioned migrations.
+Flyway applies V4__remove_legacy_audio_columns.sql after V1-V3 and records its
+version/checksum. It checks the configured database's columns before ALTER TABLE
+to accommodate vaults already cleaned manually. It does not change narratives,
+checkpoints or TTS storage.
+
+## 2026 12 03 Track database evolution with Flyway
+
+Replace the manually enumerated spring.sql.init schema list with Boot's Flyway
+starter and the MySQL Flyway module. Versioned scripts in db/migration own schema
+evolution. Flyway creates flyway_schema_history, runs only pending versions before
+JPA starts, and validates checksums on subsequent starts. Applied migrations must
+remain unchanged; add V5 and later migrations for future changes. Basic Spring SQL
+initialization is disabled, and Flyway clean is disabled.
+
+Preserve 01_schema_recap_vault.sql byte-for-byte as the historical Docker initializer.
+V1 contains its table definition without schema selection so an empty configured
+database can also be migrated directly. V2/V3 retain the prior additive outbox and
+ownership DDL. Non-empty pre-Flyway vaults automatically baseline at version 0;
+this intentionally adopts the configured service database without skipping V1-V4.
+Their CREATE TABLE IF NOT EXISTS statements preserve existing rows. The target
+must be the recap service's database, not another service's schema. New empty vaults
+run V1-V4 without a baseline marker. Manual development seeds remain separate and
+must never insert or modify Flyway history.
+
+RecapMigrationsLiveIT verifies fresh migration and legacy-data preservation against
+real MySQL in the existing live CI job, using isolated generated schemas. A second
+Spring startup validates history and has no pending migrations. These tests require
+schema creation/removal privileges in the dedicated test database server; they
+do not call AI or TTS providers. Ordinary verification remains self-contained.
+

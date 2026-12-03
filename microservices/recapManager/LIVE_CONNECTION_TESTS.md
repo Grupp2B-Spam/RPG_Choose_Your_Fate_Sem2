@@ -12,6 +12,18 @@ Live reports go to `target/live-connection-reports`, separate from ordinary
 `target/failsafe-reports`. A successful ordinary build is not evidence that the
 deployed connections work.
 
+`RecapMigrationsLiveIT` checks Flyway against actual MySQL: an empty schema, a
+pre-Flyway schema containing saved narratives/ownership/outbox records, and a
+second startup with no pending changes. It creates and removes only uniquely
+named `recap_migration_*` schemas on the configured test server. Its database user
+needs CREATE/DROP DATABASE privileges. GitHub Actions runs it alongside the TTS
+gRPC connection scenario using its disposable MySQL container; no AI/TTS provider
+is contacted by the migration checks. To run just these scenarios manually:
+
+```powershell
+.\mvnw.cmd -Plive-connections "-Dit.test=RecapMigrationsLiveIT" verify
+```
+
 ## Prepare a live run
 
 1. Create a private `.local/live-connections.properties` file if using file-based settings.
@@ -26,9 +38,9 @@ deployed connections work.
    its source files. No ElevenLabs credential is needed. The returned signed MinIO URL
    must be reachable from the test process. StoryPath is needed only for the two
    history-dependent scenarios below; it has not been implemented yet.
-3. Use a dedicated test character and isolated Recap vault. Initialize the base
-   `character_path` schema using the service's existing SQL/Compose setup. The app
-   creates its additive outbox/ownership tables itself. The outbox must be empty
+3. Use a dedicated test character and isolated Recap vault. Flyway applies the
+   versioned migrations on startup, including the outbox/ownership tables.
+   Existing pre-Flyway vaults are adopted at baseline version 0. The outbox must be empty
    before starting; no unrelated application instance should use this test vault.
 4. Put at least one real unprocessed choice in StoryPath for this character before
    **each** run. StoryPath must return its actual AccountManager owner on every
