@@ -37,7 +37,9 @@
         "clientRole": false,
         "containerId": "choose-your-fate",
         "composites": {
-          "realm": ["USER"]
+          "realm": [
+            "USER"
+          ]
         }
       }
     ]
@@ -62,7 +64,9 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "fullScopeAllowed": false,
-      "redirectUris": ["${ACCOUNT_WEB_ORIGIN}/login/oauth2/code/keycloak"],
+      "redirectUris": [
+        "${ACCOUNT_WEB_ORIGIN}/login/oauth2/code/keycloak"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${ACCOUNT_WEB_ORIGIN}/"
@@ -80,8 +84,12 @@
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
       "fullScopeAllowed": true,
-      "redirectUris": ["${ACCOUNT_WEB_ORIGIN}/*"],
-      "webOrigins": ["${ACCOUNT_WEB_ORIGIN}"],
+      "redirectUris": [
+        "${ACCOUNT_WEB_ORIGIN}/*"
+      ],
+      "webOrigins": [
+        "${ACCOUNT_WEB_ORIGIN}"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256"
       },
@@ -116,7 +124,10 @@
           "temporary": false
         }
       ],
-      "realmRoles": ["USER", "ADMIN"]
+      "realmRoles": [
+        "USER",
+        "ADMIN"
+      ]
     },
     {
       "username": "player",
@@ -132,7 +143,23 @@
           "temporary": false
         }
       ],
-      "realmRoles": ["USER"]
+      "realmRoles": [
+        "USER"
+      ]
     }
-  ]
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "name": "Declarative User Profile",
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false,\"required\":{\"roles\":[\"user\"]}},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  }
 }

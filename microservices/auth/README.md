@@ -99,6 +99,34 @@ http://localhost:8082/realms/choose-your-fate/account
 > and pass it as `&code_challenge=<value>&code_challenge_method=S256`. A browser does this
 > for you, so the page is fine to open by hand — this only bites automated checks.
 
+## What a user must supply
+
+The realm carries a declarative user profile, under `components` in the realm file:
+
+| Attribute | Required |
+|---|---|
+| `username` | yes |
+| `email` | yes |
+| `firstName` | no |
+| `lastName` | no |
+
+**Usernames are unique whether or not anything says so.** It is the realm's identifier, so
+Keycloak rejects a duplicate at registration without needing a validator.
+
+Names are optional on purpose. GitHub has a single free-text name field that is often
+empty, so requiring a first and last name made every brokered sign-in stop at a form
+asking a player for their legal name — which a game has no use for. A username is what the
+game shows.
+
+That form is Keycloak's `Review Profile` step. It still appears on a first brokered login
+if anything required is missing, which now means only a username or an email. It does not
+appear again afterwards.
+
+Editing this is awkward by hand: the profile is a **JSON document stored as a string**
+inside `kc.user.profile.config`. The least error-prone way is to change it in the admin
+console, read it back from `GET /admin/realms/choose-your-fate/users/profile`, and paste
+the result in — which is how the current one was produced.
+
 ## Two things to decide, not yet decided
 
 **Account linking.** Someone registers with a password using an email, then later signs in
