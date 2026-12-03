@@ -50,26 +50,25 @@ Profile reads require an AccountManager session. The exact issuer and subject id
 
 ## How other microservices use the login
 
-**The gateway handoff is planned.** AccountManager's session and profile endpoints are available today. The login for existing gameplay routes still uses the legacy flow.
+The [gateway demo](../gateway/README.md) checks AccountManager sessions before forwarding a verified player ID to a test route. Gameplay still uses the legacy login while those services are being integrated.
 
-For the first integration, the gateway can forward the browser's `ACCOUNT_SESSION` cookie to AccountManager's read-only profile endpoint. The address below is for services on the local Compose network.
+The gateway sends the browser's session cookie and its own shared credential to a read-only AccountManager endpoint on the Compose network.
 
 ```http
-GET /api/accounts/me HTTP/1.1
+GET /api/accounts/gateway-session HTTP/1.1
 Host: account-manager:8092
 Cookie: ACCOUNT_SESSION=<value from the browser request>
+X-Gateway-Secret: <gateway credential>
 ```
 
-| What the gateway receives | What it should do |
+| AccountManager response | Gateway behavior |
 | --- | --- |
-| `200` with `profile.accountId` | Use that string as the player's AccountManager ID on routes that support new accounts. |
-| `200` with `profile: null` | Ask the player to save their profile before proceeding to a route that needs an account ID. |
-| `401` | Reject the protected request and let the frontend prompt for sign-in. |
-| Timeout, upstream error, or unexpected response | Deny the protected request and report that the session check is unavailable. |
+| `204` with `X-Account-Manager-Id` | Forward the verified ID to the test handler. |
+| `401` | Reject the request. The player needs to sign in. |
+| `403` | Reject the request. The gateway credential is invalid or the signed-in player needs to save a profile. |
+| Timeout, upstream error, or unexpected response | Return `503` and skip the downstream request. |
 
-The gateway should discard any player identity supplied by the browser and forward only the identity it verified with AccountManager. Use authenticated internal connections for the session check and the downstream request. Gameplay services receive the verified AccountManager ID and enforce their own rules, such as ownership checks. Keep the cookie between the browser, gateway, and AccountManager. Keycloak credentials and tokens stay on the authentication side of that boundary.
-
-Start with a protected test route that returns the verified AccountManager ID. Check that it rejects a missing session and ignores a fake player ID in a browser header. Keep legacy accounts out of this test. AccountManager generates IDs in its own database, so its IDs can overlap with the numeric IDs already used for legacy character ownership.
+The demo replaces any browser-supplied identity with the verified ID. The test handler receives the ID alone. Gameplay services will still need their own rules, such as character ownership checks, and an authenticated internal connection to the gateway. AccountManager generates IDs in its own database, so keep them separate from the numeric IDs used for legacy character ownership.
 
 ## Link an existing game account
 
