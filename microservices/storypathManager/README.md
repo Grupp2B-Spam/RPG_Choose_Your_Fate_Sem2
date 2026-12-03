@@ -1,65 +1,83 @@
-# StoryPathManager
+# Story Path Manager
 
-This Python service projects SceneManager events into a persistent SQLite database. A separate HTTP process serves the authenticated player's choices, oldest first, across all of their characters. Run one API and one consumer on the same host, pointing at the same durable database file.
+Story Path Manager is a Java 21 Spring Boot service. It records player choices from RabbitMQ in its own MySQL database and serves a character's history through authenticated GraphQL. RabbitMQ delivers individual choices, and consumers can request either the full history or the choices after their own saved checkpoint.
 
-## Configure GitHub login through Keycloak
+## Run locally
 
-1. In your Keycloak realm add the GitHub identity provider. Register its displayed redirect URI as the authorization callback URL for a GitHub OAuth app. Enter the GitHub client ID and secret in Keycloak and enable JSON Format.
-2. Register the API client with client ID `storypathmanager`. Configure your frontend's OpenID Connect client for authorization code flow with PKCE S256 and its exact redirect URI. Add an Audience mapper for `storypathmanager` to the frontend client's access tokens.
-3. Start login from the frontend using its OIDC client, with `kc_idp_hint=github` to select GitHub. If all users must sign in through GitHub, enforce that in the realm login flow. The API accepts a Keycloak RS256 bearer access token, checks the realm signature, issuer, expiration, and audience, and uses the signed subject for the ownership lookup.
+From this directory, set the issuer exactly as it appears in the access token. If the issuer uses `localhost` and your identity provider runs on the Docker host, also configure the JWKS address the container can reach.
 
-[Keycloak server administration guide](https://www.keycloak.org/docs/latest/server_admin/)
-
-## Start locally
-
-Use Python 3.12 and an accessible RabbitMQ vhost shared with SceneManager. Run these commands from this directory. Set the same environment in both process terminals.
-
-```sh
-python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-export KEYCLOAK_ISSUER='https://login.example.org/realms/story'
-export AMQP_URL='amqp://guest:guest@localhost:5672/%2F'
-export HISTORY_DB="$PWD/history.sqlite3"
-python worker.py
+```powershell
+$env:STORYPATH_JWT_ISSUER = "http://localhost:8082/realms/choose-your-fate"
+$env:STORYPATH_JWK_SET_URI = "http://host.docker.internal:8082/realms/choose-your-fate/protocol/openid-connect/certs"
+docker compose up --build -d
 ```
 
-In the second terminal, activate the environment and run:
+The local services expose GraphQL on `http://localhost:8091/graphql`, RabbitMQ on port `5673`, the RabbitMQ management UI on port `15673`, and MySQL on port `3311`. Flyway initializes and updates the service's MySQL schema. The Compose file provides local-only password defaults and its port mappings bind to loopback. See [runtime configuration](src/main/resources/application.yml) for environment variables when running the Maven-built JAR with an existing broker or database. The service expects an RS256 access token with `typ=Bearer` and the configured audience, which defaults to `storypathmanager`.
 
-```sh
-uvicorn api:app --host 127.0.0.1 --port 8000
+### Bind a character to its owner
+
+Use a verified Keycloak subject and issuer. The character ID must match the one in incoming events. Ownership is provisioned in this service's database by a trusted operator.
+
+```powershell
+docker compose exec storypath-db mysql -u storypath -p storypath
 ```
 
-Use a dedicated RabbitMQ account in deployment. Put the API behind HTTPS. Start the consumer before publishing the first choice so its durable queue and binding exist. The worker declares the durable topic exchange `scenemanager.events` and binds its own queue to `player-choice.made`. It acknowledges after commit. Redelivery of an identical event is safe. Invalid events, unsupported versions, and conflicting duplicate IDs go to `storypathmanager.player-choice.dead`. Override the consumer queue name with CHOICE_QUEUE. Use persistent messages at the producer for broker restart durability.
-
-## Establish ownership
-
-The v1 event contains only a character identifier. An operator or a trusted character-provisioning process must bind that permanent character ID to its verified owner's Keycloak subject. Obtain the association from the authoritative character system. For example, with KEYCLOAK_ISSUER and HISTORY_DB set as above:
-
-```sh
-python history.py char-123 '<owner-keycloak-sub>'
+```sql
+INSERT INTO character_owner (character_id, issuer, subject)
+VALUES ('char-123', 'http://localhost:8082/realms/choose-your-fate', 'verified-keycloak-subject');
 ```
 
-This association can be made before or after ingestion. Unbound choices remain stored and invisible. Rebinding to a different owner fails. This model assumes character IDs are globally unique and never transferred or recycled. Games with transfers need the owner at choice time or versioned ownership facts.
+Choices may be ingested before ownership is provisioned. The history becomes readable after the binding exists. This model assumes character IDs are permanent and belong to one owner.
 
-## Query
+## RabbitMQ event contract
 
-Set ACCESS_TOKEN to the frontend's Keycloak access token and run:
+The service declares the durable `storypathmanager.history` queue and binds it to the `scenemanager.events` topic exchange with routing key `player-choice.made`. Use `STORYPATH_CHOICE_QUEUE` to configure the queue name. The exchange and event envelope come from the [Scene Manager contract](../contracts/scene-manager.asyncapi.yaml).
 
-```sh
-curl -sS http://127.0.0.1:8000/graphql \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"query":"{ myStoryPath(limit: 50, offset: 0) { eventId occurredAt characterId sceneId sceneVersion choiceId choiceLabel beat destinationSceneId } }"}'
+For a local smoke check, publish a persistent message to that exchange and routing key in the RabbitMQ management UI. Use a fresh UUID for each gameplay occurrence.
+
+```json
+{
+  "eventId": "0f9c2d1e-7a41-4f0c-9d8e-3b2a1c5e6f70",
+  "eventType": "player-choice.made",
+  "occurredAt": "2026-11-17T13:42:01.284Z",
+  "schemaVersion": 1,
+  "payload": {
+    "characterId": "char-123",
+    "sceneId": "inn",
+    "sceneVersion": 7,
+    "choiceId": "trust",
+    "choiceLabel": "Trust the innkeeper",
+    "beat": "You chose to trust the innkeeper.",
+    "destinationSceneId": "road"
+  }
+}
 ```
 
-Pages contain at most 100 choices. Equal timestamps sort by event ID. Late arrivals can shift offset-based pages. The supplied AsyncAPI has a typo in the sceneVersion property and shows numeric scene, choice, and destination IDs despite declaring strings. The consumer treats sceneVersion as a positive integer, accepts either ID representation, and preserves string IDs including leading zeroes.
+Publishers may send string or integral IDs. A terminal choice can have a null destination. The listener acknowledges a delivery after commit and accepts an identical event ID only once. Malformed events, conflicting reuse of an event ID, and failures that exhaust listener retries go to the configured queue's `.dead` companion. SQLite data from the prototype requires a separate import to appear in the Java service.
+
+## GraphQL history
+
+Send a POST to `/graphql` with `Authorization: Bearer <access-token>` and the following query and variables.
+
+```graphql
+query History($character: ID!, $after: ID!, $snapshot: ID) {
+  storyPath(characterId: $character, afterSequence: $after, snapshotSequence: $snapshot, limit: 100) {
+    characterId
+    snapshotSequence
+    hasMore
+    choices { sequence eventId occurredAt sceneId sceneVersion choiceId choiceLabel beat destinationSceneId }
+  }
+}
+```
+
+```json
+{"character":"char-123","after":"0"}
+```
+
+- Start at `"0"` for the whole history, or use the sequence from the last processed choice to get newer entries. Sequences are decimal strings.
+- While `hasMore` is true, use the last choice's sequence as `after` and include the first response's `snapshotSequence` as `snapshot`. Choices committed later appear on the next read that starts a fresh snapshot. Sequence follows ingestion order, so a late delivery is still returned after a saved checkpoint.
+- An authorized character with no newer choices gets an empty page. Requests for another owner's history return a GraphQL `FORBIDDEN` error. A missing or invalid access token returns HTTP 401.
 
 ## Verify
 
-```sh
-pip install httpx
-python -m unittest -v
-```
-
-The test exercises the delivery callback, SQLite persistence, signed-token validation and HTTP GraphQL reads. It substitutes a local public key for the realm JWKS lookup and a mock RabbitMQ channel for live delivery.
+Run `mvn verify` with Java 21 and Docker available. The integration tests use temporary RabbitMQ and MySQL containers and a local test signing key. They exercise event ingestion, deduplication, dead-lettering, JWT and ownership checks, concurrent writes, and paging while new events arrive.

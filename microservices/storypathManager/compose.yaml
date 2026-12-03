@@ -1,0 +1,59 @@
+services:
+  storypath-manager:
+    build: .
+    environment:
+      STORYPATH_DB_URL: jdbc:mysql://storypath-db:3306/storypath
+      STORYPATH_DB_USER: storypath
+      STORYPATH_DB_PASSWORD: ${STORYPATH_DB_PASSWORD:-storypath-db-local}
+      STORYPATH_RABBIT_HOST: storypath-rabbitmq
+      STORYPATH_RABBIT_PORT: 5672
+      STORYPATH_RABBIT_USER: storypath
+      STORYPATH_RABBIT_PASSWORD: ${STORYPATH_RABBIT_PASSWORD:-storypath-broker-local}
+      STORYPATH_CHOICE_QUEUE: ${STORYPATH_CHOICE_QUEUE:-storypathmanager.history}
+      STORYPATH_JWT_ISSUER: ${STORYPATH_JWT_ISSUER:?Set the URL used as the JWT issuer}
+      STORYPATH_JWT_AUDIENCE: ${STORYPATH_JWT_AUDIENCE:-storypathmanager}
+      STORYPATH_JWK_SET_URI: ${STORYPATH_JWK_SET_URI:-}
+    ports:
+      - "127.0.0.1:8091:8080"
+    depends_on:
+      storypath-db:
+        condition: service_healthy
+      storypath-rabbitmq:
+        condition: service_healthy
+
+  storypath-db:
+    image: mysql:9.5.0
+    environment:
+      MYSQL_DATABASE: storypath
+      MYSQL_USER: storypath
+      MYSQL_PASSWORD: ${STORYPATH_DB_PASSWORD:-storypath-db-local}
+      MYSQL_ROOT_PASSWORD: ${STORYPATH_DB_ROOT_PASSWORD:-storypath-root-local}
+    ports:
+      - "127.0.0.1:3311:3306"
+    volumes:
+      - storypath-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  storypath-rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: storypath
+      RABBITMQ_DEFAULT_PASS: ${STORYPATH_RABBIT_PASSWORD:-storypath-broker-local}
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+    volumes:
+      - storypath-rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  storypath-db:
+  storypath-rabbitmq:
