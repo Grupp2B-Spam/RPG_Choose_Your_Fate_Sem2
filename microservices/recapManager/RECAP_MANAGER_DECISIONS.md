@@ -348,3 +348,12 @@ and its Compose setting. Application endpoints still require authenticated
 internal caller context and ownership checks. Documentation is served by the
 application, so it remains unavailable if the service itself cannot start.
 
+
+## 2026 12 03 Java containers require the Compose prod profile
+
+At the user's request, Java application containers use the Compose prod profile.
+A normal docker compose up -d starts infrastructure; docker compose --profile prod up -d
+includes application containers. This is a Compose startup selection and does not
+change the application's Spring profile. Explicitly targeting a service can also
+start it without enabling the profile.
+

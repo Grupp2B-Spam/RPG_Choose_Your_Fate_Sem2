@@ -1,7 +1,8 @@
 # Service-owned local dependencies. The shared RabbitMQ broker lives in the root Compose file.
-# Start these dependencies with a normal docker compose up -d.
+# Start dependencies with docker compose up -d; enable prod for the Java application.
 services:
   text-to-speech-manager:
+    profiles: ["prod"]
     build: .
     image: text-to-speech-manager:local
     pull_policy: build

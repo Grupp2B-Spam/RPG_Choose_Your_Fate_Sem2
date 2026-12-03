@@ -6,6 +6,7 @@ services:
   # one namespace across every included file, so two services both called "backend"
   # would silently override one another.
   recap-manager:
+    profiles: ["prod"]
     build: .
     container_name: recap-manager
     ports:

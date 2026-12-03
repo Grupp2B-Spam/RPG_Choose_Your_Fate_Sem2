@@ -350,3 +350,12 @@ initialization or ignoring connection errors. Driver calls can extend the retry
 budget; this is not a strict overall startup deadline. Deployment defaults remain
 unchanged. Persistent failures still require the metadata vault's logs; this
 exception alone does not establish an out-of-memory failure.
+
+## 2026 12 03 Java containers require the Compose prod profile
+
+At the user's request, Java application containers use the Compose prod profile.
+A normal docker compose up -d starts infrastructure; docker compose --profile prod up -d
+includes application containers. This is a Compose startup selection and does not
+change the application's Spring profile. Explicitly targeting a service can also
+start it without enabling the profile.
+
