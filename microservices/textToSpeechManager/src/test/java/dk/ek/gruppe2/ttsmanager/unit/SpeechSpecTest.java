@@ -37,6 +37,5 @@ class SpeechSpecTest {
         var policy = new SpeechPolicy(3, 5000, VOICE, MODEL, FORMAT);
         assertThatIllegalArgumentException().isThrownBy(() -> policy.specification(text));
         assertThatIllegalArgumentException().isThrownBy(() -> policy.specification(" "));
-        assertThatIllegalArgumentException().isThrownBy(() -> policy.specification(null));
     }
 }

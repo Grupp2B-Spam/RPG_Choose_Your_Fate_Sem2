@@ -110,7 +110,7 @@
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+			<artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -292,4 +292,19 @@
 		</plugins>
 	</build>
 
+
+  <profiles>
+    <profile>
+      <id>live-connections</id>
+      <build><plugins><plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <!-- Real service/infrastructure connections; both paid providers are test-only HTTP mocks. -->
+          <includes combine.self="override"><include>**/connection/live/**/*LiveIT.java</include></includes>
+          <reportsDirectory>${project.build.directory}/live-connection-reports</reportsDirectory>
+          <failIfNoTests>true</failIfNoTests>
+        </configuration>
+      </plugin></plugins></build>
+    </profile>
+  </profiles>
 </project>

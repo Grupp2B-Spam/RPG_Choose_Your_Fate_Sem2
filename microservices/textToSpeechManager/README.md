@@ -9,6 +9,9 @@ vault. The whole application can scale to zero when deployed with Knative.
 - [Serverless operation and cluster integration guide](SERVERLESS_GUIDE.md)
 - [Metadata schema](src/main/resources/schema.sql)
 - [gRPC contract](src/main/proto/speech/v1/speech.proto)
+- [Live connection test setup and coverage](LIVE_CONNECTION_TESTS.md)
+- [Tests ported from the old backend and their provenance](LEGACY_TEST_PORTS.md)
+- [Architecture pattern review](../recapManager/ARCHITECTURE_PATTERN_REVIEW.md)
 
 ## Build and verify
 
@@ -25,40 +28,44 @@ separately with `clean verify`. The runtime runs as a non-root user and supports
 default is 9093. Docker requires a running Docker engine.
 
 Tests are grouped into `unit`, `integration` and `connection`. `test` runs only
-unit tests; `verify` runs all groups. External provider/audio responses are
+unit tests; ordinary `verify` also runs self-contained integration and connection tests. External provider/audio responses are
 substituted; database integration uses H2 in MySQL compatibility mode. The network
 tests start real local HTTP/gRPC listeners. They do not prove connectivity to a
 running RabbitMQ, MinIO, MySQL, identity provider or Kubernetes cluster.
+Use the explicit `live-connections` profile for real service/dependency requests;
+see the live guide above. Both ordinary and live tests mock paid providers.
+The dedicated [connection workflow](../../.github/workflows/recap-tts-connections.yml)
+starts real test infrastructure and both applications without paid-provider keys.
 
 ## Run locally
 
 Follow [the local setup guide](LOCAL_SETUP.md) to run this service and RecapManager
 together. This service's [Compose file](compose.yaml) runs the application, MinIO and the speech
 metadata database. The application creates its missing bucket during local
-startup and loads a bundled MP3 fixture. RecapManager's Compose file
+startup. Speech synthesis uses ElevenLabs in every profile. RecapManager's Compose file
 owns its vault; the root Compose file owns the shared RabbitMQ broker and includes
 both service files. There is no separate local Compose stack.
 
-After creating the local public verification key, run
+With matching internal credentials configured, run
 `docker compose up -d --build --wait rabbitmq text-to-speech-manager` from the
 repository root. The application starts on port 9093 and uses Docker service DNS
-for its stores and broker. See the guide for JWT setup and a RabbitMQ test message.
+for its stores and broker. Set `ELEVEN_LABS_API_KEY` before starting the service; see the guide for internal authentication and a RabbitMQ test message.
 This runs the service in Docker Desktop; Knative is still needed for scale-to-zero.
 
-The `local` profile uses the bundled MP3 fixture and the same offline JWT public
-key as RecapManager. Publishing and storage remain real. Default/production mode
+The `local` profile uses the same real speech provider and internal credential and verified account ID
+validation as deployment. See the [gateway identity contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md). Publishing and storage remain real. Default/production mode
 uses external configuration and authenticated event delivery. Never enable the
-local profiles in Knative. [runtime.env.example](runtime.env.example) documents
-the production settings to supply from repository secrets at deployment; they
+local profiles in Knative. Supply runtime settings from repository secrets through
+the deployment environment; they
 are not baked into the image or required by the image build workflow.
 
 ## Public contracts
 
 | Transport | Address | Authentication |
 | --- | --- | --- |
-| gRPC | `choose_your_fate.speech.v1.SpeechService/GetOrCreateSpeech` | Caller Bearer JWT with configured USER or ADMIN role |
-| HTTP event delivery | `POST /events/recap` | Delivery-component Bearer JWT with an explicitly allowed subject |
-| HTTP probes | `GET /health/live`, `GET /health/ready` | No JWT; keep these internal |
+| gRPC | `choose_your_fate.speech.v1.SpeechService/GetOrCreateSpeech` | `X-Gateway-Secret` plus verified `X-Account-Manager-Id` metadata |
+| HTTP event delivery | `POST /events/recap` | Separate `X-Event-Secret` credential |
+| HTTP probes | `GET /health/live`, `GET /health/ready` | Unauthenticated; keep these internal |
 
 There is no second REST speech API. Native gRPC and event/probe HTTP requests share
 one port, including HTTP/2 cleartext support behind a trusted Knative proxy.

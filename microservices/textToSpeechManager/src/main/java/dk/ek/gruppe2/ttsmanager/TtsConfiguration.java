@@ -12,14 +12,7 @@ import org.springframework.amqp.rabbit.core.*;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.ResourceLoader;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.oauth2.core.*;
-import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
-import org.springframework.security.oauth2.jwt.*;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -58,19 +51,8 @@ public class TtsConfiguration {
         return audio;
     }
 
-    @Bean SpeechSynthesizer synthesizer(Environment env, ObjectMapper json, ResourceLoader resources) throws java.io.IOException {
+    @Bean SpeechSynthesizer synthesizer(Environment env, ObjectMapper json) {
         int limit = number(env, "tts.max-audio-bytes", 1, 52428800);
-        if ("mock".equals(required(env, "tts.provider-mode"))) {
-            String location = required(env, "tts.mock-audio-file");
-            var resource = location.startsWith("classpath:") || location.startsWith("file:")
-                    ? resources.getResource(location) : new FileSystemResource(location);
-            try (var input = resource.getInputStream()) {
-                byte[] fixture = input.readNBytes(limit + 1);
-                if (fixture.length == 0 || fixture.length > limit) throw new IllegalArgumentException("Invalid MP3 fixture size");
-                return spec -> fixture.clone();
-            }
-        }
-        if (!"elevenlabs".equals(required(env, "tts.provider-mode"))) throw new IllegalArgumentException("Unknown speech provider mode");
         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
         return new ElevenLabsSynthesizer(http, httpUri(env, "tts.provider-url"), required(env, "tts.provider-key"),
                 Duration.ofSeconds(number(env, "tts.provider-timeout-seconds", 1, 45)), limit, json);
@@ -96,41 +78,18 @@ public class TtsConfiguration {
     @Bean SpeechProcessor processor(JobStore jobs, AudioStore audio, SpeechSynthesizer provider) {
         return new SpeechProcessor(jobs, audio, provider);
     }
-    @Bean SpeechLookup lookup(JobStore jobs, AudioStore audio, WorkPublisher publisher) {
-        return new SpeechLookup(jobs, audio, publisher);
+    @Bean SpeechQuery queries(JobStore jobs, AudioStore audio) { return new SpeechQuery(jobs, audio); }
+    @Bean SpeechLookup lookup(JobStore jobs, SpeechQuery queries, WorkPublisher publisher) {
+        return new SpeechLookup(jobs, queries, publisher);
     }
     @Bean SpeechRpc rpc(SpeechLookup lookup, SpeechPolicy policy) { return new SpeechRpc(lookup, policy); }
-    @Bean SpeechEvents events(SpeechProcessor processor, SpeechPolicy policy, JwtSecurity security, ObjectMapper json, JdbcTemplate jdbc,
+    @Bean SpeechEvents events(SpeechProcessor processor, SpeechPolicy policy, InternalSecurity security, ObjectMapper json, JdbcTemplate jdbc,
                              JobStore jobs) {
         return new SpeechEvents(processor, policy, security, json, jdbc, jobs);
     }
 
-    @Bean @Profile("!local") JwtSecurity security(Environment env) {
-        Set<String> subjects = new HashSet<>(Arrays.asList(required(env, "tts.event-subjects").split(",")));
-        subjects = subjects.stream().map(String::trim).filter(value -> !value.isBlank()).collect(java.util.stream.Collectors.toSet());
-        if (subjects.isEmpty()) throw new IllegalArgumentException("An event-delivery subject is required");
-        return new JwtSecurity(decoder(env, "tts.jwt-issuer", "tts.jwt-audience", "tts.jwt-jwks"),
-                decoder(env, "tts.event-issuer", "tts.event-audience", "tts.event-jwks"), subjects,
-                env.getProperty("tts.jwt-client-id", ""), required(env, "tts.jwt-user-role"), required(env, "tts.jwt-admin-role"));
-    }
-
-    private JwtDecoder decoder(Environment env, String issuerProperty, String audienceProperty, String jwksProperty) {
-        String issuer = httpUri(env, issuerProperty).toString();
-        String audience = required(env, audienceProperty);
-        String keys = httpUri(env, jwksProperty).toString();
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(3)); factory.setReadTimeout(Duration.ofSeconds(3));
-        var decoder = NimbusJwtDecoder.withJwkSetUri(keys).jwsAlgorithm(SignatureAlgorithm.RS256)
-                .restOperations(new RestTemplate(factory)).build();
-        decoder.setJwtValidator(validators(issuer, audience));
-        return decoder;
-    }
-
-    static OAuth2TokenValidator<Jwt> validators(String issuer, String audience) {
-        OAuth2TokenValidator<Jwt> requiredClaims = jwt -> jwt.getExpiresAt() != null && jwt.getSubject() != null
-                && !jwt.getSubject().isBlank() && jwt.getAudience() != null && jwt.getAudience().contains(audience)
-                ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
-        return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer), requiredClaims);
+    @Bean public InternalSecurity security(Environment env) {
+        return new InternalSecurity(env.getProperty("tts.internal-secret", ""), env.getProperty("tts.event-secret", ""));
     }
 
     static String required(Environment env, String key) {

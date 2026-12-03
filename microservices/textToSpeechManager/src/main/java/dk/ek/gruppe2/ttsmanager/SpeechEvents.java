@@ -15,12 +15,12 @@ public final class SpeechEvents {
     private static final Logger log = LoggerFactory.getLogger(SpeechEvents.class);
     private final SpeechProcessor processor;
     private final SpeechPolicy policy;
-    private final JwtSecurity security;
+    private final InternalSecurity security;
     private final ObjectMapper json;
     private final JdbcTemplate jdbc;
     private final JobStore jobs;
 
-    public SpeechEvents(SpeechProcessor processor, SpeechPolicy policy, JwtSecurity security, ObjectMapper json, JdbcTemplate jdbc,
+    public SpeechEvents(SpeechProcessor processor, SpeechPolicy policy, InternalSecurity security, ObjectMapper json, JdbcTemplate jdbc,
                         JobStore jobs) {
         this.processor = processor; this.policy = policy; this.security = security; this.json = json; this.jdbc = jdbc;
         this.jobs = jobs;
@@ -29,8 +29,10 @@ public final class SpeechEvents {
     @Post("/events/recap") @Blocking
     public HttpResponse receive(AggregatedHttpRequest request) {
         try {
-            // This is the delivery component's JWT, never a player's JWT copied into a queue event.
-            security.requireEventSender(request.headers().get("authorization"));
+            // HTTP delivery authenticates separately; credentials are never embedded in RabbitMQ messages.
+            var credentials = request.headers().getAll("x-event-secret");
+            if (credentials.size() != 1) throw new InternalSecurity.Rejected(false);
+            security.requireEventSender(credentials.getFirst());
             JsonNode body = json.readTree(request.contentUtf8());
             String contentType = request.headers().get("content-type", "");
             if (contentType.startsWith("application/cloudevents+json")) {
@@ -43,7 +45,7 @@ public final class SpeechEvents {
             }
             process(body);
             return HttpResponse.of(HttpStatus.NO_CONTENT);
-        } catch (JwtSecurity.Rejected rejected) {
+        } catch (InternalSecurity.Rejected rejected) {
             return HttpResponse.of(rejected.authenticated() ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED);
         } catch (IllegalArgumentException | tools.jackson.core.JacksonException invalid) {
             return HttpResponse.of(HttpStatus.BAD_REQUEST);

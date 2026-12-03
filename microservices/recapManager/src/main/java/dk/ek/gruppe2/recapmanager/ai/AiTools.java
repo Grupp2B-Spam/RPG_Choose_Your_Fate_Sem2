@@ -35,9 +35,13 @@ public class AiTools {
 
     /** Fetch once before calling the model so unchanged summaries can return without an AI call. */
     public PreparedHistory prepareCharacterPathHistory(Integer characterId, AiRequestType format) {
-        characterAuthorizationService.requireAccessToCharacter(characterId);
+        characterAuthorizationService.requireApplicationRole();
         var saved = characterPathService.load(characterId, format);
-        var additions = List.copyOf(journeyHistoryClient.fetchAfter(characterId, saved.lastProcessedSequence()));
+        var history = journeyHistoryClient.fetchAfter(characterId, saved.lastProcessedSequence());
+        if (history.characterId() != characterId) throw new StoryPathException("StoryPath returned the wrong character");
+        characterAuthorizationService.acceptStoryPathOwnership(characterId, history.accountId());
+        characterAuthorizationService.requireAccessToCharacter(characterId);
+        var additions = List.copyOf(history.choices());
         long sequence = saved.lastProcessedSequence();
         for (var choice : additions) {
             if (choice.sequence() <= sequence) {

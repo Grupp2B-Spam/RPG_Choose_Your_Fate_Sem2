@@ -11,9 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+
+import org.springframework.security.authentication.BadCredentialsException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.*;
@@ -29,9 +28,11 @@ class GrpcSpeechClientCT {
         if (server != null) server.shutdownNow();
     }
 
-    @Test void grpcForwardsTextWaitAndBearerMetadataAndReceivesTheTtsIdentity() throws Exception {
+    @Test void grpcForwardsTextWaitAndInternalIdentityAndReceivesTheTtsIdentity() throws Exception {
         var received = new AtomicReference<SpeechRequest>();
         var authorization = new AtomicReference<String>();
+        var account = new AtomicReference<String>();
+        var roles = new AtomicReference<String>();
         var service = new SpeechServiceGrpc.SpeechServiceImplBase() {
             @Override public void getOrCreateSpeech(SpeechRequest request, StreamObserver<SpeechResponse> response) {
                 received.set(request);
@@ -43,7 +44,9 @@ class GrpcSpeechClientCT {
         ServerInterceptor interceptor = new ServerInterceptor() {
             @Override public <ReqT, RespT> ServerCall.Listener<ReqT> interceptCall(ServerCall<ReqT, RespT> call,
                     Metadata headers, ServerCallHandler<ReqT, RespT> next) {
-                authorization.set(headers.get(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER)));
+                authorization.set(headers.get(Metadata.Key.of("x-gateway-secret", Metadata.ASCII_STRING_MARSHALLER)));
+                account.set(headers.get(Metadata.Key.of("x-account-manager-id", Metadata.ASCII_STRING_MARSHALLER)));
+                roles.set(headers.get(Metadata.Key.of("x-account-roles", Metadata.ASCII_STRING_MARSHALLER)));
                 return next.startCall(call, headers);
             }
         };
@@ -55,7 +58,9 @@ class GrpcSpeechClientCT {
         assertThat(result.getStatus()).isEqualTo(SpeechStatus.READY);
         assertThat(result.getContentHash()).isEqualTo("b".repeat(64));
         assertThat(received.get()).isEqualTo(request);
-        assertThat(authorization.get()).isEqualTo("Bearer example-token");
+        assertThat(authorization.get()).isEqualTo("example-secret");
+        assertThat(account.get()).isEqualTo("42");
+        assertThat(roles.get()).isNull();
     }
 
     @Test
@@ -107,7 +112,7 @@ class GrpcSpeechClientCT {
         var client = failingClient(Status.UNAUTHENTICATED);
         authenticate();
         assertThatThrownBy(() -> client.getOrCreate(SpeechContent.request("A journey", new SpeechProperties())))
-                .isInstanceOf(InvalidBearerTokenException.class);
+                .isInstanceOf(BadCredentialsException.class);
     }
 
     @Test void downstreamPermissionDenialRemainsAnAuthorizationFailure() throws Exception {
@@ -137,7 +142,6 @@ class GrpcSpeechClientCT {
     }
 
     private void authenticate() {
-        var jwt = Jwt.withTokenValue("example-token").header("alg", "RS256").subject("player-1").build();
-        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt, java.util.List.of()));
+        SecurityContextHolder.getContext().setAuthentication(dk.ek.gruppe2.recapmanager.security.GatewayIdentity.authenticate("example-secret", "42", "example-secret"));
     }
 }

@@ -8,10 +8,10 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
-import org.springframework.security.oauth2.jwt.*;
+
 import tools.jackson.databind.json.JsonMapper;
 
-/** Real service/database flow; substitute only the audio store, provider and JWT signature boundary. */
+/** Real service/database flow; substitute only the audio store and provider. */
 public final class WorkflowFixture {
     public final MutableClock clock = new MutableClock();
     public final JdbcTemplate jdbc;
@@ -24,7 +24,7 @@ public final class WorkflowFixture {
     public final SpeechPolicy policy = new SpeechPolicy(1000, 5000, "voice", "model", "mp3_44100_128");
     public final SpeechProcessor processor;
     public final SpeechLookup lookup;
-    public final JwtSecurity security;
+    public final InternalSecurity security;
     public final SpeechEvents events;
 
     public WorkflowFixture() {
@@ -36,16 +36,7 @@ public final class WorkflowFixture {
             providerCalls.incrementAndGet(); return new byte[]{1, 2, 3};
         });
         lookup = new SpeechLookup(jobs, audio, publications::add);
-        JwtDecoder callers = token -> {
-            if (!"caller-token".equals(token)) throw new JwtException("Invalid token");
-            return Jwt.withTokenValue(token).header("alg", "RS256").subject("player-1")
-                    .claim("realm_access", Map.of("roles", List.of("USER"))).build();
-        };
-        JwtDecoder deliveries = token -> {
-            if (!"delivery-token".equals(token)) throw new JwtException("Invalid token");
-            return Jwt.withTokenValue(token).header("alg", "RS256").subject("trusted-delivery").build();
-        };
-        security = new JwtSecurity(callers, deliveries, Set.of("trusted-delivery"), "", "USER", "ADMIN");
+        security = new InternalSecurity("caller-token", "delivery-token");
         events = new SpeechEvents(processor, policy, security, JsonMapper.builder().build(), jdbc, jobs);
     }
 

@@ -5,14 +5,20 @@ import java.util.concurrent.TimeUnit;
 public final class SpeechLookup {
     public record Result(String status, String audioUrl) {}
     private final JobStore jobs;
-    private final AudioStore audio;
+    private final SpeechQuery queries;
     private final WorkPublisher publisher;
 
     public SpeechLookup(JobStore jobs, AudioStore audio, WorkPublisher publisher) {
-        this.jobs = jobs; this.audio = audio; this.publisher = publisher;
+        this(jobs, new SpeechQuery(jobs, audio), publisher);
+    }
+
+    public SpeechLookup(JobStore jobs, SpeechQuery queries, WorkPublisher publisher) {
+        this.jobs = jobs; this.queries = queries; this.publisher = publisher;
     }
 
     public Result getOrCreate(SpeechSpec spec, long waitMillis) {
+        var existing = queries.find(spec);
+        if (existing.isPresent() && !"PENDING".equals(existing.get().status())) return existing.get();
         long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMillis);
         var job = jobs.ensure(spec);
         if ("READY".equals(job.state())) return ready(spec);
@@ -31,5 +37,5 @@ public final class SpeechLookup {
         return new Result("PENDING", "");
     }
 
-    private Result ready(SpeechSpec spec) { return new Result("READY", audio.downloadUrl(SpeechProcessor.objectKey(spec))); }
+    private Result ready(SpeechSpec spec) { return queries.ready(spec); }
 }

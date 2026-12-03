@@ -25,18 +25,30 @@ public final class SpeechRpc extends SpeechServiceGrpc.SpeechServiceImplBase {
         }
     }
 
-    public static ServerInterceptor authentication(JwtSecurity security) {
+    public static ServerInterceptor authentication(InternalSecurity security) {
         return new ServerInterceptor() {
             @Override public <ReqT, RespT> ServerCall.Listener<ReqT> interceptCall(ServerCall<ReqT, RespT> call,
                     Metadata headers, ServerCallHandler<ReqT, RespT> next) {
                 try {
-                    security.requireCaller(headers.get(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER)));
+                    security.requireCaller(singleHeader(headers, "x-gateway-secret"), singleHeader(headers, "x-account-manager-id"));
                     return next.startCall(call, headers);
-                } catch (JwtSecurity.Rejected rejected) {
+                } catch (InternalSecurity.Rejected rejected) {
                     call.close(rejected.authenticated() ? Status.PERMISSION_DENIED : Status.UNAUTHENTICATED, new Metadata());
                     return new ServerCall.Listener<>() {};
                 }
             }
         };
     }
+    private static String singleHeader(Metadata headers, String name) {
+        var values = headers.getAll(Metadata.Key.of(name, Metadata.ASCII_STRING_MARSHALLER));
+        if (values == null) return null;
+        var iterator = values.iterator();
+        String value = iterator.next();
+        if (iterator.hasNext()) {
+            if (name.equals("x-account-manager-id")) return null;
+            throw new InternalSecurity.Rejected(false);
+        }
+        return value;
+    }
+
 }

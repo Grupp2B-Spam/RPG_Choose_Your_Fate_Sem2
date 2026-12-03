@@ -62,7 +62,7 @@ every possible crash.
    the saved text and recap metadata, without audio settings or an audio hash.
 2. The queue-delivery infrastructure wraps that unchanged body in a CloudEvent and
    sends it to `POST /events/recap` through the Knative route. A delivery-component
-   JWT authenticates the request; no player's token is placed in the queue.
+   credential authenticates the request; no player's token is placed in the queue.
 3. TextToSpeechManager validates the text, selects its configured voice/model/format,
    calculates the audio hash, inserts the job
    if absent and atomically claims its lease. Another replica cannot acquire the
@@ -129,34 +129,25 @@ RabbitMQSource is a possible queue-to-HTTP integration, not a guarantee that eve
 required authentication/delivery feature is enabled in your installed version.
 See [Knative RabbitMQSource](https://knative.dev/docs/eventing/sources/rabbitmq-source/).
 
-## JWT boundaries and authenticated event delivery
+## Internal identity and authenticated event delivery
 
-gRPC validates an RS256 caller token against the configured issuer, audience and
-trusted JWKS endpoint, including expiry and subject. It accepts configured USER
-or ADMIN roles from realm roles or the configured client. RecapManager already
-forwards the caller JWT; its audience must also be valid for this API. Gateway
-headers do not replace verification.
+gRPC requires `x-gateway-secret` and a verified `x-account-manager-id`. These
+services do not validate Keycloak tokens or browser sessions. AccountManager and
+the gateway own those checks. See the [gateway identity contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md).
 
-The HTTP event sink uses separate JWT trust settings and an explicit subject
-allowlist for the delivery component. CloudEvent headers are not proof of sender
-identity. A player token cannot be used as a delivery token merely because the
-player can call the gRPC API. Health probes alone are unauthenticated, and their
-routes should remain internal.
-
-Configure the chosen delivery component to inject and refresh its own valid token,
-or provide an authenticated platform forwarder. Do not assume a stock RabbitMQSource
-supports that automatically: Knative's sender-identity compatibility list is
-component-specific. The application fails closed if the configured token is not
-provided. This integration must be checked before deploying; user JWTs must not
-be added to queue bodies as a workaround. See
-[Knative sender identity](https://knative.dev/docs/eventing/features/sender-identity/).
+The HTTP event sink separately requires `X-Event-Secret` matching `TTS_EVENT_SECRET`.
+CloudEvent headers are not proof of sender identity. Configure the delivery
+component or a trusted forwarder to inject that HTTP header; verify compatibility
+with the installed platform before deployment. Health probes alone are unauthenticated.
+Never put credentials in RabbitMQ messages. Use encrypted, authenticated internal
+transport and inject secrets through the deployment mechanism.
 
 ## NGINX and routing
 
 Route calls through the Knative service URL or its configured gateway. Sending
 requests directly to a revision pod or bypassing Knative with an ordinary
 Kubernetes Service cannot activate a zero-replica application. External NGINX
-must forward to the Knative route, preserve its host, the gRPC path and Bearer
+must forward to the Knative route, preserve its host, the gRPC path, internal credential and verified account
 metadata, and retain HTTP/2 rather than downgrading native gRPC to HTTP/1.1.
 
 TLS can terminate at the trusted platform edge, with h2c inside the protected
@@ -226,9 +217,9 @@ need no production credentials.
 | Metadata | `MYSQL_URI`, `MYSQL_USERNAME`, `MYSQL_PASSWORD` |
 | Audio | `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` |
 | RabbitMQ | `RABBITMQ_HOST`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` |
-| Caller JWT trust | `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_AUDIENCE`, `KEYCLOAK_JWK_SET_URI` |
-| Event JWT trust | `TTS_EVENT_JWT_ISSUER`, `TTS_EVENT_JWT_AUDIENCE`, `TTS_EVENT_JWT_JWKS_URI`, `TTS_EVENT_JWT_SUBJECTS` (comma-separated exact subjects) |
-| Synthesis | `ELEVEN_LABS_API_KEY` in default `elevenlabs` mode; `TTS_MOCK_AUDIO_FILE` in explicit `mock` mode |
+| Internal requests | `INTERNAL_GATEWAY_SECRET` |
+| HTTP event delivery | `TTS_EVENT_SECRET` |
+| Synthesis | `ELEVEN_LABS_API_KEY` (required; real ElevenLabs synthesis in every profile) |
 
 Optional settings and defaults are in `application.properties`: `MYSQL_POOL_SIZE`
 (4), `MINIO_BUCKET` (`tts-audio`), `MINIO_REGION` (`us-east-1`),
@@ -238,24 +229,22 @@ Optional settings and defaults are in `application.properties`: `MYSQL_POOL_SIZE
 `SPEECH_OUTPUT_FORMAT` (MP3 only), `TTS_MAX_CHARACTERS` (10000),
 `TTS_MAX_WAIT_MILLIS` (5000), `TTS_MAX_ATTEMPTS` (3), `TTS_LEASE_SECONDS` (180),
 `TTS_PROVIDER_TIMEOUT_SECONDS` (30), `TTS_MAX_AUDIO_BYTES` (20 MiB),
-`TTS_PROVIDER_MODE` (`elevenlabs`), `TTS_PROVIDER_URL` (ElevenLabs HTTPS origin),
-`KEYCLOAK_ROLE_CLIENT_ID`, `KEYCLOAK_USER_ROLE` (USER), `KEYCLOAK_ADMIN_ROLE` (ADMIN).
+`TTS_PROVIDER_URL` (ElevenLabs HTTPS origin).
 Knative supplies `PORT`.
 
 Database capacity must cover maximum application replicas times pool size, plus
 administration headroom; minimum idle connections are zero. Do not include `local`
 in production `SPRING_PROFILES_ACTIVE`: it enables a direct development consumer
-and mock audio fixture, bypassing the request-driven activation design.
+bypassing the request-driven activation design.
 
 ## Verification and deployment boundary
 
 For development without Kubernetes, follow [LOCAL_SETUP.md](LOCAL_SETUP.md).
 MinIO and metadata MySQL belong to this service's Compose file. Local application
-startup creates the missing private bucket and loads its bundled mock MP3; no
-bootstrap container is required. Production still uses a pre-provisioned bucket
+startup creates the missing private bucket; no bootstrap container is required. Production still uses a pre-provisioned bucket
 and restricted credentials. The root includes the service's Compose file alongside
 RecapManager and the shared broker. The local
-profiles use an offline JWT public key and fixtures; they do not test scale to zero.
+profiles use internal credential validation and real application integrations; they do not test scale to zero.
 
 Run `./mvnw.cmd clean verify` from this directory on Windows, or
 `bash ./mvnw clean verify` on Linux/macOS. Unit, integration and connection tests

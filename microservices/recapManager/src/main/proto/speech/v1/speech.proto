@@ -5,6 +5,7 @@ option java_package = "dk.ek.gruppe2.recapmanager.grpc.speech.v1";
 option java_multiple_files = true;
 
 // Proposed integration contract for the TTS team. RecapManager is the client.
+// Require x-gateway-secret and the verified x-account-manager-id in metadata.
 service SpeechService {
   // TTS selects synthesis settings and computes the cache identity from the text.
   // Wait at most wait_millis; return PENDING if generation is still in progress.

@@ -16,7 +16,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.Flow;
 import tools.jackson.databind.ObjectMapper;
 
-/** Bounded provider call. No user JWT is forwarded to ElevenLabs. */
+/** Bounded provider call using only the TTS-owned provider key, never internal caller credentials. */
 public final class ElevenLabsSynthesizer implements SpeechSynthesizer {
     private final HttpClient http;
     private final URI baseUrl;

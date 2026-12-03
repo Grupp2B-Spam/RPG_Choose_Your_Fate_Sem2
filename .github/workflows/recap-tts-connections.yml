@@ -1,0 +1,135 @@
+name: Recap and TTS connection tests
+
+on:
+  pull_request:
+    paths:
+      - 'microservices/recapManager/**'
+      - 'microservices/textToSpeechManager/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/recap-tts-connections.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'microservices/recapManager/**'
+      - 'microservices/textToSpeechManager/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/recap-tts-connections.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [recapManager, textToSpeechManager]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: 'microservices/**/pom.xml'
+      - name: Unit, integration and self-contained connection tests
+        working-directory: microservices/${{ matrix.service }}
+        run: bash ./mvnw -B -ntp verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ordinary-tests-${{ matrix.service }}
+          path: |
+            microservices/${{ matrix.service }}/target/surefire-reports/
+            microservices/${{ matrix.service }}/target/failsafe-reports/
+
+  live-connections:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: recap-tts-ci
+      # Explicitly no paid-provider repository secrets in this job.
+      ELEVEN_LABS_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: 'microservices/**/pom.xml'
+      - name: Generate disposable infrastructure and internal-call credentials
+        run: python3 microservices/textToSpeechManager/tools/ci/connection_environment.py prepare
+      - name: Start real broker, vaults and MinIO using their owning Compose definitions
+        run: docker compose up -d --wait --wait-timeout 180 rabbitmq recap-vault tts-metadata-vault tts-minio
+      - name: Package the real TTS service for the test-owned application lifecycle
+        working-directory: microservices/textToSpeechManager
+        run: bash ./mvnw -B -ntp -DskipTests package
+      - name: TTS real RabbitMQ, authenticated HTTP, gRPC and storage connections
+        working-directory: microservices/textToSpeechManager
+        env:
+          MYSQL_URI: jdbc:mysql://localhost:3313/tts_metadata?connectionTimeZone=UTC
+          MYSQL_USERNAME: ${{ env.TTS_MYSQL_USERNAME }}
+          MYSQL_PASSWORD: ${{ env.TTS_MYSQL_PASSWORD }}
+        # Test fixture launches real TTS with ElevenLabs forced to its non-forwarding mock.
+        run: bash ./mvnw -B -ntp -Plive-connections verify
+      - name: Start TTS independently with its test-only ElevenLabs provider
+        working-directory: microservices/textToSpeechManager
+        env:
+          MYSQL_URI: jdbc:mysql://localhost:3313/tts_metadata?connectionTimeZone=UTC
+          MYSQL_USERNAME: ${{ env.TTS_MYSQL_USERNAME }}
+          MYSQL_PASSWORD: ${{ env.TTS_MYSQL_PASSWORD }}
+        run: |
+          bash ./mvnw -B -ntp dependency:build-classpath -Dmdep.outputFile=target/live-classpath.txt -Dmdep.includeScope=test
+          java -cp "target/test-classes:target/classes:$(cat target/live-classpath.txt)" \
+            dk.ek.gruppe2.ttsmanager.connection.live.SpeechTestHost "$RUNNER_TEMP/tts-connection.env" \
+            > "$RUNNER_TEMP/tts-test-host.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/tts-test-host.pid"
+          for attempt in $(seq 1 180); do
+            if [ -f "$RUNNER_TEMP/tts-connection.env" ]; then
+              cat "$RUNNER_TEMP/tts-connection.env" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/tts-test-host.pid")" 2>/dev/null; then
+              echo "TTS test host stopped before becoming ready"
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "TTS test host did not become ready within 180 seconds"
+          exit 1
+      - name: RecapManager production gRPC client to independently running TTS
+        working-directory: microservices/recapManager
+        env:
+          MYSQL_URI: jdbc:mysql://localhost:3307/recap-vault
+          MYSQL_USERNAME: root
+          MYSQL_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
+        # StoryPathManager does not exist yet. Its client/contract and future live tests remain;
+        # do not launch a replacement or claim those two StoryPath-dependent tests passed.
+        run: bash ./mvnw -B -ntp -Plive-connections '-Dit.test=RecapConnectionsLiveIT#recapProductionGrpcClientReceivesCompletedSpeechFromTheRealTtsService' verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-connection-reports
+          path: |
+            microservices/recapManager/target/live-connection-reports/
+            microservices/textToSpeechManager/target/live-connection-reports/
+      - name: Remove disposable CI containers and volumes
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/tts-test-host.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/tts-test-host.pid")" 2>/dev/null || true
+            for attempt in $(seq 1 20); do
+              kill -0 "$(cat "$RUNNER_TEMP/tts-test-host.pid")" 2>/dev/null || break
+              sleep 1
+            done
+          fi
+          docker compose down --volumes --remove-orphans

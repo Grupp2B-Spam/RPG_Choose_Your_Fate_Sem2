@@ -9,7 +9,7 @@ import dk.ek.gruppe2.recapmanager.service.*;
 import dk.ek.gruppe2.recapmanager.speech.*;
 import io.grpc.Status;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.access.AccessDeniedException;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -109,8 +109,8 @@ class RecapServiceTest {
 
     @Test void speechAuthenticationFailureIsNotHiddenAsAnAudioOutage() {
         when(ai.handleRequest(any())).thenReturn("A journey");
-        when(speech.getOrCreate(any())).thenThrow(new InvalidBearerTokenException("Rejected"));
-        assertThatThrownBy(() -> service.latest(request(true))).isInstanceOf(InvalidBearerTokenException.class);
+        when(speech.getOrCreate(any())).thenThrow(new BadCredentialsException("Rejected"));
+        assertThatThrownBy(() -> service.latest(request(true))).isInstanceOf(BadCredentialsException.class);
     }
 
     @Test void speechPermissionFailureIsNotHiddenAsAnAudioOutage() {

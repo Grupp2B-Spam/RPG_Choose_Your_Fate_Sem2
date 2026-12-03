@@ -6,7 +6,9 @@ option java_multiple_files = true;
 
 // Implemented by StoryPathManager. RecapManager queries this service.
 // Consumer requirements and examples: contracts/STORYPATH_GRPC_CONTRACT.md in RecapManager.
-// Forward the caller's JWT in metadata: authorization: Bearer <access-token>.
+// Forward the authenticated internal credential and verified account context in metadata:
+// x-gateway-secret: <internal credential>, x-account-manager-id: <verified AccountManager ID>.
+// Authentication contract: contracts/GATEWAY_IDENTITY_CONTRACT.md in RecapManager.
 // The Java package is consumer-local; providers may use their own java_package.
 // Preserve the protobuf package, service/method names, field numbers and field types.
 service StoryPathService {
@@ -35,6 +37,9 @@ message GetChoicesAfterResponse {
   // False requires the final returned sequence to equal snapshot_sequence.
   // No additions: choices=[], has_more=false, snapshot_sequence=after_sequence.
   bool has_more = 4;
+  // Required on EVERY page, including empty history. Exact owning AccountManager accountId.
+  // Never a legacy account ID or Keycloak subject. Must remain identical across pages.
+  string account_id = 5;
 }
 
 message PathChoice {

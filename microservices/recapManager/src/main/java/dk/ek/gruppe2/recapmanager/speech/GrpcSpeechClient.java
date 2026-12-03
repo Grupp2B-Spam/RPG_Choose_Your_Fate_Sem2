@@ -7,9 +7,7 @@ import io.grpc.StatusRuntimeException;
 import io.grpc.stub.MetadataUtils;
 import java.util.concurrent.TimeUnit;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.authentication.BadCredentialsException;
 
 public class GrpcSpeechClient implements SpeechClient {
     private final SpeechServiceGrpc.SpeechServiceBlockingStub stub;
@@ -22,20 +20,14 @@ public class GrpcSpeechClient implements SpeechClient {
 
     @Override
     public SpeechResponse getOrCreate(SpeechRequest request) {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (!(authentication instanceof JwtAuthenticationToken token) || !token.isAuthenticated()) {
-            throw new AccessDeniedException("An authenticated JWT is required for speech retrieval");
-        }
-        Metadata headers = new Metadata();
-        headers.put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER),
-                "Bearer " + token.getToken().getTokenValue());
+        Metadata headers = dk.ek.gruppe2.recapmanager.security.GatewayIdentity.outgoingMetadata();
         try {
             return stub.withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers))
                 .withDeadlineAfter(request.getWaitMillis() + properties.getDeadlineGraceMillis(), TimeUnit.MILLISECONDS)
                 .getOrCreateSpeech(request);
         } catch (StatusRuntimeException exception) {
             switch (exception.getStatus().getCode()) {
-                case UNAUTHENTICATED -> throw new InvalidBearerTokenException("TextToSpeechManager rejected the access token");
+                case UNAUTHENTICATED -> throw new BadCredentialsException("TextToSpeechManager rejected the internal credential");
                 case PERMISSION_DENIED -> throw new AccessDeniedException("TextToSpeechManager denied access to speech");
                 default -> throw exception;
             }

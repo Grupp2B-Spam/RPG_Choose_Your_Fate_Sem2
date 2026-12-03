@@ -7,44 +7,55 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CharacterAuthorizationServiceTest {
     private final CharacterAccessChecker ownership = mock(CharacterAccessChecker.class);
-    private final CharacterAuthorizationService service = new CharacterAuthorizationService(ownership);
+    private final dk.ek.gruppe2.recapmanager.repository.CharacterOwnershipRepository records =
+            mock(dk.ek.gruppe2.recapmanager.repository.CharacterOwnershipRepository.class);
+    private final CharacterAuthorizationService service = new CharacterAuthorizationService(ownership, records);
 
     @AfterEach void clearCaller() { SecurityContextHolder.clearContext(); }
 
     @Test void ownerMayRequestTheirCharacter() {
-        authenticate("player-1", "ROLE_USER");
-        when(ownership.canAccess(1, "player-1")).thenReturn(true);
+        authenticate("42", "ROLE_USER");
+        when(ownership.canAccess(1, "42")).thenReturn(true);
         assertThatCode(() -> service.requireAccessToCharacter(1)).doesNotThrowAnyException();
     }
 
     @Test void anotherPlayersCharacterIsDenied() {
-        authenticate("player-2", "ROLE_USER");
+        authenticate("43", "ROLE_USER");
         assertThatThrownBy(() -> service.requireAccessToCharacter(1)).isInstanceOf(AccessDeniedException.class);
-        verify(ownership).canAccess(1, "player-2");
+        verify(ownership).canAccess(1, "43");
     }
 
-    @Test void adminCanRequestACharacterWithoutAnOwnershipLookup() {
-        authenticate("administrator", "ROLE_ADMIN");
-        assertThatCode(() -> service.requireAccessToCharacter(1)).doesNotThrowAnyException();
+    @Test void anUnverifiedSpringIdentityCannotReadRecaps() {
+        SecurityContextHolder.getContext().setAuthentication(
+                org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("42", null,
+                        List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        assertThatThrownBy(() -> service.requireAccessToCharacter(1)).isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(ownership);
     }
 
-    @Test void aCallerWithoutAnApplicationRoleCannotReadRecaps() {
-        authenticate("player-1", "ROLE_OTHER");
-        assertThatThrownBy(() -> service.requireAccessToCharacter(1)).isInstanceOf(AccessDeniedException.class);
-        verifyNoInteractions(ownership);
+    @Test void storyPathAssociationUsesTheAccountIdRatherThanTheCharacterOrServiceSubject() {
+        authenticate("42", "ROLE_USER");
+        service.acceptStoryPathOwnership(1, "42");
+        var saved = org.mockito.ArgumentCaptor.forClass(dk.ek.gruppe2.recapmanager.model.CharacterOwnership.class);
+        verify(records).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getCharacterId()).isEqualTo(1);
+        assertThat(saved.getValue().getAccountId()).isEqualTo("42");
+    }
+
+    @Test void foreignStoryPathOwnerCannotAssignOwnershipEvenWhenCharacterAndAccountNumbersMatch() {
+        authenticate("42", "ROLE_USER");
+        assertThatThrownBy(() -> service.acceptStoryPathOwnership(1, "1")).isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(records);
     }
 
     private void authenticate(String subject, String role) {
-        var jwt = Jwt.withTokenValue("test-caller").header("alg", "RS256").subject(subject).build();
-        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt,
-                List.of(new SimpleGrantedAuthority(role))));
+        SecurityContextHolder.getContext().setAuthentication(GatewayIdentity.authenticate("internal", subject, "internal"));
     }
 }

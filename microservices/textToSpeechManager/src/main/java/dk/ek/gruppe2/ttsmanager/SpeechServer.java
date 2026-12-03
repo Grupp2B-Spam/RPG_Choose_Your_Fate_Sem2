@@ -14,11 +14,11 @@ public final class SpeechServer implements SmartLifecycle {
     private final Server server;
     private volatile boolean running;
 
-    public SpeechServer(SpeechRpc rpc, JwtSecurity security, SpeechEvents events, Environment env) {
+    public SpeechServer(SpeechRpc rpc, InternalSecurity security, SpeechEvents events, Environment env) {
         server = build(TtsConfiguration.number(env, "tts.port", 1, 65535), rpc, security, events);
     }
 
-    public static Server build(int port, SpeechRpc rpc, JwtSecurity security, SpeechEvents events) {
+    public static Server build(int port, SpeechRpc rpc, InternalSecurity security, SpeechEvents events) {
         return Server.builder().http(port).maxRequestLength(262144).requestTimeout(Duration.ofSeconds(120))
                 .gracefulShutdownTimeout(Duration.ofSeconds(1), Duration.ofSeconds(125))
                 .service(GrpcService.builder().addService(ServerInterceptors.intercept(rpc, SpeechRpc.authentication(security)))

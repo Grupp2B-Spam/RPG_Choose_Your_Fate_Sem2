@@ -11,12 +11,8 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("app.speech")
 public class SpeechProperties {
-    @Pattern(regexp = "mock|grpc") private String mode = "mock";
     @NotBlank private String target = "localhost:9093";
     private boolean plaintext;
     @Min(1) @Max(60000) private long waitMillis = 5000;
     @Min(1) @Max(60000) private long deadlineGraceMillis = 1000;
-    @Pattern(regexp = "READY|PENDING|FAILED") private String mockStatus = "PENDING";
-    // A real fixture URL must be supplied to simulate playable READY audio.
-    private String mockAudioUrl = "";
 }

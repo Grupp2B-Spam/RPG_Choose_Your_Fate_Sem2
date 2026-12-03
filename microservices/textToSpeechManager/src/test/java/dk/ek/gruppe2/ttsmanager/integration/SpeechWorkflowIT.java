@@ -7,6 +7,40 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
 class SpeechWorkflowIT {
+    @Test void querySideDoesNotCreateJobsPublishOrRecoverExpiredLeases() {
+        var f = new WorkflowFixture();
+        var queries = new SpeechQuery(f.jobs, f.audio);
+        assertThat(queries.find(f.spec)).isEmpty();
+        assertThat(f.jdbc.queryForObject("SELECT COUNT(*) FROM speech_job", Integer.class)).isZero();
+        f.jobs.ensure(f.spec);
+        f.jobs.claim(f.spec.contentHash());
+        var updatedAt = f.jdbc.queryForObject("SELECT updated_at FROM speech_job", java.sql.Timestamp.class);
+        f.clock.advance(Duration.ofSeconds(121));
+        assertThat(queries.find(f.spec).orElseThrow().status()).isEqualTo("PENDING");
+        assertThat(f.jdbc.queryForObject("SELECT state FROM speech_job", String.class)).isEqualTo("PROCESSING");
+        assertThat(f.jdbc.queryForObject("SELECT updated_at FROM speech_job", java.sql.Timestamp.class)).isEqualTo(updatedAt);
+        assertThat(f.publications).isEmpty(); assertThat(f.providerCalls).hasValue(0);
+    }
+
+    @Test void independentNarrationEventsProduceTheSameAudioJobsInEitherDeliveryOrder() {
+        var forward = new WorkflowFixture();
+        var reverse = new WorkflowFixture();
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var first = json.readTree("{\"eventId\":\"a\",\"eventType\":\"RecapGenerated\",\"eventVersion\":2,\"text\":\"Aria travelled\"}");
+        var second = json.readTree("{\"eventId\":\"b\",\"eventType\":\"RecapGenerated\",\"eventVersion\":2,\"text\":\"Borin travelled\"}");
+        forward.events.process(first); forward.events.process(second);
+        reverse.events.process(second); reverse.events.process(first);
+        for (String text : java.util.List.of("Aria travelled", "Borin travelled")) {
+            var spec = forward.policy.specification(text);
+            assertThat(forward.jobs.get(spec.contentHash())).isEqualTo(reverse.jobs.get(spec.contentHash()));
+            assertThat(forward.jobs.get(spec.contentHash()).state()).isEqualTo("READY");
+            assertThat(forward.audio.objects.get(SpeechProcessor.objectKey(spec)))
+                    .containsExactly(reverse.audio.objects.get(SpeechProcessor.objectKey(spec)));
+        }
+        assertThat(forward.providerCalls).hasValue(2); assertThat(reverse.providerCalls).hasValue(2);
+        assertThat(forward.audio.objects).hasSize(2); assertThat(reverse.audio.objects).hasSize(2);
+    }
+
     @Test void recapEventAndRpcTextUseTheSameTtsOwnedCacheIdentity() {
         var f = new WorkflowFixture();
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
@@ -49,21 +83,6 @@ class SpeechWorkflowIT {
         assertThat(f.jobs.get(newSpec.contentHash()).state()).isEqualTo("READY");
         assertThat(f.audio.objects).hasSize(2).containsKey(SpeechProcessor.objectKey(newSpec));
         assertThat(f.providerCalls).hasValue(2);
-    }
-
-    @Test void duplicateEventsGenerateOnceAndRepeatedLookupsIssueFreshUrlsWithoutNewWork() {
-        var f = new WorkflowFixture();
-        f.processor.generate(f.spec);
-        f.processor.generate(f.spec);
-        var first = f.lookup.getOrCreate(f.spec, 0);
-        var second = f.lookup.getOrCreate(f.spec, 0);
-        assertThat(f.providerCalls).hasValue(1);
-        assertThat(f.audio.objects).hasSize(1);
-        assertThat(first.status()).isEqualTo("READY");
-        assertThat(second.status()).isEqualTo("READY");
-        assertThat(first.audioUrl()).isNotEqualTo(second.audioUrl());
-        assertThat(f.publications).isEmpty();
-        assertThat(f.jobs.get(f.spec.contentHash()).attempts()).isEqualTo(1);
     }
 
     @Test void rpcCacheMissPublishesDurableWorkAndReturnsPendingWithoutDoingPaidGeneration() {

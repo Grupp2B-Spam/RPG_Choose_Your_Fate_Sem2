@@ -3,6 +3,7 @@ package dk.ek.gruppe2.ttsmanager;
 import java.sql.Timestamp;
 import java.time.*;
 import java.util.UUID;
+import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -31,9 +32,15 @@ public final class JobStore {
         // A crashed final attempt must eventually become FAILED instead of staying PENDING forever.
         jdbc.update("UPDATE speech_job SET state=CASE WHEN attempts>=? THEN 'FAILED' ELSE 'QUEUED' END, error_code='LEASE_EXPIRED', lease_token=NULL, lease_until=NULL, updated_at=? WHERE content_hash=? AND state='PROCESSING' AND lease_until<?",
                 maxAttempts, now(), hash, now());
-        return jdbc.queryForObject("SELECT * FROM speech_job WHERE content_hash=?", (row, index) ->
+        return find(hash).orElseThrow(() -> new org.springframework.dao.EmptyResultDataAccessException(1));
+    }
+
+    /** Read side only: no lease recovery, state changes or new work. */
+    public Optional<Job> find(String hash) {
+        return jdbc.query("SELECT * FROM speech_job WHERE content_hash=?", (row, index) ->
                 new Job(new SpeechSpec(row.getString("content_hash"), row.getString("text"), row.getString("voice_id"),
-                        row.getString("model"), row.getString("output_format")), row.getString("state"), row.getInt("attempts")), hash);
+                        row.getString("model"), row.getString("output_format")), row.getString("state"), row.getInt("attempts")), hash)
+                .stream().findFirst();
     }
 
     public String claim(String hash) {

@@ -12,15 +12,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+import org.springframework.security.authentication.BadCredentialsException;
 import static org.assertj.core.api.Assertions.*;
 
 class StoryPathClientCT {
     private Server server;
     private ManagedChannel channel;
     private final List<String> tokens = new ArrayList<>();
+    private final List<String> accounts = new ArrayList<>();
 
     @AfterEach void shutdown() {
         SecurityContextHolder.clearContext();
@@ -33,7 +33,7 @@ class StoryPathClientCT {
             @Override public void getChoicesAfter(GetChoicesAfterRequest request,
                                                   StreamObserver<GetChoicesAfterResponse> response) {
                 long sequence = request.getAfterSequence() + 1;
-                response.onNext(GetChoicesAfterResponse.newBuilder().setCharacterId(1).setSnapshotSequence(2)
+                response.onNext(GetChoicesAfterResponse.newBuilder().setCharacterId(1).setAccountId("42").setSnapshotSequence(2)
                         .addChoices(PathChoice.newBuilder().setSequence(sequence).setChoiceId((int) sequence)
                                 .setDescription("A journey entry"))
                         .setHasMore(sequence < 2).build());
@@ -41,11 +41,12 @@ class StoryPathClientCT {
             }
         });
         authenticate("first-token");
-        assertThat(client.fetchAfter(1, 0)).hasSize(2);
+        assertThat(client.fetchAfter(1, 0).choices()).hasSize(2);
         authenticate("second-token");
-        assertThat(client.fetchAfter(1, 0)).hasSize(2);
-        assertThat(tokens).containsExactly("Bearer first-token", "Bearer first-token",
-                "Bearer second-token", "Bearer second-token");
+        assertThat(client.fetchAfter(1, 0).choices()).hasSize(2);
+        assertThat(tokens).containsExactly("first-token", "first-token",
+                "second-token", "second-token");
+        assertThat(accounts).containsExactly("42:null", "42:null", "42:null", "42:null");
     }
 
     @Test void missingAuthenticationMakesNoRpc() throws Exception {
@@ -57,13 +58,48 @@ class StoryPathClientCT {
     @Test void unauthenticatedRpcIsNotReportedAsAServiceOutage() throws Exception {
         var client = failingClient(Status.UNAUTHENTICATED);
         authenticate("token");
-        assertThatThrownBy(() -> client.fetchAfter(1, 0)).isInstanceOf(InvalidBearerTokenException.class);
+        assertThatThrownBy(() -> client.fetchAfter(1, 0)).isInstanceOf(BadCredentialsException.class);
     }
 
     @Test void deniedRpcIsNotReportedAsAServiceOutage() throws Exception {
         var client = failingClient(Status.PERMISSION_DENIED);
         authenticate("token");
         assertThatThrownBy(() -> client.fetchAfter(1, 0)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test void emptyHistoryStillCarriesTheOwningAccount() throws Exception {
+        var client = start(new StoryPathServiceGrpc.StoryPathServiceImplBase() {
+            @Override public void getChoicesAfter(GetChoicesAfterRequest request,
+                                                  StreamObserver<GetChoicesAfterResponse> response) {
+                response.onNext(GetChoicesAfterResponse.newBuilder().setCharacterId(1)
+                        .setAccountId("42").setSnapshotSequence(request.getAfterSequence()).build());
+                response.onCompleted();
+            }
+        });
+        authenticate("token");
+        var history = client.fetchAfter(1, 2);
+        assertThat(history.characterId()).isEqualTo(1);
+        assertThat(history.accountId()).isEqualTo("42");
+        assertThat(history.choices()).isEmpty();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"", "changed-between-pages"})
+    void missingOrChangingOwnerCannotProduceACompleteHistory(String nextOwner) throws Exception {
+        var client = start(new StoryPathServiceGrpc.StoryPathServiceImplBase() {
+            @Override public void getChoicesAfter(GetChoicesAfterRequest request,
+                                                  StreamObserver<GetChoicesAfterResponse> response) {
+                boolean first = request.getAfterSequence() == 0;
+                response.onNext(GetChoicesAfterResponse.newBuilder().setCharacterId(1).setSnapshotSequence(2)
+                        .setAccountId(first ? "42" : nextOwner).setHasMore(first)
+                        .addChoices(PathChoice.newBuilder().setSequence(first ? 1 : 2).setChoiceId(1)
+                                .setDescription("An entry")).build());
+                response.onCompleted();
+            }
+        });
+        authenticate("token");
+        assertThatThrownBy(() -> client.fetchAfter(1, 0))
+                .isInstanceOf(dk.ek.gruppe2.recapmanager.exception.StoryPathException.class);
     }
 
     private GrpcJourneyHistoryClient failingClient(Status status) throws Exception {
@@ -80,7 +116,9 @@ class StoryPathClientCT {
         ServerInterceptor interceptor = new ServerInterceptor() {
             @Override public <ReqT, RespT> ServerCall.Listener<ReqT> interceptCall(ServerCall<ReqT, RespT> call,
                     Metadata headers, ServerCallHandler<ReqT, RespT> next) {
-                tokens.add(headers.get(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER)));
+                tokens.add(headers.get(Metadata.Key.of("x-gateway-secret", Metadata.ASCII_STRING_MARSHALLER)));
+                accounts.add(headers.get(Metadata.Key.of("x-account-manager-id", Metadata.ASCII_STRING_MARSHALLER)) + ":"
+                        + headers.get(Metadata.Key.of("x-account-roles", Metadata.ASCII_STRING_MARSHALLER)));
                 return next.startCall(call, headers);
             }
         };
@@ -91,7 +129,6 @@ class StoryPathClientCT {
     }
 
     private void authenticate(String value) {
-        var jwt = Jwt.withTokenValue(value).header("alg", "RS256").subject("player-1").build();
-        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
+        SecurityContextHolder.getContext().setAuthentication(dk.ek.gruppe2.recapmanager.security.GatewayIdentity.authenticate(value, "42", value));
     }
 }

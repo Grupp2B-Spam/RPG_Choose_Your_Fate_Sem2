@@ -1,5 +1,50 @@
 # TextToSpeechManager architecture decisions
 
+## 2026 12 02 Avoid adding patterns without a concrete need
+
+Status: clarified by the user. Retain TTS's existing content identity, generation
+leases, reusable objects and independent jobs. The pattern review does not justify
+a new saga, CQRS split or tombstone mechanism for the current TTS contract. Future
+patterns need a specific business requirement; they are not a checklist. See the
+[implementation recommendations](../recapManager/ARCHITECTURE_PATTERN_REVIEW.md).
+
+## 2026 12 02 SceneManager connection clarification
+
+Status: clarified by the user. SceneManager has no TTS integration. Remove the
+earlier interpretation that a SceneManager-to-TTS sender is planned or missing;
+it is not a connection to implement or test in this service's scope.
+
+## 2026 12 02 Preserve relevant monolith regression scenarios
+
+Status: requested by the user. Port the old backend's applicable TTS tests with
+their source revisions and TTSP IDs recorded in [the port map](LEGACY_TEST_PORTS.md).
+Use the current text policy, content-addressed audio and durable job flow; do not
+restore character lookups, database blobs or paid provider calls. Keep validation
+in unit tests and persistence/reuse scenarios in integration tests. Replace
+overlapping microservice assertions instead of adding duplicate tests. The old
+cached-audio-without-summary case is incompatible with the current text contract.
+
+## 2026 12 02 Explicit live connection verification
+
+Status: accepted by the user. Add `live-connections` tests against actual TTS,
+RabbitMQ, MySQL, MinIO and identity infrastructure. Unique text ensures speech work
+is exercised; verify queue completion before a gRPC fallback could mask failure.
+Also verify authenticated HTTP event delivery and completed duplicate reuse.
+Missing settings/services fail rather than skip. Ordinary verification stays
+self-contained. Both Ollama and ElevenLabs must remain mocked in tests, including
+live suites. The real TTS process uses a forced loopback provider URL and dummy
+key, with an isolated queue/exchange to prevent other consumers using quota.
+See [the live guide](LIVE_CONNECTION_TESTS.md)
+and [pattern recommendations](../recapManager/ARCHITECTURE_PATTERN_REVIEW.md).
+
+## 2026 12 02 Disposable CI dependencies
+
+Status: accepted by the user. Actions starts real infrastructure and test-owned
+Recap/TTS applications automatically. Its Keycloak realm/clients are disposable
+test fixtures, not a change to AccountManager's login setup. Generate masked
+credentials and real service-account tokens per run; no production or paid-provider
+secrets are required. StoryPath is not launched until its owning team implements it.
+
 This log records TextToSpeechManager decisions, their reasons and consequences.
 Add a dated entry when a decision is accepted, changed or superseded. Proposals
 remain explicitly marked until agreed. Dates use Europe/Copenhagen time.
@@ -77,10 +122,11 @@ Start the service-owned dependencies with ordinary `docker compose up -d`; do no
 require a separate Compose profile. This replaces the initial profile restriction,
 which caused normal startup to skip the entire speech dependency setup. Keep
 application development defaults restricted to Spring's local profile.
-Local speech verifies RecapManager's offline RSA JWTs and uses a playable
-MP3 fixture; real storage and publishing still run. Production keeps its configured
+The initial local identity simulation recorded here was superseded on 2026-12-02
+by Keycloak-authenticated gateway context. The playable MP3 fixture, real storage
+and publishing remain. Production keeps its configured
 identity provider and provider credentials. See LOCAL_SETUP.md for the runnable
-commands and runtime.env.example for deployment environment names.
+commands. Deployment configuration is supplied privately through the environment.
 
 ## 2026 11 27 MinIO audio and separate MySQL metadata vault
 
@@ -204,3 +250,103 @@ client settings and connects to this service on the published localhost:9093
 port. Running the two services locally must not depend on manually injecting
 three SPEECH_* connection variables. This service's Docker port mapping and
 HTTP/2 cleartext listener already provide the receiving side of that connection.
+
+## 2026 12 02 Keycloak-authenticated gateway identity
+
+Status: accepted by the user. TTS independently verifies Keycloak RS256 service
+access tokens, their issuer, audience, expiry and exact trusted gateway subject.
+Accept account ID and USER/ADMIN permissions only from that authenticated context,
+including when RecapManager forwards it over gRPC. Browser login, registration,
+sessions and user tokens remain with AccountManager and the gateway. Do not infer
+player permissions from the service account's own realm/client roles.
+
+Remove local PEM verification, key mounts and the offline role claim path. All
+profiles share Keycloak trust; local data/audio fixtures and RabbitMQ consumption
+remain. Public issuer/backchannel configuration follows AccountManager's naming
+and addresses. No client secret is needed by TTS. The gateway/identity team must
+provide a dedicated service identity, audience, sender implementation and verified
+permission source; those are not created in another team's service. Document the
+shared receiving contract in
+[GATEWAY_IDENTITY_CONTRACT.md](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md).
+The Knative HTTP event endpoint keeps its separate delivery identity allowlist;
+local AMQP messages continue without JWTs. Empty sender allowlists deny requests.
+
+## 2026 12 02 Remove runtime mocks and generated fixtures
+
+Status: accepted by the user. This supersedes all earlier decisions permitting
+runtime retrieval, ownership, language-model or audio fixtures. Keep substitutes
+inside automated tests only. Remove mock settings, fixture resources and runtime
+branches rather than merely changing their defaults. The local profile configures
+real local infrastructure; it no longer supplies application data or fake results.
+
+RecapManager uses real StoryPath and speech gRPC clients and its configured AI
+model. TextToSpeechManager uses ElevenLabs in every profile and requires its API
+key; real synthesis consumes provider quota. Remove the synthetic MP3 and local
+fixture model. Dependency failures must not produce substituted success results.
+Character ownership cannot be inferred by comparing new AccountManager IDs to
+legacy CharacterManager IDs. Until the provider's compatible contract is available,
+USER ownership checks fail closed. Existing ADMIN authorization remains unchanged.
+Previously saved summaries/audio are not deleted by this code change.
+
+## 2026 12 02 Minimal character identity comes from StoryPath
+
+Status: accepted by the user. This replaces the earlier assumption that an
+ownership-specific CharacterManager client or separate ownership feed is needed.
+StoryPathManager already supplies RecapManager's journey data; extend that response
+with the owning AccountManager `account_id` alongside `character_id`. Require both
+on every page, including empty histories, with a consistent owner across pages.
+
+RecapManager validates the authenticated account against that response before
+returning an existing narrative or generating a new one, then retains just the
+character/account association locally. Do not fetch character profiles, recreate
+another service's account logic, seed identities or infer ownership from overlapping
+numeric IDs. A local association is not a substitute for the next fresh StoryPath
+response. ADMIN retains its existing bypass. No extra ownership transport is added.
+TTS remains independent of character profiles: text and its own synthesis settings
+are sufficient. It checks caller context without copying the character association.
+
+## 2026 12 02 Own the TTS connection-test lifecycle
+
+Keep TTS's process launcher and provider mock under its own standard `src/test/java`
+tree. Other projects must not import these helpers or add TTS source directories
+to their Maven builds. The TTS-owned `SpeechTestHost` can start the real TTS JAR
+with the forced ElevenLabs mock for independently running consumer tests.
+It exports only endpoint, broker and expected-response settings. GitHub Actions
+starts and stops this host outside RecapManager's Maven invocation.
+
+## 2026 12 03 Follow the updated AccountManager session contract
+
+Status: accepted by the user. Supersedes the earlier service-JWT and USER/ADMIN
+header contract. AccountManager owns Keycloak tokens and browser sessions; the
+gateway validates the session and forwards `X-Account-Manager-Id`. These services
+authenticate its internal connection with a separately provisioned
+`INTERNAL_GATEWAY_SECRET` in `X-Gateway-Secret`. Recap forwards those two values
+over gRPC. No ADMIN permission/bypass is inferred; ownership is required.
+
+Remove direct Keycloak/JWKS configuration, JWT-specific code/dependencies and
+obsolete token tests. Empty configured credentials deny access. Local Compose
+and local profiles agree on explicit development defaults. Deployment secrets
+must differ from AccountManager's OIDC and session-check credentials.
+
+TTS HTTP CloudEvent delivery uses a separate `TTS_EVENT_SECRET` in `X-Event-Secret`.
+RabbitMQ messages and broker authentication are unchanged. The delivery platform
+must inject the header; it is not placed inside queued payloads. CI now generates
+temporary internal credentials and needs no Keycloak instance for these tests.
+Paid providers stay mocked. No AccountManager, gateway or frontend code is changed;
+the gateway team must implement the gameplay sender using this agreed receiver contract.
+
+Clean-build verification also exposed a protobuf dependency-extraction failure with
+separate temporary directories for the Java and gRPC goals. Both goals now use
+the shared extraction path, matching RecapManager's working build configuration.
+
+## 2026 12 03 Allow bounded database startup retries locally
+
+The local TTS log shows a MySQL handshake timeout before schema initialization can
+obtain a connection. Local execution now gives Hikari a 60-second initialization
+retry budget, a 30-second connection acquisition timeout, a 10-second driver
+connection timeout and a 30-second socket timeout. This accommodates slow local
+startup on the shared 8 GB development machine without disabling database
+initialization or ignoring connection errors. Driver calls can extend the retry
+budget; this is not a strict overall startup deadline. Deployment defaults remain
+unchanged. Persistent failures still require the metadata vault's logs; this
+exception alone does not establish an out-of-memory failure.

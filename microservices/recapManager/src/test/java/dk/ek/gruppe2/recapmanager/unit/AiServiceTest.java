@@ -44,7 +44,7 @@ class AiServiceTest {
         when(builder.build()).thenReturn(client);
         when(client.prompt()).thenReturn(prompt);
         when(storage.load(1, AiRequestType.PATH_SUMMARY)).thenReturn(saved);
-        when(history.fetchAfter(1, 2)).thenReturn(List.of());
+        when(history.fetchAfter(1, 2)).thenReturn(new JourneyHistory(1, "42", List.of()));
         when(storage.updateCharacterPath(any(), any(), anyLong())).thenAnswer(call -> {
             UpdateCharacterPathRequestDTO update = call.getArgument(1);
             return new CharacterPathResponseDTO(7, 1, update.getSummary());
@@ -71,14 +71,14 @@ class AiServiceTest {
 
     @Test void noSavedNarrativeAndNoEntriesReturnEmptyTextWithoutCreatingARow() {
         when(storage.load(1, AiRequestType.PATH_SUMMARY)).thenReturn(SummarySnapshot.empty(1, AiRequestType.PATH_SUMMARY));
-        when(history.fetchAfter(1, 0)).thenReturn(List.of());
+        when(history.fetchAfter(1, 0)).thenReturn(new JourneyHistory(1, "42", List.of()));
         assertThat(service.handleRequest(request(AiRequestType.PATH_SUMMARY))).isEmpty();
         verifyNoInteractions(client);
         verify(storage, never()).updateCharacterPath(any(), any(), anyLong());
     }
 
     @Test void savedTextAndNewEntriesReachTheModelAndItsStagedNarrativeAdvancesTheCheckpoint() {
-        when(history.fetchAfter(1, 2)).thenReturn(List.of(choice(3), choice(4)));
+        when(history.fetchAfter(1, 2)).thenReturn(new JourneyHistory(1, "42", List.of(choice(3), choice(4))));
         modelReplies.add("Complete updated journey");
         assertThat(service.handleRequest(request(AiRequestType.PATH_SUMMARY))).isEqualTo("Complete updated journey");
         assertThat(suppliedHistories).singleElement().asString().contains("Earlier journey", "Event 3", "Event 4");
@@ -87,7 +87,7 @@ class AiServiceTest {
 
     @Test void batchesCarryTheDraftForwardAndPersistOnlyOnceAfterAllBatches() {
         properties.setGenerationBatchSize(1);
-        when(history.fetchAfter(1, 2)).thenReturn(List.of(choice(3), choice(4)));
+        when(history.fetchAfter(1, 2)).thenReturn(new JourneyHistory(1, "42", List.of(choice(3), choice(4))));
         modelReplies.addAll(List.of("First draft", "Final draft"));
         assertThat(service.handleRequest(request(AiRequestType.PATH_SUMMARY))).isEqualTo("Final draft");
         assertThat(suppliedHistories.getFirst()).contains("Earlier journey", "Event 3").doesNotContain("Event 4");
@@ -97,7 +97,7 @@ class AiServiceTest {
 
     @Test void laterBatchFailureDoesNotSaveTheEarlierDraftOrAdvanceTheCheckpoint() {
         properties.setGenerationBatchSize(1);
-        when(history.fetchAfter(1, 2)).thenReturn(List.of(choice(3), choice(4)));
+        when(history.fetchAfter(1, 2)).thenReturn(new JourneyHistory(1, "42", List.of(choice(3), choice(4))));
         modelReplies.add("First draft");
         failOnCall = 1;
         assertThatThrownBy(() -> service.handleRequest(request(AiRequestType.PATH_SUMMARY))).isInstanceOf(AiServiceException.class);
@@ -107,20 +107,20 @@ class AiServiceTest {
     }
 
     @Test void aModelThatDoesNotStageASummaryCannotOverwriteSavedText() {
-        when(history.fetchAfter(1, 2)).thenReturn(List.of(choice(3)));
+        when(history.fetchAfter(1, 2)).thenReturn(new JourneyHistory(1, "42", List.of(choice(3))));
         writeSummary = false;
         assertThatThrownBy(() -> service.handleRequest(request(AiRequestType.PATH_SUMMARY))).isInstanceOf(AiServiceException.class);
         verify(storage, never()).updateCharacterPath(any(), any(), anyLong());
     }
 
-    @Test void inaccessibleCharacterIsRejectedBeforeHistoryStorageOrGeneration() {
-        doThrow(new AccessDeniedException("Not the owner")).when(access).requireAccessToCharacter(1);
+    @Test void unpermittedCallerIsRejectedBeforeHistoryStorageOrGeneration() {
+        doThrow(new AccessDeniedException("Not the owner")).when(access).requireApplicationRole();
         assertThatThrownBy(() -> service.handleRequest(request(AiRequestType.PATH_SUMMARY))).isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(storage, history, client);
     }
 
     @Test void replayedHistoryCannotBeAddedToTheSummaryTwice() {
-        when(history.fetchAfter(1, 2)).thenReturn(List.of(choice(3), choice(3)));
+        when(history.fetchAfter(1, 2)).thenReturn(new JourneyHistory(1, "42", List.of(choice(3), choice(3))));
         assertThatThrownBy(() -> service.handleRequest(request(AiRequestType.PATH_SUMMARY))).isInstanceOf(StoryPathException.class);
         verifyNoInteractions(client);
         verify(storage, never()).updateCharacterPath(any(), any(), anyLong());
@@ -132,6 +132,27 @@ class AiServiceTest {
         assertThat(service.handleRequest(request(AiRequestType.PATH_SUMMARY))).isEqualTo("Earlier journey");
         assertThat(service.handleRequest(request(AiRequestType.CHARACTER_RECAP))).isEqualTo("Your earlier recap");
         verifyNoInteractions(client);
+    }
+
+    /** Monolith unit TTSP1: null character ID. See TTS LEGACY_TEST_PORTS.md. */
+    @Test void textToSpeech_ShouldThrowException_WhenCharacterIdIsNull() {
+        var request = request(AiRequestType.PATH_SUMMARY);
+        request.setCharacterId(null);
+        assertThatThrownBy(() -> service.handleRequest(request)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("positive characterId");
+        verifyNoInteractions(storage, history, client);
+    }
+
+    /** Monolith unit TTSP1: unknown character ID, now resolved through StoryPath. */
+    @Test void textToSpeech_ShouldThrowException_WhenCharacterIdDoesNotExist() {
+        var request = request(AiRequestType.PATH_SUMMARY);
+        request.setCharacterId(9999);
+        when(storage.load(9999, AiRequestType.PATH_SUMMARY)).thenReturn(SummarySnapshot.empty(9999, AiRequestType.PATH_SUMMARY));
+        var failure = new StoryPathException("Could not retrieve character history", io.grpc.Status.NOT_FOUND.asRuntimeException());
+        when(history.fetchAfter(9999, 0)).thenThrow(failure);
+        assertThatThrownBy(() -> service.handleRequest(request)).isSameAs(failure);
+        verifyNoInteractions(client);
+        verify(storage, never()).updateCharacterPath(any(), any(), anyLong());
     }
 
     private JourneyChoice choice(long sequence) {

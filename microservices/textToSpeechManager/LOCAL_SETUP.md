@@ -13,7 +13,7 @@ the services together without simulating Knative activation or scaling to zero.
 | Recap vault | `microservices/recapManager/docker-compose-recap-manager.yml` | `localhost:3307` |
 | Speech metadata vault | `microservices/textToSpeechManager/compose.yaml` | `localhost:3313` |
 | Audio MinIO | `microservices/textToSpeechManager/compose.yaml` | API `localhost:9002`, console `localhost:9003` |
-| Bucket initialization and mock audio | TextToSpeechManager application, `local` profile | Startup initialization and bundled resource |
+| Bucket initialization | TextToSpeechManager application, `local` profile | Creates the private audio bucket if missing |
 | Shared RabbitMQ | Root `docker-compose.yml` | AMQP `localhost:5672`, console `localhost:15672` |
 
 The root Compose includes the owning service files, so these containers share one
@@ -80,13 +80,13 @@ volumes to repair a password mismatch. See
 
 ## Run TextToSpeechManager in Docker Desktop
 
-Create the local JWT verification key once using the existing helper. Run from
-the repository root; an existing key pair is reused:
+Set `ELEVEN_LABS_API_KEY` for real speech. The local internal credential defaults
+are aligned across Compose and host profiles. Set `INTERNAL_GATEWAY_SECRET` and
+`TTS_EVENT_SECRET` explicitly for deployment and keep them separate from the
+AccountManager login/session-check secrets. See the
+[gateway identity contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md).
 
 ```powershell
-Push-Location microservices/recapManager
-java tools/LocalToken.java player-1 ROLE_USER
-Pop-Location
 docker compose up -d --build --wait rabbitmq text-to-speech-manager
 docker compose logs -f text-to-speech-manager
 ```
@@ -98,12 +98,11 @@ required. A normal root `docker compose up -d --build` also includes the speech
 application alongside the other default services.
 
 Stop any existing Maven/VS Code speech runner first so port 9093 is available.
-Only the public verification key is mounted read-only into the container; the
-private signing key and `.env` are not copied into the image. The helper's token
-is needed for gRPC calls, not for RabbitMQ messages.
+Authentication uses the shared internal credential and verified AccountManager ID.
+RabbitMQ messages contain no credentials. These services do not call Keycloak.
 
 This Compose application always uses Spring's `local` profile: it initializes
-the bucket, consumes RabbitMQ directly and returns the bundled mock audio. It
+the bucket and consumes RabbitMQ directly. Synthesis uses the real ElevenLabs API. It
 declares the agreed exchange, its queues and binding, so RecapManager need not be
 running to publish a manual test event. Internal addresses use Docker service DNS;
 returned audio URLs use browser-reachable `http://localhost:9002` by default.
@@ -127,9 +126,9 @@ connected, use RabbitMQ's management UI at `http://localhost:15672`, exchange
 
 Use `application/json` as the content type. The configured bucket will contain a
 `speech/v1/<hash>.mp3` object after processing; gRPC returns a signed playback URL.
-The default provider produces the test tone, not spoken narration. Set
-`TTS_PROVIDER_MODE=elevenlabs` and provide `ELEVEN_LABS_API_KEY` in the service's
-ignored `.env` to make real provider calls.
+Speech uses the configured ElevenLabs voice/model/format and requires
+`ELEVEN_LABS_API_KEY`. The local profile does not generate a test tone or simulate
+a successful provider response. Actual synthesis requests consume provider quota.
 
 Docker Desktop shows the running application, queue handling and persistent
 storage. It does not stop/start application replicas on demand: demonstrating
@@ -144,9 +143,9 @@ Java execution when you want to debug in VS Code instead.
 ## Start dependencies for a host Java runner
 
 The committed development defaults work without creating an environment file.
-To override speech database or MinIO credentials, copy
-`microservices/textToSpeechManager/local.env.example` to `.env` in that same
-directory. Both Compose and the application's local profile read those names.
+To override speech database or MinIO credentials, create a private `.env` in
+`microservices/textToSpeechManager`. Both Compose and the application's local
+profile read the settings defined in their configuration files.
 Use plain values without quotes or inline comments. Match any custom shared
 broker credentials from the root `.env` in the applications' environment files.
 Keep real deployment values in repository secrets and inject them at deployment;
@@ -163,12 +162,9 @@ untouched. A concurrent creation by another instance of the same owner is safe.
 Storage connection or permission failures stop startup instead of leaving the
 application running with unusable storage.
 
-The mock provider loads the bundled one-second test tone from
-`classpath:mock-data/local-tone.mp3`. No bootstrap container, FFmpeg installation,
-or generated `.local/fixture.mp3` is needed. Set `TTS_MOCK_AUDIO_FILE` to a custom
-file path, `file:` URI or `classpath:` resource to use another fixture. This is a
-playable test sound, not generated narration. Named volumes retain database and audio contents; changing
-MySQL passwords in a file does not change an already initialized database.
+No runtime audio fixture, fixture-file setting or mock provider exists. All
+profiles use real synthesis, storage and publishing. Named volumes retain database
+and audio contents; changing MySQL passwords does not change an initialized database.
 
 To run the speech application's Compose file separately, first start the shared
 broker with `docker compose up -d --wait rabbitmq` from the repository root.
@@ -187,14 +183,16 @@ The existing MinIO volume and stored audio remain in use.
 In a terminal whose working directory is `microservices/recapManager`:
 
 ```powershell
-java tools/LocalToken.java player-1 ROLE_USER
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,local-integration"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
-Save the printed Bearer token for the request below. The helper creates an ignored
-local RSA key pair and reuses it on subsequent runs. RecapManager listens on 8090
-and declares its RabbitMQ exchange. The speech local profile declares the same
-exchange, so either application can be started first.
+RecapManager listens on 8090 and declares its RabbitMQ exchange. The speech local
+profile declares the same exchange, so either application can start first. Both
+services require the agreed API audience and trusted gateway subject configuration.
+Ownership fixtures have been removed. StoryPathManager's normal journey response
+must include `character_id` and the owning AccountManager `account_id`, even when
+there are no new choices. RecapManager checks that association before using or
+returning the narrative. It makes no separate CharacterManager request.
 
 RecapManager's local profile already selects the real speech gRPC client at
 `localhost:9093` with local plaintext transport. Those settings live in its own
@@ -203,12 +201,11 @@ connection. TextToSpeechManager's Docker port and local server already match.
 When RecapManager runs in Docker instead, its own Compose configuration selects
 `text-to-speech-manager:9093` on the shared network automatically.
 
-The opt-in `local-integration` profile replaces only the external language model
-with a deterministic fixture that invokes the existing AI tools. Journey and
-ownership retrieval use local fixtures; normal persistence, outbox publishing,
-JWT validation and speech gRPC calls remain enabled. To exercise your configured
-real model, use only `local` instead. Ensure any existing `.env` overrides match
-the database and broker credentials you started.
+Journey retrieval and speech lookups use real gRPC connections, and the configured
+Ollama model generates narratives. Run/configure compatible upstream services
+before requesting a recap. No generated local narrative, journey choices or
+speech status is substituted when a dependency is unavailable. Ensure existing
+`.env` overrides match the database, provider and broker settings you started.
 
 ## Alternative: start TextToSpeechManager through Maven or VS Code
 
@@ -223,39 +220,37 @@ In a second terminal whose working directory is
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
-Its local defaults use port 9093, the service-owned dependencies above and the
-public key at `../recapManager/.local/recap-jwt-public.pem`. JWT signature,
-expiration, issuer and audience checks remain active. An independently generated
-key or token with different issuer/audience will not work. The local RabbitMQ
+Its local defaults use port 9093 and the service-owned dependencies above.
+Internal credential checks remain active. The local RabbitMQ
 consumer creates the matching exchange, its queues and binding; no event-delivery
-platform is required. A custom audio file path configured for a container must
-be accessible inside that container through an explicitly configured mount;
-host file paths are not automatically copied into the image.
+platform is required. No runtime audio file or mock provider can be selected.
 
 For VS Code's runner, use each service directory as its working directory and
 select the same profiles. No speech connection environment variables are needed
 on the RecapManager launch configuration.
 
 When the whole repository is open in VS Code, use Run and Debug and select
-`RecapManager (local integration)`, then press F5. The root workspace launch entry
-sets both the service working directory and `local,local-integration` profiles.
+`RecapManager (local)`, then press F5. The root workspace launch entry
+sets the service working directory and the `local` profile.
 An entry is also available when opening only the recapManager folder. The
 existing service-folder launch entry using only `local` retains the configured
 real language model.
 
-If the log says `No active profile set` followed by a missing
-`KEYCLOAK_ISSUER_URI` error, the local launch entry was not used. The default
-profile requires deployment identity settings. Running with the repository root
-as the working directory also prevents the local profile from finding the
-service-relative public verification key.
+Empty configured secrets deny requests. Both local profiles and local Compose
+use `local-internal-development-only`; HTTP event delivery separately uses
+`local-event-development-only`. These development values are not deployment secrets.
 
 ## Request a summary with audio
 
-In a third PowerShell terminal, paste the token printed by the helper:
+Normally the frontend calls the gateway, which performs the AccountManager session
+check and supplies the internal headers. The gateway sender is outside this setup.
+For an authorized internal smoke test, supply the configured internal credential
+and an actual AccountManager ID. Never expose that credential to browser code:
 
 ```powershell
-$token = Read-Host 'Paste the local JWT'
-$headers = @{ Authorization = "Bearer $token"; 'X-API-VERSION' = '2' }
+$internalSecret = Read-Host 'Configured internal service credential'
+$accountId = Read-Host 'Verified AccountManager accountId'
+$headers = @{ 'X-Gateway-Secret' = $internalSecret; 'X-API-VERSION' = '2'; 'X-Account-Manager-Id' = $accountId }
 $body = @{ characterId = 1; requestType = 'PATH_SUMMARY'; audio = $true } | ConvertTo-Json
 $result = Invoke-RestMethod -Method Post -Uri 'http://localhost:8090/choose-your-fate/ai/ask' -Headers $headers -ContentType 'application/json' -Body $body
 $result
@@ -263,9 +258,9 @@ $result
 
 The response contains the summary and audio status. If `PENDING`, repeat the same
 request: waiting is bounded while generation continues. Once `READY`, open the
-returned audio URL to hear the fixture. Repeating the request with unchanged
+returned audio URL to hear the generated narration. Repeating the request with unchanged
 journey data reuses the saved summary and content-addressed audio. Signed URLs
-may change. Tokens expire after 15 minutes; rerun `LocalToken.java` to refresh.
+may change. The gateway owns session verification before each protected request.
 
 ## Direct gRPC request
 
@@ -273,23 +268,23 @@ With both applications running as above, you can call speech directly using
 grpcurl's Docker image. Run from the repository root:
 
 ```powershell
-Push-Location microservices/recapManager
-$token = java tools/LocalToken.java player-1 ROLE_USER
-Pop-Location
+$internalSecret = Read-Host 'Configured internal service credential'
+$accountId = Read-Host 'Verified AccountManager accountId'
 $protoDirectory = (Resolve-Path 'microservices/textToSpeechManager/src/main/proto').Path
 $body = @{ text = 'The hero reached the village safely.'; waitMillis = 5000 } | ConvertTo-Json
 $body | docker run --rm -i `
   --mount "type=bind,source=$protoDirectory,target=/protos,readonly" `
   ghcr.io/fullstorydev/grpcurl:latest `
   -plaintext -import-path /protos -proto speech/v1/speech.proto `
-  -H "authorization: Bearer $token" -d '@' `
+  -H "x-gateway-secret: $internalSecret" `
+  -H "x-account-manager-id: $accountId" -d '@' `
   host.docker.internal:9093 `
   choose_your_fate.speech.v1.SpeechService/GetOrCreateSpeech
 ```
 
 The caller supplies text and a bounded wait only. TextToSpeechManager owns
 `SPEECH_VOICE_ID`, `SPEECH_MODEL` and `SPEECH_OUTPUT_FORMAT` and returns its computed
-`contentHash`. Repeat a pending call to retrieve the completed fixture audio.
+`contentHash`. Repeat a pending call to retrieve the completed audio.
 If those settings change, new calls use a new audio identity. Already queued
 speech jobs retain their stored settings.
 
@@ -309,3 +304,14 @@ docker compose stop text-to-speech-manager tts-minio tts-metadata-vault recap-va
 
 Leave `rabbitmq` or `recap-vault` out if another running process still needs them.
 Root `docker compose down` stops the other services in the combined project too.
+
+## Data retained from earlier mock runs
+
+This change removes runtime fixtures and fake integrations from the application
+and images. It does not erase existing MySQL, RabbitMQ or MinIO volumes. Previously
+saved fixture summaries, queued test events and cached test-tone audio can still
+exist there. In particular, a cached READY audio object is reused without calling
+ElevenLabs. Use a confirmed clean development dataset for live integration testing;
+do not assume rebuilding containers removes previously generated test data. Review
+and remove known test records/objects separately, preserving genuine application
+data. No broad database, queue or bucket deletion is performed by startup.
