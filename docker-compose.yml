@@ -20,6 +20,11 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME:
       KC_BOOTSTRAP_ADMIN_PASSWORD:
       ACCOUNT_OIDC_CLIENT_SECRET:
+      # GitHub as a brokered identity provider. The realm references these, so they have
+      # to reach the container; set them in .env, never in this file. Leaving them unset
+      # still imports — the provider is created but cannot complete a login.
+      GITHUB_CLIENT_ID:
+      GITHUB_CLIENT_SECRET:
       ACCOUNT_WEB_ORIGIN: "${ACCOUNT_WEB_ORIGIN:-http://localhost:5173}"
     ports:
       - "127.0.0.1:8082:8080"

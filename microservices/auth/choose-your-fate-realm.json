@@ -2,6 +2,24 @@
   "realm": "choose-your-fate",
   "enabled": true,
   "registrationAllowed": true,
+  "identityProviders": [
+    {
+      "alias": "github",
+      "displayName": "GitHub",
+      "providerId": "github",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${GITHUB_CLIENT_ID}",
+        "clientSecret": "${GITHUB_CLIENT_SECRET}",
+        "defaultScope": "read:user user:email",
+        "useJwksUrl": "true"
+      }
+    }
+  ],
   "roles": {
     "realm": [
       {
