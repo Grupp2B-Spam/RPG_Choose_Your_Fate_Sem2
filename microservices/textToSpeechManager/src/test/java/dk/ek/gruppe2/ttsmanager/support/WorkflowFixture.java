@@ -1,4 +1,13 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.support;
+
+import dk.ek.gruppe2.ttsmanager.controller.SpeechEvents;
+import dk.ek.gruppe2.ttsmanager.model.SpeechPolicy;
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
+import dk.ek.gruppe2.ttsmanager.repository.JobStore;
+import dk.ek.gruppe2.ttsmanager.security.InternalSecurity;
+import dk.ek.gruppe2.ttsmanager.service.SpeechLookup;
+import dk.ek.gruppe2.ttsmanager.service.SpeechProcessor;
+import dk.ek.gruppe2.ttsmanager.speech.AudioStore;
 
 import java.time.*;
 import java.util.*;

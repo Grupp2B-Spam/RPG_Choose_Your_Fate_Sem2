@@ -1,4 +1,10 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.controller;
+
+import dk.ek.gruppe2.ttsmanager.model.SpeechPolicy;
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
+import dk.ek.gruppe2.ttsmanager.repository.JobStore;
+import dk.ek.gruppe2.ttsmanager.security.InternalSecurity;
+import dk.ek.gruppe2.ttsmanager.service.SpeechProcessor;
 
 import com.linecorp.armeria.common.*;
 import com.linecorp.armeria.server.annotation.*;

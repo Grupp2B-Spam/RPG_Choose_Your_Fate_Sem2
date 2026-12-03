@@ -1,7 +1,10 @@
 package dk.ek.gruppe2.ttsmanager.connection;
 
+import dk.ek.gruppe2.ttsmanager.config.SpeechServer;
+import dk.ek.gruppe2.ttsmanager.controller.SpeechRpc;
+import dk.ek.gruppe2.ttsmanager.support.WorkflowFixture;
+
 import com.linecorp.armeria.server.Server;
-import dk.ek.gruppe2.ttsmanager.*;
 import dk.ek.gruppe2.ttsmanager.grpc.speech.v1.*;
 import io.grpc.*;
 import io.grpc.stub.MetadataUtils;

@@ -1,6 +1,6 @@
 package dk.ek.gruppe2.ttsmanager.unit;
 
-import dk.ek.gruppe2.ttsmanager.SpeechPolicy;
+import dk.ek.gruppe2.ttsmanager.model.SpeechPolicy;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import static org.assertj.core.api.Assertions.*;

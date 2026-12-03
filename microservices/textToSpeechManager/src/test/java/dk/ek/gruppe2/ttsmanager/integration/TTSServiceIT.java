@@ -1,6 +1,9 @@
 package dk.ek.gruppe2.ttsmanager.integration;
 
-import dk.ek.gruppe2.ttsmanager.*;
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
+import dk.ek.gruppe2.ttsmanager.service.SpeechProcessor;
+import dk.ek.gruppe2.ttsmanager.support.WorkflowFixture;
+
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;

@@ -1,4 +1,6 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.messaging;
+
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
 
 import java.util.Map;
 import java.util.UUID;

@@ -1,4 +1,6 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.speech;
+
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

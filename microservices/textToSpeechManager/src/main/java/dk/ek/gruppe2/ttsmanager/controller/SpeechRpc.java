@@ -1,4 +1,8 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.controller;
+
+import dk.ek.gruppe2.ttsmanager.model.SpeechPolicy;
+import dk.ek.gruppe2.ttsmanager.security.InternalSecurity;
+import dk.ek.gruppe2.ttsmanager.service.SpeechLookup;
 
 import dk.ek.gruppe2.ttsmanager.grpc.speech.v1.*;
 import io.grpc.*;

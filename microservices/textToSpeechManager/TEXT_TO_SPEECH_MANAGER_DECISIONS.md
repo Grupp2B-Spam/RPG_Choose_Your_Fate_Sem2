@@ -359,3 +359,12 @@ includes application containers. This is a Compose startup selection and does no
 change the application's Spring profile. Explicitly targeting a service can also
 start it without enabling the profile.
 
+## 2026 12 03 Match RecapManager's package organization
+
+Group TTS application code by responsibility using config, controller, messaging,
+model, repository, security, service and speech packages. Keep only the Spring Boot
+entry point at the root so component scanning continues to cover all packages.
+Move the shared workflow fixture into a test-only support package and update
+imports in existing tests. Preserve class names, business logic, wire contracts,
+configuration keys and the existing unit/integration/connection test grouping.
+

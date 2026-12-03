@@ -1,7 +1,7 @@
 package dk.ek.gruppe2.ttsmanager.connection.live;
 
 import com.rabbitmq.client.AMQP;
-import dk.ek.gruppe2.ttsmanager.TtsConfiguration;
+import dk.ek.gruppe2.ttsmanager.config.TtsConfiguration;
 import dk.ek.gruppe2.ttsmanager.connection.support.LiveSpeechApplication;
 import dk.ek.gruppe2.ttsmanager.grpc.speech.v1.*;
 import io.grpc.*;

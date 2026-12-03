@@ -1,4 +1,9 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.service;
+
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
+import dk.ek.gruppe2.ttsmanager.repository.JobStore;
+import dk.ek.gruppe2.ttsmanager.speech.AudioStore;
+import dk.ek.gruppe2.ttsmanager.speech.SpeechSynthesizer;
 
 /** Generation runs within the event request; acknowledging it never abandons a background task. */
 public final class SpeechProcessor {

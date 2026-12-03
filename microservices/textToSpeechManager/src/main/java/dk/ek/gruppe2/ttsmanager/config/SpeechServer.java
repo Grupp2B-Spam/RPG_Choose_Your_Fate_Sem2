@@ -1,4 +1,8 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.config;
+
+import dk.ek.gruppe2.ttsmanager.controller.SpeechEvents;
+import dk.ek.gruppe2.ttsmanager.controller.SpeechRpc;
+import dk.ek.gruppe2.ttsmanager.security.InternalSecurity;
 
 import com.linecorp.armeria.server.Server;
 import com.linecorp.armeria.server.grpc.GrpcService;

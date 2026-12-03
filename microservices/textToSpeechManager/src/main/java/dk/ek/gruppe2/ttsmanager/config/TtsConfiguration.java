@@ -1,4 +1,19 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.config;
+
+import dk.ek.gruppe2.ttsmanager.controller.SpeechEvents;
+import dk.ek.gruppe2.ttsmanager.controller.SpeechRpc;
+import dk.ek.gruppe2.ttsmanager.messaging.RabbitWorkPublisher;
+import dk.ek.gruppe2.ttsmanager.messaging.WorkPublisher;
+import dk.ek.gruppe2.ttsmanager.model.SpeechPolicy;
+import dk.ek.gruppe2.ttsmanager.repository.JobStore;
+import dk.ek.gruppe2.ttsmanager.security.InternalSecurity;
+import dk.ek.gruppe2.ttsmanager.service.SpeechLookup;
+import dk.ek.gruppe2.ttsmanager.service.SpeechProcessor;
+import dk.ek.gruppe2.ttsmanager.service.SpeechQuery;
+import dk.ek.gruppe2.ttsmanager.speech.AudioStore;
+import dk.ek.gruppe2.ttsmanager.speech.ElevenLabsSynthesizer;
+import dk.ek.gruppe2.ttsmanager.speech.MinioAudioStore;
+import dk.ek.gruppe2.ttsmanager.speech.SpeechSynthesizer;
 
 import io.minio.MinioClient;
 import java.net.URI;

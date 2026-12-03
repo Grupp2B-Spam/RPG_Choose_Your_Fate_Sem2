@@ -1,5 +1,5 @@
 package dk.ek.gruppe2.ttsmanager.unit;
-import dk.ek.gruppe2.ttsmanager.InternalSecurity;
+import dk.ek.gruppe2.ttsmanager.security.InternalSecurity;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 class InternalSecurityTest {

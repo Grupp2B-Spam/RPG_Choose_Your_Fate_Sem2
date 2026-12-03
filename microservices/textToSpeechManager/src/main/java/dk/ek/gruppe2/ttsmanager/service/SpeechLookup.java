@@ -1,4 +1,9 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.service;
+
+import dk.ek.gruppe2.ttsmanager.messaging.WorkPublisher;
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
+import dk.ek.gruppe2.ttsmanager.repository.JobStore;
+import dk.ek.gruppe2.ttsmanager.speech.AudioStore;
 
 import java.util.concurrent.TimeUnit;
 

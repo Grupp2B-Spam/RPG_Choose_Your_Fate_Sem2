@@ -1,4 +1,4 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.speech;
 
 import io.minio.*;
 import io.minio.errors.ErrorResponseException;

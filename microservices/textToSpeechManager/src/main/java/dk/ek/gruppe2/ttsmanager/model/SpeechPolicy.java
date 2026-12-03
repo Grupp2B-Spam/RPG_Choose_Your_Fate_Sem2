@@ -1,4 +1,4 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.model;
 
 public record SpeechPolicy(int maxCharacters, long maxWaitMillis, String voice, String model, String format) {
     public SpeechSpec specification(String text) {

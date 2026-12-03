@@ -1,4 +1,4 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.model;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;

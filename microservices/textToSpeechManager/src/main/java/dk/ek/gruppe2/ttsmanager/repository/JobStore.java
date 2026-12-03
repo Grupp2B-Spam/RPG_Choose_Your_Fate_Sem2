@@ -1,4 +1,6 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.repository;
+
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
 
 import java.sql.Timestamp;
 import java.time.*;

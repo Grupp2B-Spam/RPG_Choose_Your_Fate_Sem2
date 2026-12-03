@@ -1,4 +1,4 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.security;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 /** Separate internal-account and HTTP event-delivery credentials. */

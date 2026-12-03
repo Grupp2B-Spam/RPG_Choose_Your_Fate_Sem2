@@ -13,6 +13,26 @@ vault. The whole application can scale to zero when deployed with Knative.
 - [Tests ported from the old backend and their provenance](LEGACY_TEST_PORTS.md)
 - [Architecture pattern review](../recapManager/ARCHITECTURE_PATTERN_REVIEW.md)
 
+## Source structure
+
+Java code under `src/main/java/dk/ek/gruppe2/ttsmanager` follows RecapManager's
+responsibility-based package structure:
+
+| Package | Responsibility |
+| --- | --- |
+| `config` | Spring bean configuration and the shared HTTP/gRPC server lifecycle. |
+| `controller` | Incoming gRPC requests, HTTP event delivery and health endpoints. |
+| `messaging` | RabbitMQ publication and the local queue consumer. |
+| `model` | Speech identity and service-owned synthesis policy records. |
+| `repository` | MySQL job persistence, leases and state transitions. |
+| `security` | Authentication of internal callers and HTTP event senders. |
+| `service` | Generation processing, get-or-create orchestration and queries. |
+| `speech` | ElevenLabs and MinIO integration interfaces and implementations. |
+
+The application entry point stays in the root package. Protobuf-generated classes
+stay under Maven's generated-source directories. Tests retain `unit`, `integration`
+and `connection` packages; the shared workflow fixture is under test-only `support`.
+
 ## Build and verify
 
 From this directory:

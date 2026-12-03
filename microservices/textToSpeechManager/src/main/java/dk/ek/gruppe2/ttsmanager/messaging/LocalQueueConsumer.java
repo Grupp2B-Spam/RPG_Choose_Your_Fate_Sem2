@@ -1,4 +1,6 @@
-package dk.ek.gruppe2.ttsmanager;
+package dk.ek.gruppe2.ttsmanager.messaging;
+
+import dk.ek.gruppe2.ttsmanager.controller.SpeechEvents;
 
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
