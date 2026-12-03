@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "app.oidc.client-secret=test-client-secret",
+        "app.gateway.secret=test-gateway-secret",
         "spring.datasource.url=${ACCOUNT_TEST_DB_URL:jdbc:h2:mem:account-test;MODE=MySQL;DB_CLOSE_DELAY=-1}",
         "spring.datasource.username=${ACCOUNT_TEST_DB_USERNAME:sa}",
         "spring.datasource.password=${ACCOUNT_TEST_DB_PASSWORD:}"
@@ -34,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CurrentIdentityTest {
     private static final String ISSUER = "http://localhost:8082/realms/choose-your-fate";
     private static final String PROFILE = "/api/accounts/me";
+    private static final String GATEWAY_SESSION = "/api/accounts/gateway-session";
 
     @Autowired
     private MockMvc mvc;
@@ -139,6 +141,32 @@ class CurrentIdentityTest {
                     .param("subject", subject.getBytes(UTF_8))
                     .update();
         }
+    }
+
+    @Test
+    void gatewayNeedsItsOwnCredentialAndAnAuthenticatedProfile() throws Exception {
+        String subject = "gateway-player-" + UUID.randomUUID();
+        mvc.perform(get(GATEWAY_SESSION).header("X-Gateway-Secret", "test-gateway-secret"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(GATEWAY_SESSION).with(player(subject)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(GATEWAY_SESSION).with(player(subject)).header("X-Gateway-Secret", "test-gateway-secret"))
+                .andExpect(status().isForbidden());
+
+        String result = mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
+                        .contentType("application/json").content("{\"displayName\":\"Gateway Player\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String accountId = JsonPath.read(result, "$.profile.accountId");
+
+        mvc.perform(get(GATEWAY_SESSION).with(player(subject)).header("X-Gateway-Secret", "incorrect"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(GATEWAY_SESSION).with(player(subject))
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-Account-Manager-Id", "999999"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("X-Account-Manager-Id", accountId))
+                .andExpect(header().string("Cache-Control", "no-store"));
     }
 
     private static RequestPostProcessor player(String subject) {

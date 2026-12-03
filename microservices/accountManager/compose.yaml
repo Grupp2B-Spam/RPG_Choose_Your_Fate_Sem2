@@ -8,6 +8,7 @@ services:
       OIDC_BACKCHANNEL_ISSUER_URI: "${OIDC_BACKCHANNEL_ISSUER_URI:-http://keycloak:8080/realms/choose-your-fate}"
       ACCOUNT_WEB_ORIGIN: "${ACCOUNT_WEB_ORIGIN:-http://localhost:5173}"
       ACCOUNT_OIDC_CLIENT_SECRET:
+      ACCOUNT_GATEWAY_SECRET:
       ACCOUNT_SESSION_SECURE: "${ACCOUNT_SESSION_SECURE:-false}"
       ACCOUNT_DB_URL: jdbc:mysql://account-vault:3306/account_vault
       ACCOUNT_DB_USERNAME: account_manager
