@@ -38,7 +38,7 @@ public class LoadoutService {
         EquipmentSlot slot = equipmentService.validateItemEquipped(equipment, item);
         equipment.setItem(slot, null);
         EquipmentResponseDTO updatedEquipment = equipmentService.updateEquipment(equipment);
-        InventoryResponseDTO updatedInventory = inventoryService.addItemToInventory(inventory.getId(), itemId);
+        InventoryResponseDTO updatedInventory = inventoryService.addItemToInventory(inventory.getId(), itemId, );
         return toDto(updatedEquipment, updatedInventory);
     }
 
@@ -55,7 +55,7 @@ public class LoadoutService {
         EquipmentResponseDTO updatedEquipment = equipmentService.updateEquipment(equipment);
         inventoryService.removeItem(inventory.getId(), itemId);
         if (currentlyEquippedItem != null && currentlyEquippedItem.getId() != null) {
-            updatedInventory = inventoryService.addItemToInventory(inventory.getId(), currentlyEquippedItem.getId());
+            updatedInventory = inventoryService.addItemToInventory(inventory.getId(), currentlyEquippedItem.getId(), );
         }   else {
             updatedInventory = inventoryService.getInventoryByCharacterId(characterId);
         }

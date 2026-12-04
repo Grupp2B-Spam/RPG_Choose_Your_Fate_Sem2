@@ -205,6 +205,18 @@ ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb3;
 
 -- -----------------------------------------------------
+-- Table `character-vault`.`processed_operations`
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS processed_operations (
+    `operation_id` VARCHAR(36) NOT NULL,
+    `processed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`operation_id`)
+)
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb3;
+
+
+-- -----------------------------------------------------
 -- View `character-vault`.`v_character`
 -- -----------------------------------------------------
 DROP VIEW IF EXISTS `character-vault`.`v_character`;
