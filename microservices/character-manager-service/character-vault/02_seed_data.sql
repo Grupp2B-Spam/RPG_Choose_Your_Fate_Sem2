@@ -5,13 +5,15 @@ USE `character-vault`;
 
 START TRANSACTION;
 
-INSERT INTO `race_details` (`id`, `name`, `starting_chapter_id`) VALUES
-                                                                     (1, 'Human', 1),
-                                                                     (2, 'Elf', 1),
-                                                                     (3, 'Dwarf', 2),
-                                                                     (4, 'Orc', 2),
-                                                                     (5, 'Halfling', 3),
-                                                                     (6, 'Gnome', 3);
+INSERT INTO `race_details`
+(`id`, `name`, `starting_chapter_id`, `starting_scene_id`)
+VALUES
+    (1, 'Human',    1, 1),
+    (2, 'Elf',      1, 1),
+    (3, 'Dwarf',    2, 3),
+    (4, 'Orc',      2, 3),
+    (5, 'Halfling', 3, 5),
+    (6, 'Gnome',    3, 5);
 
 INSERT INTO `character_avatar`
 (`id`, `account_id`, `chapter_id`, `scene_id`, `race_detail_id`, `name`, `flag`) VALUES

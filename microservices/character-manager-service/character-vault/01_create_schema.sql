@@ -21,11 +21,14 @@ USE `character-vault` ;
 -- Table `character-vault`.`race_details`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `character-vault`.`race_details` (
-  `id` INT NOT NULL AUTO_INCREMENT COMMENT 'BOB rules them all!',
-  `name` VARCHAR(100) NULL DEFAULT NULL,
-  `starting_chapter_id` INT NOT NULL, -- needed to determine where the character starts on creating new character
-  PRIMARY KEY (`id`)
+ `id` INT NOT NULL COMMENT 'BOB rules them all!',
+ `name` VARCHAR(100) NULL DEFAULT NULL,
+ `starting_chapter_id` INT NOT NULL,
+ `starting_scene_id` INT NULL DEFAULT NULL,
+ `race_version` INT NOT NULL DEFAULT 0,
+PRIMARY KEY (`id`)
 )
+    ENGINE = InnoDB;
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb3;
 

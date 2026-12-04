@@ -1,4 +1,10 @@
 package dk.ek.gruppe2.chooseyourfate.dto;
 
-public class RaceDefinitionPayload {
-}
+public record RaceDefinitionPayload(
+        Integer raceId,
+        Integer raceVersion,
+        String status,
+        String name,
+        Integer startingChapterId,
+        Integer startingSceneId
+) {}
