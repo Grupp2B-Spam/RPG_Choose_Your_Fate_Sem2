@@ -21,9 +21,10 @@ provider, and two seeded users for local work.
 | | |
 |---|---|
 | Realm roles | `USER` and `ADMIN`. `USER` is in the default-roles composite, so anyone who registers gets it. `ADMIN` is assigned by hand |
-| `account-manager` | Confidential client, authorization code + PKCE. AccountManager's login |
+| `account-manager` | Confidential client, authorization code + PKCE. AccountManager's login, and the client whose tokens the gateway relays inward |
 | `choose-your-fate-web` | Public client with PKCE. How the API is called — today from Postman with a password grant, later from a browser with authorization code. Same client either way |
-| Audience mapper | Puts `choose-your-fate-api` in `aud`, so services can check a token was meant for this system |
+| Audience mapper | On **both** clients. Puts `choose-your-fate-api` in `aud`, so services can check a token was meant for this system. A token from a client without it is rejected by every service, which looks like a broken login |
+| `fullScopeAllowed` | `true` on both. With `false` and no scope mappings, `realm_access` comes back empty and every role check fails while the login itself looks perfectly fine |
 | `github` | Brokered identity provider — see below |
 | `author`, `player` | Seeded users, so the 403 path can be shown and not just claimed |
 

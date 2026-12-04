@@ -63,9 +63,23 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "fullScopeAllowed": false,
+      "fullScopeAllowed": true,
       "redirectUris": [
         "${ACCOUNT_WEB_ORIGIN}/login/oauth2/code/keycloak"
+      ],
+      "protocolMappers": [
+        {
+          "name": "choose-your-fate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "choose-your-fate-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",

@@ -3,19 +3,37 @@ server {
     resolver 127.0.0.11 ipv6=off valid=10s;
     set $account_manager http://account-manager:8092;
 
-    location = /gateway/whoami {
-        if ($request_method != GET) { return 405; }
+    # The authoring API. This is the route that turns a browser session into a bearer
+    # token: the session check answers with the access token, and it is set here. The
+    # service still validates it in full — signature, issuer, audience and role — so this
+    # hop grants nothing on its own.
+    location /admin/ {
+        set $storycontent http://storycontent-manager:8081;
+
+        # A cross-site form cannot set a custom header: trying it from another origin
+        # starts a CORS preflight, and nothing here answers one. That, with SameSite on
+        # the session cookie, is what stops a forged write arriving with the user's
+        # credentials. Reads are exempt because they change nothing.
+        set $write_allowed 0;
+        if ($request_method ~ ^(GET|HEAD|OPTIONS)$) { set $write_allowed 1; }
+        if ($http_x_requested_with = "XMLHttpRequest") { set $write_allowed 1; }
+        if ($write_allowed = 0) { return 403; }
 
         auth_request /_account_session;
-        auth_request_set $account_id $upstream_http_x_account_manager_id;
+        auth_request_set $access_token $upstream_http_x_access_token;
         proxy_intercept_errors on;
         error_page 500 502 503 504 =503 /_session_unavailable;
         add_header Cache-Control no-store always;
 
-        # Only the verified ID crosses into the test handler.
+        # Everything the browser sent is dropped, then the few headers the service needs
+        # are put back deliberately. That is what makes a smuggled Authorization or
+        # identity header impossible rather than merely unlikely.
         proxy_pass_request_headers off;
-        proxy_set_header X-Account-Manager-Id $account_id;
-        proxy_pass http://127.0.0.1:8081/whoami;
+        proxy_set_header Authorization "Bearer $access_token";
+        proxy_set_header Content-Type $http_content_type;
+        proxy_set_header Accept $http_accept;
+        proxy_set_header X-API-VERSION $http_x_api_version;
+        proxy_pass $storycontent;
     }
 
     location = /_account_session {
@@ -28,6 +46,10 @@ server {
         proxy_set_header Content-Length "";
         proxy_set_header Cookie "ACCOUNT_SESSION=$cookie_ACCOUNT_SESSION";
         proxy_set_header X-Gateway-Secret "${ACCOUNT_GATEWAY_SECRET}";
+        # The answer now carries an access token, 1-2 KB of it. The default buffer is
+        # smaller than that, and overflowing it fails as "upstream sent too big header"
+        # in the error log, which reads like anything but an authentication problem.
+        proxy_buffer_size 8k;
         proxy_connect_timeout 2s;
         proxy_read_timeout 3s;
         proxy_pass $account_manager/api/accounts/gateway-session;
@@ -47,7 +69,6 @@ server {
     location ~ ^/(api/accounts/(me|csrf)|oauth2/authorization/keycloak|login/oauth2/code/keycloak|auth/keycloak/logout)$ {
         access_log off;
         proxy_set_header Host $http_host;
-        proxy_set_header X-Account-Manager-Id "";
         proxy_set_header X-Gateway-Secret "";
         proxy_pass $account_manager;
     }
@@ -55,20 +76,7 @@ server {
     location / {
         access_log off;
         set $frontend http://frontend:80;
-        proxy_set_header X-Account-Manager-Id "";
         proxy_set_header X-Gateway-Secret "";
         proxy_pass $frontend;
-    }
-}
-
-# This test handler is only reachable inside the gateway container.
-server {
-    listen 127.0.0.1:8081;
-    access_log off;
-
-    location = /whoami {
-        default_type application/json;
-        if ($http_x_account_manager_id !~ "^[0-9]+$") { return 502; }
-        return 200 '{"accountManagerAccountId":"$http_x_account_manager_id"}';
     }
 }

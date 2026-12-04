@@ -50,7 +50,7 @@ Profile reads require an AccountManager session. The exact issuer and subject id
 
 ## How other microservices use the login
 
-The [gateway demo](../gateway/README.md) checks AccountManager sessions before forwarding a verified player ID to a test route. Gameplay still uses the legacy login while those services are being integrated.
+The [gateway](../gateway/README.md) checks AccountManager sessions before forwarding a request to a service. The answer carries the player's **access token**, which the gateway sets as `Authorization: Bearer` on the way in, so the receiving service validates the credential itself instead of trusting the gateway. Gameplay still uses the legacy login while those services are being integrated.
 
 The gateway sends the browser's session cookie and its own shared credential to a read-only AccountManager endpoint on the Compose network.
 
@@ -63,12 +63,14 @@ X-Gateway-Secret: <gateway credential>
 
 | AccountManager response | Gateway behavior |
 | --- | --- |
-| `204` with `X-Account-Manager-Id` | Forward the verified ID to the test handler. |
+| `204` with `X-Access-Token` | Forward the request with that token as a bearer credential. |
 | `401` | Reject the request. The player needs to sign in. |
 | `403` | Reject the request. The gateway credential is invalid or the signed-in player needs to save a profile. |
 | Timeout, upstream error, or unexpected response | Return `503` and skip the downstream request. |
 
-The demo replaces any browser-supplied identity with the verified ID. The test handler receives the ID alone. Gameplay services will still need their own rules, such as character ownership checks, and an authenticated internal connection to the gateway. AccountManager generates IDs in its own database, so keep them separate from the numeric IDs used for legacy character ownership.
+The gateway drops every header the browser sent before setting the ones it forwards, so a smuggled `Authorization` cannot survive the hop. **No identity header crosses**: an account ID would be an assertion the receiving service has no way to check, and the token exists precisely so that it does not have to. Resolving the token here also refreshes it when it has expired, so a long-lived session does not start handing out credentials the services reject.
+
+Gameplay services will still need their own rules, such as character ownership checks, and an authenticated internal connection to the gateway. AccountManager generates IDs in its own database, so keep them separate from the numeric IDs used for legacy character ownership.
 
 ## Link an existing game account
 

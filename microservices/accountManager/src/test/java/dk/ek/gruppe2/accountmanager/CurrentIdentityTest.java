@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -153,24 +155,43 @@ class CurrentIdentityTest {
         mvc.perform(get(GATEWAY_SESSION).with(player(subject)).header("X-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isForbidden());
 
-        String result = mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
+        mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
                         .contentType("application/json").content("{\"displayName\":\"Gateway Player\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String accountId = JsonPath.read(result, "$.profile.accountId");
+                .andExpect(status().isOk());
 
         mvc.perform(get(GATEWAY_SESSION).with(player(subject)).header("X-Gateway-Secret", "incorrect"))
                 .andExpect(status().isForbidden());
         mvc.perform(get(GATEWAY_SESSION).with(player(subject))
-                        .header("X-Gateway-Secret", "test-gateway-secret")
-                        .header("X-Account-Manager-Id", "999999"))
+                        .header("X-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isNoContent())
-                .andExpect(header().string("X-Account-Manager-Id", accountId))
-                .andExpect(header().string("Cache-Control", "no-store"));
+                .andExpect(header().string("Cache-Control", "no-store"))
+                // The gateway turns this into Authorization: Bearer on the way in. Without
+                // it the services receive no credential and refuse every request.
+                .andExpect(header().exists("X-Access-Token"))
+                .andExpect(header().string("X-Access-Token", org.hamcrest.Matchers.not(org.hamcrest.Matchers.emptyString())))
+                // The token is the only thing that crosses. An identity header would be an
+                // assertion the receiving service cannot check, so its absence is the point
+                // rather than an omission, and is asserted here to keep it that way.
+                .andExpect(header().doesNotExist("X-Account-Manager-Id"));
     }
 
+    /**
+     * The registration id has to be the one the application uses, because the gateway
+     * session check resolves the authorized client by that name to read the access token
+     * out of the session. The default id the test support supplies would not be found.
+     */
+    private static final ClientRegistration KEYCLOAK = ClientRegistration
+            .withRegistrationId("keycloak")
+            .clientId("account-manager")
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .redirectUri("{baseUrl}/login/oauth2/code/keycloak")
+            .authorizationUri(ISSUER + "/protocol/openid-connect/auth")
+            .tokenUri(ISSUER + "/protocol/openid-connect/token")
+            .build();
+
     private static RequestPostProcessor player(String subject) {
-        return oidcLogin().idToken(token -> token.issuer(ISSUER).subject(subject)
+        return oidcLogin().clientRegistration(KEYCLOAK)
+                .idToken(token -> token.issuer(ISSUER).subject(subject)
                 .claim("preferred_username", "test-player").audience(java.util.List.of("account-manager")));
     }
 }
