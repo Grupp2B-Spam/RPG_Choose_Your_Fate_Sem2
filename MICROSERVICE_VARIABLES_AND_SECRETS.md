@@ -60,6 +60,11 @@ The current MongoDB URI includes credentials and is listed under Secrets.
 
 ### RecapManager
 
+Keycloak settings (stored privately in root `.env`): `KEYCLOAK_ISSUER_URI`,
+`KEYCLOAK_JWK_SET_URI`, `KEYCLOAK_AUDIENCE`. Optional role settings:
+`KEYCLOAK_ROLE_SOURCE`, `KEYCLOAK_ROLE_CLIENT_ID`.
+
+
 - `MYSQL_URI`
 - `MYSQL_USERNAME`
 - `AI_OLLAMA_BASE_URL`
@@ -82,6 +87,11 @@ The current MongoDB URI includes credentials and is listed under Secrets.
 - Compatibility alias: `RABBITMQ_USER`; prefer `RABBITMQ_USERNAME`.
 
 ### TextToSpeechManager
+
+Keycloak settings (stored privately in root `.env`): `KEYCLOAK_ISSUER_URI`,
+`KEYCLOAK_JWK_SET_URI`, `KEYCLOAK_AUDIENCE`. Optional role settings:
+`KEYCLOAK_ROLE_SOURCE`, `KEYCLOAK_ROLE_CLIENT_ID`.
+
 
 - `MYSQL_URI`
 - `MYSQL_USERNAME`
@@ -198,7 +208,6 @@ Compose; they need explicit deployment wiring to read GitHub secrets.
 
 - `MYSQL_PASSWORD`
 - `RABBITMQ_PASSWORD`
-- `INTERNAL_GATEWAY_SECRET`
 - Compose vault credential/fallback: `MYSQL_ROOT_PASSWORD`; Compose currently
   uses this value as the application's `MYSQL_PASSWORD` too.
 
@@ -209,7 +218,6 @@ Compose; they need explicit deployment wiring to read GitHub secrets.
 - `MINIO_ACCESS_KEY`
 - `MINIO_SECRET_KEY`
 - `ELEVEN_LABS_API_KEY`
-- `INTERNAL_GATEWAY_SECRET`
 - `TTS_EVENT_SECRET`
 - Local Compose aliases: `TTS_MYSQL_PASSWORD` supplies `MYSQL_PASSWORD`, and
   `TTS_LOCAL_MINIO_PASSWORD` supplies `MINIO_SECRET_KEY` and the MinIO root password.
@@ -218,13 +226,6 @@ Compose; they need explicit deployment wiring to read GitHub secrets.
 ### Gateway
 
 - `ACCOUNT_GATEWAY_SECRET` — must match AccountManager's session-check credential.
-- `INTERNAL_GATEWAY_SECRET` — required when implementing the agreed Recap/TTS
-  downstream identity contract. The current gateway demo does not yet send this
-  credential to gameplay services; adding the secret alone does not implement that.
-
-Keep these two credentials separate. The downstream internal secret must match
-between trusted senders, RecapManager and TTS.
-
 ### Keycloak infrastructure
 
 - `KC_BOOTSTRAP_ADMIN_PASSWORD`
@@ -275,7 +276,7 @@ These are repository test settings, not additional microservice runtime settings
 - Services sharing RabbitMQ must use credentials for provisioned broker users.
   Exchange/routing settings must agree between publishers and consumers.
 - The Recap/TTS connection-test workflow generates temporary infrastructure and
-  internal credentials. It does not need real database, AI or ElevenLabs secrets.
+  test-only signing keys and event-delivery credentials. It does not need real database, AI or ElevenLabs secrets.
 - Runtime secrets are supplied when deploying/running containers, not baked into
   Docker images. The current Recap publishing workflow tests, builds and publishes;
   it does not deploy or inject the runtime settings listed here.

@@ -1,4 +1,6 @@
 # Root compose for the whole system.
+# Root docker-compose.override.yml adds staged startup on low-memory machines.
+# Include order does not control container startup; see COMPOSE_STARTUP.md.
 #
 # Each microservice owns a compose file next to its code, describing the service and the
 # database it owns. They are merged into one project here, so everything shares a network
@@ -106,9 +108,11 @@ services:
       - ./microservices/Scenes/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
     healthcheck:
       test: ["CMD-SHELL", "mongosh --quiet --username root --password root-local-only --authenticationDatabase admin --eval 'db.adminCommand({ping: 1}).ok' | grep 1"]
-      interval: 5s
-      timeout: 10s
-      retries: 20
+      # Each probe starts mongosh; avoid repeated shell startups on the 8 GB host.
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
 
   scene-indexer:
     mem_limit: 512m

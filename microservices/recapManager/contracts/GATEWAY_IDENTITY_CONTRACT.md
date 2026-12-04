@@ -1,95 +1,82 @@
-# Internal gateway identity: RecapManager and TextToSpeechManager
+# Keycloak bearer authentication: RecapManager and TextToSpeechManager
 
-Updated 2026-12-03 to follow [AccountManager's session flow](../../accountManager/README.md#how-other-microservices-use-the-login).
-The user approved a separate shared internal credential for these receivers.
-It completes the downstream authentication boundary left open by the gateway demo;
-it is not a claim that the gateway already implements gameplay routes.
+Updated 2026-12-04 to mirror StoryContentManager's resource-server setup and
+[AccountManager's current session flow](../../accountManager/README.md#how-other-microservices-use-the-login).
+This supersedes the shared-secret/identity-header contract.
 
-## Login and request flow
+## Login and forwarding
 
-1. AccountManager owns Keycloak login/registration, token exchange and the browser's
-   `ACCOUNT_SESSION`. Keycloak tokens stay there.
-2. The gateway checks that cookie through AccountManager's read-only
-   `GET /api/accounts/gateway-session`, using `ACCOUNT_GATEWAY_SECRET` as described
-   in its README. Only `204` with a verified `X-Account-Manager-Id` may proceed.
-   A missing session/profile, rejected credential or unavailable check stops forwarding.
-3. Before calling RecapManager, the gateway removes browser-supplied identity and
-   credential headers. It supplies the verified ID and its separately provisioned
-   internal credential below. Never expose this credential to frontend JavaScript.
-4. RecapManager authenticates the internal credential, then accepts the ID. It
-   retrieves StoryPath data and requires its owner to match that AccountManager ID
-   before returning or generating a narrative. The local association does not
-   replace the next fresh ownership check. No ADMIN permission or bypass is inferred.
-5. Recap's StoryPath and TTS GraphQL clients forward only the authenticated internal
-   credential and the verified ID. TTS independently validates both before doing work.
+AccountManager owns login, registration, token exchange and browser sessions.
+The gateway verifies the session through AccountManager, receives `X-Access-Token`,
+and forwards the access token as `Authorization: Bearer <access-token>`.
+These two services neither issue tokens nor implement login endpoints.
 
-## HTTP headers
+Recap verifies the token before accepting its HTTP request. Its GraphQL clients
+forward that same verified bearer token to StoryPathManager and TTS. TTS validates
+it independently before looking up or creating speech work. No cookie, trusted
+account header, role header or shared internal secret authenticates those calls.
 
-```http
-X-Gateway-Secret: <INTERNAL_GATEWAY_SECRET>
-X-Account-Manager-Id: <verified AccountManager accountId>
-X-API-VERSION: 2
-```
+## Validation and permissions
 
-GraphQL uses the same HTTP headers; identity is never a query argument.
-`X-API-VERSION` selects Recap HTTP methods and is not required by TTS GraphQL. Existing request bodies and endpoint versions are unchanged.
-Each credential/identity header must occur exactly once. Account IDs are canonical
-positive decimal values within signed BIGINT range, matching AccountManager's
-database. They remain in the AccountManager namespace, even when a legacy numeric
-ID has the same value. Do not send legacy IDs or Keycloak subjects as substitutes.
+Both services use Spring Security's Nimbus JWT decoder with the same configuration
+semantics as StoryContentManager: validate signature against configured JWKS,
+issuer, expiry/not-before and the configured audience. Keys are fetched lazily and
+cached; startup does not need Keycloak discovery or a Keycloak request per call.
+Only the configured JWKS endpoint is used; token-supplied key locations are ignored.
 
-Browser cookies, Authorization bearer tokens and `X-Account-Roles` do not authenticate
-these endpoints. The receiver's USER authority means only an authenticated internal
-account context; it is not a role retrieved from Keycloak. Privileged operations
-would require an explicit future contract. Supplying an ADMIN header grants nothing.
+Realm roles come from `realm_access.roles`. The optional role source/client settings
+also support `resource_access.<client>.roles`, matching StoryContentManager.
+Recap and TTS accept USER or ADMIN for their business endpoints. Recap still
+requires character ownership; ADMIN does not bypass that check. Swagger remains
+public and TTS health probes remain public. Invalid tokens return 401; missing
+application permissions return 403. No bearer credentials enter RabbitMQ messages.
 
-## Secrets and transport
+## Runtime configuration
 
-| Setting | Used by |
+| Setting | Meaning |
 | --- | --- |
-| `INTERNAL_GATEWAY_SECRET` | Gateway's downstream sender and the Recap/TTS receivers; Recap forwards this credential over GraphQL |
-| `TTS_EVENT_SECRET` | TTS HTTP CloudEvent receiver and its trusted event-delivery component only |
+| `KEYCLOAK_ISSUER_URI` | Exact public realm issuer appearing in `iss` |
+| `KEYCLOAK_JWK_SET_URI` | Reachable endpoint for the realm's public signing keys |
+| `KEYCLOAK_AUDIENCE` | Expected API audience; configure the realm's audience mapper |
+| `KEYCLOAK_ROLE_SOURCE` | `realm` (default), `client` or `both` |
+| `KEYCLOAK_ROLE_CLIENT_ID` | Client whose roles to read when enabled |
+| `KEYCLOAK_LOCAL_JWK_SET_URI` | Optional host-side JWKS override for IDE runs |
 
-Use a different value from both `ACCOUNT_GATEWAY_SECRET` and
-`ACCOUNT_OIDC_CLIENT_SECRET`. These two services need neither AccountManager secret,
-Keycloak credentials, an audience, subject allowlists nor PEM/JWKS settings.
-Provision runtime values through repository/deployment secrets, not image build
-arguments. Empty configured secrets accept no requests. The local profiles and
-local Compose files agree on `local-internal-development-only` and
-`local-event-development-only`; replace both for deployment.
+The supplied issuer, JWKS and audience values are kept in the ignored root `.env`.
+Compose passes them into both applications. Local IDE launchers load that same file;
+the local profile derives the host-reachable JWKS URL from the issuer unless a local
+override is supplied. Compose explicitly supplies the container-reachable endpoint
+for either profile. Issuer validation always compares the public issuer, regardless
+of which address is used to retrieve keys. Deployment injects the configured values;
+the image build needs no realm or provider credentials.
 
-Use encrypted, authenticated internal transport in deployment (TLS/mTLS or the
-platform's equivalent). HTTP/h2c is for local development. A shared secret is a
-trusted service credential: its holder can assert account IDs. Restrict its distribution
-and network access, and configure the gateway to overwrite incoming assertions.
-Rotate it consistently across senders and receivers; no expiry/refresh is provided
-by this credential. AccountManager remains responsible for browser session validity.
+## Character ownership uses Keycloak subject
 
-## HTTP event delivery and RabbitMQ
+Recap compares StoryPath's `ownerSubject` directly with the verified token's `sub`.
+It is an opaque, case-sensitive identifier within the configured Keycloak issuer;
+it is never parsed as a numeric AccountManager ID, username or email. The service
+trusts one configured issuer, just like StoryContentManager. StoryPath must return
+the owning subject on every page, including empty history, and authorize the token.
+Missing or mismatched subjects deny access before narrative generation or retrieval.
+No custom account-ID claim, identity header or AccountManager lookup is needed.
 
-TTS's `POST /events/recap` requires exactly one `X-Event-Secret` matching
-`TTS_EVENT_SECRET`, plus the existing CloudEvent headers/body. The account credential
-does not grant event-delivery access. No account ID is needed for event delivery.
-The chosen Knative delivery component or an authenticated forwarding component
-must inject this HTTP header; that platform configuration is outside these services.
-Health endpoints remain unauthenticated and should be internal.
+Migration V5 replaces the legacy numeric ownership column with `owner_subject`.
+Existing subjects are unknown until a fresh, authorized StoryPath read establishes
+them; numeric IDs are never reinterpreted as Keycloak subjects. Saved narratives,
+checkpoints and pending outbox messages remain intact. Historical migrations and
+the original initialization SQL are unchanged. TTS owns no character records.
 
-RabbitMQ messages contain no internal secrets, browser cookies or tokens.
-Broker authentication and queue permissions remain separate and unchanged.
+## Event delivery and tests
 
-## Failures and verification
+`POST /events/recap` retains its separate `X-Event-Secret` matching `TTS_EVENT_SECRET`.
+That authenticates Knative's event-delivery component, not players. RabbitMQ keeps
+its broker credentials and unchanged message bodies. This HTTP delivery secret is
+not a replacement for JWT authentication on GraphQL.
 
-Missing/wrong credentials yield HTTP 401. An authenticated
-caller with missing, malformed or duplicate account IDs yields HTTP 403. Ownership denial is HTTP 403. No request in those cases may
-generate a narrative/audio or return another account's saved narrative.
-
-Tests cover actual HTTP/GraphQL headers, credential rejection, absent/duplicate
-identity, ownership and event-delivery separation. Obsolete JWT/JWKS tests were
-removed. Live connection tests use real Recap/TTS, broker and storage; Ollama and
-ElevenLabs remain test-only mocks. Login/session checks belong to AccountManager's
-and the gateway team's tests, not these two services.
-
-See [connection tests](../LIVE_CONNECTION_TESTS.md). Supply internal credentials
-through private local configuration or deployment secrets. No gateway, AccountManager or
-frontend implementation is changed here. The gateway team still needs to wire
-the gameplay sender and the agreed internal credential.
+Unit/workflow tests substitute only their authentication boundary when needed.
+Connection tests generate ephemeral RSA keys, publish their public JWKS over HTTP,
+and test signature, issuer, audience, expiry and role validation. CI's separate TTS
+process uses that test-only signing authority; Recap validates and forwards its signed
+token to the real TTS receiver. The fixture is not a real Keycloak deployment/login
+test. Ollama and ElevenLabs remain mocked; no production signing keys or provider
+credentials are used.

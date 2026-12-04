@@ -1,0 +1,108 @@
+# Root-only scheduling for the low-memory development machine.
+# Automatically applied by `docker compose up` from this directory.
+# Store -> application -> next store; optional application gates respect profiles.
+services:
+  keycloak:
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  rabbitmq:
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  account-vault:
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  account-manager:
+    healthcheck:
+      test: ["CMD-SHELL", "nc -w 2 127.0.0.1 8092 < /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  story-content-vault:
+    depends_on:
+      account-vault:
+        condition: service_healthy
+      account-manager:
+        condition: service_healthy
+        required: false
+
+  storycontent-manager:
+    healthcheck:
+      test: ["CMD-SHELL", "nc -w 2 127.0.0.1 8081 < /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  tts-metadata-vault:
+    depends_on:
+      story-content-vault:
+        condition: service_healthy
+      storycontent-manager:
+        condition: service_healthy
+        required: false
+
+  tts-minio:
+    depends_on:
+      tts-metadata-vault:
+        condition: service_healthy
+
+  recap-vault:
+    depends_on:
+      tts-minio:
+        condition: service_healthy
+      text-to-speech-manager:
+        condition: service_healthy
+        required: false
+
+  recap-manager:
+    healthcheck:
+      test: ["CMD-SHELL", "nc -w 2 127.0.0.1 8090 < /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  character-vault:
+    depends_on:
+      recap-vault:
+        condition: service_healthy
+      recap-manager:
+        condition: service_healthy
+        required: false
+
+  character-manager:
+    healthcheck:
+      test: ["CMD-SHELL", "nc -w 2 127.0.0.1 8010 < /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  scenes-mongo:
+    depends_on:
+      character-vault:
+        condition: service_healthy
+      character-manager:
+        condition: service_healthy
+        required: false
+
+  scene-manager:
+    depends_on:
+      scene-indexer:
+        condition: service_started
+
+  frontend:
+    depends_on:
+      scene-manager:
+        condition: service_started

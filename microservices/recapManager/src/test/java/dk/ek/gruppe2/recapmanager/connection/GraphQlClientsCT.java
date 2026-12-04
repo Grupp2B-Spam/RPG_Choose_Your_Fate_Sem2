@@ -34,8 +34,8 @@ class GraphQlClientsCT {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/graphql", exchange -> {
             assertThat(exchange.getRequestMethod()).isEqualTo("POST");
-            assertThat(exchange.getRequestHeaders().getFirst("X-Gateway-Secret")).isEqualTo("internal");
-            assertThat(exchange.getRequestHeaders().getFirst("X-Account-Manager-Id")).isEqualTo(expectedAccount);
+            assertThat(exchange.getRequestHeaders().getFirst("Authorization")).isEqualTo("Bearer verified-test-token-" + expectedAccount);
+            assertThat(exchange.getRequestHeaders().containsKey("X-Account-Manager-Id")).isFalse();
             var body = json.readTree(exchange.getRequestBody()); requests.add(body);
             try { Thread.sleep(delay); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
             byte[] bytes = response.apply(body).getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -43,7 +43,7 @@ class GraphQlClientsCT {
             exchange.sendResponseHeaders(status, bytes.length); exchange.getResponseBody().write(bytes); exchange.close();
         }); server.start();
         url = "http://127.0.0.1:" + server.getAddress().getPort() + "/graphql";
-        SecurityContextHolder.getContext().setAuthentication(GatewayIdentity.authenticate("internal", "42", "internal"));
+        SecurityContextHolder.getContext().setAuthentication(dk.ek.gruppe2.recapmanager.support.KeycloakTestTokens.authentication("42", "USER"));
     }
     @AfterEach void close() { SecurityContextHolder.clearContext(); server.stop(0); http.close(); }
     private GraphQlSpeechClient speech(long grace) {
@@ -55,7 +55,7 @@ class GraphQlClientsCT {
         return new GraphQlJourneyHistoryClient(http, properties, json);
     }
     private String page(String owner, long sequence, boolean more, long snapshot) {
-        return json.writeValueAsString(Map.of("data", Map.of("getChoicesAfter", Map.of("characterId", 1, "accountId", owner,
+        return json.writeValueAsString(Map.of("data", Map.of("getChoicesAfter", Map.of("characterId", 1, "ownerSubject", owner,
                 "snapshotSequence", Long.toString(snapshot), "hasMore", more, "choices", sequence == 0 ? List.of() : List.of(Map.of(
                         "sequence", Long.toString(sequence), "choiceId", 7, "fromScene", "Village", "toScene", "Forest",
                         "description", "Travel", "consequence", "Arrived", "storyWeight", 1))))));
@@ -76,7 +76,7 @@ class GraphQlClientsCT {
         response = body -> { long cursor = Long.parseLong(body.path("variables").path("afterSequence").asString());
             return page("42", cursor + 1, cursor + 1 < 9007199254740994L, 9007199254740994L); };
         var result = history().fetchAfter(1, 9007199254740992L);
-        assertThat(result.accountId()).isEqualTo("42");
+        assertThat(result.ownerSubject()).isEqualTo("42");
         assertThat(result.choices()).extracting(c -> c.sequence()).containsExactly(9007199254740993L, 9007199254740994L);
         assertThat(requests).hasSize(2);
         assertThat(requests.get(0).path("variables").path("snapshotSequence").asString()).isEqualTo("0");
@@ -86,15 +86,15 @@ class GraphQlClientsCT {
     @Test void unchangedHistoryStillCarriesOwner() {
         response = body -> page("42", 0, false, 2);
         var result = history().fetchAfter(1, 2);
-        assertThat(result.accountId()).isEqualTo("42"); assertThat(result.choices()).isEmpty();
+        assertThat(result.ownerSubject()).isEqualTo("42"); assertThat(result.choices()).isEmpty();
     }
     @Test void sharedClientsForwardTheCurrentAccountRatherThanCachingTheFirstCaller() {
         response = body -> page(expectedAccount, 0, false, 0);
         var client = history();
-        assertThat(client.fetchAfter(1, 0).accountId()).isEqualTo("42");
+        assertThat(client.fetchAfter(1, 0).ownerSubject()).isEqualTo("42");
         expectedAccount = "43";
-        SecurityContextHolder.getContext().setAuthentication(GatewayIdentity.authenticate("internal", "43", "internal"));
-        assertThat(client.fetchAfter(1, 0).accountId()).isEqualTo("43");
+        SecurityContextHolder.getContext().setAuthentication(dk.ek.gruppe2.recapmanager.support.KeycloakTestTokens.authentication("43", "USER"));
+        assertThat(client.fetchAfter(1, 0).ownerSubject()).isEqualTo("43");
         assertThat(requests).hasSize(2);
     }
     @Test void missingContextPreventsBothNetworkCalls() {

@@ -2,6 +2,7 @@ package dk.ek.gruppe2.recapmanager.security;
 import dk.ek.gruppe2.recapmanager.model.CharacterOwnership;
 import dk.ek.gruppe2.recapmanager.repository.CharacterOwnershipRepository;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -16,24 +17,25 @@ public class CharacterAuthorizationService {
     }
     public void requireApplicationRole() {
         var authentication=SecurityContextHolder.getContext().getAuthentication();
-        if (!(authentication instanceof GatewayIdentity) || !authentication.isAuthenticated())
+        if (!(authentication instanceof JwtAuthenticationToken) || !authentication.isAuthenticated()
+                || authentication.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_USER") || a.getAuthority().equals("ROLE_ADMIN")))
             throw new AccessDeniedException("A permitted account identity is required");
     }
     @Transactional
-    public void acceptStoryPathOwnership(int characterId,String accountId) {
+    public void acceptStoryPathOwnership(int characterId,String ownerSubject) {
         requireApplicationRole();
         var authentication=SecurityContextHolder.getContext().getAuthentication();
-        if (characterId<=0 || !GatewayIdentity.validAccountId(accountId)
-                || !accountId.equals(authentication.getName()))
+        if (characterId<=0 || !GatewayIdentity.validOwnerSubject(ownerSubject)
+                || !ownerSubject.equals(GatewayIdentity.subject(authentication)))
             throw new AccessDeniedException("StoryPath character does not belong to this account");
         var saved=ownership.findById(characterId).orElse(null);
-        if (saved==null) ownership.saveAndFlush(new CharacterOwnership(characterId,accountId));
-        else if (!saved.getAccountId().equals(accountId)) { saved.update(accountId);ownership.saveAndFlush(saved); }
+        if (saved==null) ownership.saveAndFlush(new CharacterOwnership(characterId,ownerSubject));
+        else if (!ownerSubject.equals(saved.getOwnerSubject())) { saved.update(ownerSubject);ownership.saveAndFlush(saved); }
     }
     public boolean canAccessCharacter(Integer characterId,Authentication authentication) {
-        return characterId!=null && characterId>0 && authentication instanceof GatewayIdentity
-                && authentication.isAuthenticated() && authentication.getName()!=null && !authentication.getName().isBlank()
-                && checker.canAccess(characterId,authentication.getName());
+        return characterId!=null && characterId>0 && authentication instanceof JwtAuthenticationToken
+                && authentication.isAuthenticated()
+                && checker.canAccess(characterId,GatewayIdentity.subject(authentication));
     }
     public void requireAccessToCharacter(Integer characterId) {
         requireApplicationRole();

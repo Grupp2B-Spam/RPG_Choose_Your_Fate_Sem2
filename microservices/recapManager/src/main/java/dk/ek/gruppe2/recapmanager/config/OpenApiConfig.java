@@ -21,7 +21,7 @@ import dk.ek.gruppe2.recapmanager.dto.AiRequestV2DTO;
 @Configuration
 public class OpenApiConfig {
 
-    private static final String INTERNAL_SCHEME = "internalCredential";
+    private static final String BEARER_SCHEME = "keycloakBearer";
 
     @Bean
     public GroupedOpenApi aiV1Api() throws NoSuchMethodException {
@@ -73,12 +73,10 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Recap Manager API")
                         .version("1.0")
-                        .description("Character recaps for a verified AccountManager identity on an authenticated internal connection."))
-                .addSecurityItem(new SecurityRequirement().addList(INTERNAL_SCHEME).addList("accountManagerId"))
+                        .description("Character recaps authenticated with Keycloak access tokens. AccountManager owns login and registration."))
+                .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME))
                 .components(new Components()
-                        .addSecuritySchemes(INTERNAL_SCHEME, new SecurityScheme().type(SecurityScheme.Type.APIKEY)
-                                .in(SecurityScheme.In.HEADER).name("X-Gateway-Secret"))
-                        .addSecuritySchemes("accountManagerId", new SecurityScheme().type(SecurityScheme.Type.APIKEY)
-                                .in(SecurityScheme.In.HEADER).name("X-Account-Manager-Id")));
+                        .addSecuritySchemes(BEARER_SCHEME, new SecurityScheme().type(SecurityScheme.Type.HTTP)
+                                .scheme("bearer").bearerFormat("JWT")));
     }
 }
