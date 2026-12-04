@@ -9,9 +9,9 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>dk.ek.gruppe2.chooseyourfate</groupId>
-	<artifactId>choose-your-fate-backend</artifactId>
+	<artifactId>character-manager</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>choose-your-fate-backend</name>
+	<name>character-manager</name>
 	<description>choose-your-fate-backend</description>
 	<url/>
 	<licenses>
