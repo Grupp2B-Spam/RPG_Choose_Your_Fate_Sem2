@@ -1,5 +1,49 @@
 # RecapManager architecture decisions
 
+## 2026 12 02 Pattern review must recommend concrete changes
+
+Status: clarified by the user. Evaluate each pattern against actual service
+responsibilities and existing code. Identify where a change would help, what is
+already covered, and which patterns should not be added. Patterns that do not fit
+are not implementation requirements. The [revised review](ARCHITECTURE_PATTERN_REVIEW.md)
+proposes generation coordination only when requests can overlap; that proposal is
+not approval to implement it. Existing checkpoints, atomic outbox writes and
+optimistic concurrency remain the baseline.
+
+## 2026 12 02 Port character-request regression cases from the monolith
+
+Status: requested by the user. The old TTS unit tests for null/unknown character
+IDs now belong in Recap's AiService unit suite, because TTS no longer owns character
+lookups. Keep the original scenario IDs and names, adapting exceptions to request
+validation and StoryPath failure propagation. Do not generate or save narratives
+when those requests fail. No dedicated AI/recap test suite exists in the old test
+tree. [Source revisions and the complete port map](../textToSpeechManager/LEGACY_TEST_PORTS.md)
+distinguish these adapted legacy cases from newly designed tests.
+
+## 2026 12 02 Real connections with both paid providers mocked
+
+Status: accepted by the user. Keep ordinary verification self-contained. Add an
+explicit `live-connections` Maven profile that fails for missing configuration or
+unavailable services. Mock Ollama and ElevenLabs inside tests to avoid quota; start
+the real Recap app on loopback with this forced test URL. StoryPath, TTS, Keycloak,
+RabbitMQ and stores remain actual connections. No runtime mock profile is restored.
+Launch test-owned TTS with its provider URL/key forced to a non-forwarding HTTP
+mock and dummy key, using isolated RabbitMQ resources. Never call paid providers
+from these tests. Live work still persists test data. Use isolated stores.
+See [setup and connection inventory](LIVE_CONNECTION_TESTS.md). The separate
+[pattern review](ARCHITECTURE_PATTERN_REVIEW.md) contains recommendations only;
+no new patterns are approved or implemented by this test change.
+
+## 2026 12 02 GitHub Actions and pending StoryPath integration
+
+Status: accepted by the user. Run both ordinary suites and available real
+connections in a dedicated Actions workflow. Start real RabbitMQ, both vaults,
+MinIO, disposable Keycloak and test-owned Recap/TTS applications automatically.
+Generate temporary credentials; no paid-provider repository secrets are used.
+StoryPathManager is not implemented yet: leave its client/contract ready without
+launching it or substituting a fake service. CI selects the available Recap-to-TTS
+live scenario; the two StoryPath-dependent live scenarios remain future work.
+
 This log records RecapManager decisions, their reasons and consequences. Add a
 dated entry when a decision is accepted, changed or superseded. Proposals remain
 explicitly marked until agreed. Dates use Europe/Copenhagen time.
@@ -173,3 +217,219 @@ limits and failure handling. Mark provider addresses, trust/audience/roles,
 weight conventions and proposed error choices as requiring team agreement.
 Keep retrieval mocked until the integration is agreed and configured. Existing
 AI tools, checkpoint persistence and publication behavior remain the same.
+
+## 2026 12 02 AccountManager login boundary and authenticated gateway context
+
+Status: accepted by the user. Follow AccountManager's README: login, registration,
+user tokens and browser sessions remain on the authentication side. RecapManager
+verifies a Keycloak service-account token identifying the trusted gateway and
+accepts its verified `X-Account-ID` / `X-Account-Roles` context. Require the exact
+trusted service subject, intended audience, issuer, signature and token lifetime.
+Do not treat the gateway service subject as the player's ownership ID or use its
+realm roles as player permissions. Forward the verified context over gRPC to TTS
+and on each StoryPath page. Keep existing ownership and ADMIN rules.
+
+This supersedes the simulated local PEM trust and direct user-token forwarding.
+Remove the token generator, PEM decoder, local JWT Compose override, key mounts,
+legacy role-mode settings and local key files. Local profiles keep their data/AI
+fixtures but use the same authentication boundary as deployment. No login client,
+AccountManager session lookup, token issuance or other service implementation is
+added. Configuration uses AccountManager's public issuer and separate backchannel
+address. Audience and actual gateway subject must be supplied by their owners;
+empty subject allowlists fail closed. See
+[the gateway identity contract](contracts/GATEWAY_IDENTITY_CONTRACT.md) for the
+sender prerequisites, headers, transport requirements and receiving behavior.
+
+## 2026 12 02 Remove runtime mocks and generated fixtures
+
+Status: accepted by the user. This supersedes all earlier decisions permitting
+runtime retrieval, ownership, language-model or audio fixtures. Keep substitutes
+inside automated tests only. Remove mock settings, fixture resources and runtime
+branches rather than merely changing their defaults. The local profile configures
+real local infrastructure; it no longer supplies application data or fake results.
+
+RecapManager uses real StoryPath and speech gRPC clients and its configured AI
+model. TextToSpeechManager uses ElevenLabs in every profile and requires its API
+key; real synthesis consumes provider quota. Remove the synthetic MP3 and local
+fixture model. Dependency failures must not produce substituted success results.
+Character ownership cannot be inferred by comparing new AccountManager IDs to
+legacy CharacterManager IDs. Until the provider's compatible contract is available,
+USER ownership checks fail closed. Existing ADMIN authorization remains unchanged.
+Previously saved summaries/audio are not deleted by this code change.
+
+## 2026 12 02 Minimal character identity comes from StoryPath
+
+Status: accepted by the user. This replaces the earlier assumption that an
+ownership-specific CharacterManager client or separate ownership feed is needed.
+StoryPathManager already supplies RecapManager's journey data; extend that response
+with the owning AccountManager `account_id` alongside `character_id`. Require both
+on every page, including empty histories, with a consistent owner across pages.
+
+RecapManager validates the authenticated account against that response before
+returning an existing narrative or generating a new one, then retains just the
+character/account association locally. Do not fetch character profiles, recreate
+another service's account logic, seed identities or infer ownership from overlapping
+numeric IDs. A local association is not a substitute for the next fresh StoryPath
+response. ADMIN retains its existing bypass. No extra ownership transport is added.
+TTS remains independent of character profiles: text and its own synthesis settings
+are sufficient. It checks caller context without copying the character association.
+
+## 2026 12 02 Keep recaps specific to each character
+
+Status: accepted. The proposed reusable recap cache and character-name substitution
+were withdrawn before completion because of the additional correctness risks.
+Keep narratives keyed by character and narrative format, together with the processed
+StoryPath sequence and optimistic version. Fetch only newer choices and combine them
+with that character's saved narrative. Return the saved text unchanged when there are
+no additions. Keep the minimal character/account association and verify ownership
+against each fresh StoryPath response. Do not introduce shared recap keys, generic
+templates, or a caller-supplied presentation name.
+
+This does not change TTS's existing audio reuse for identical text and synthesis
+settings, or the independent idempotency, snapshot and message-handling decisions.
+
+## 2026 12 02 Keep connection-test projects independent
+
+RecapManager must compile and test without TTS source directories or Java test
+helpers on its classpath. Remove the sibling-project test-source registration.
+Live Recap tests connect to an independently started TTS instance using network
+and broker settings. GitHub Actions owns orchestration; TTS owns its test runner
+and mocked ElevenLabs provider. Recap still mocks Ollama within its own tests.
+
+## 2026 12 03 Follow the updated AccountManager session contract
+
+Status: accepted by the user. Supersedes the earlier service-JWT and USER/ADMIN
+header contract. AccountManager owns Keycloak tokens and browser sessions; the
+gateway validates the session and forwards `X-Account-Manager-Id`. These services
+authenticate its internal connection with a separately provisioned
+`INTERNAL_GATEWAY_SECRET` in `X-Gateway-Secret`. Recap forwards those two values
+over gRPC. No ADMIN permission/bypass is inferred; ownership is required.
+
+Remove direct Keycloak/JWKS configuration, JWT-specific code/dependencies and
+obsolete token tests. Empty configured credentials deny access. Local Compose
+and local profiles agree on explicit development defaults. Deployment secrets
+must differ from AccountManager's OIDC and session-check credentials.
+
+TTS HTTP CloudEvent delivery uses a separate `TTS_EVENT_SECRET` in `X-Event-Secret`.
+RabbitMQ messages and broker authentication are unchanged. The delivery platform
+must inject the header; it is not placed inside queued payloads. CI now generates
+temporary internal credentials and needs no Keycloak instance for these tests.
+Paid providers stay mocked. No AccountManager, gateway or frontend code is changed;
+the gateway team must implement the gameplay sender using this agreed receiver contract.
+
+## 2026 12 03 Build the RecapManager image from source
+
+The Dockerfile builds the application and generated protobuf classes using this
+project's Maven wrapper in a Java 21 build stage. The runtime stage copies the
+resulting JAR from that stage. Docker Compose needs no host Maven installation
+or prebuilt `target` directory. Docker's context includes only the build inputs;
+local credentials and host build outputs remain excluded. Tests still run in CI
+before publishing. TTS already uses this source-build approach.
+
+## 2026 12 03 Start RecapManager without a Compose profile
+
+Status: requested by the user. Remove the `prod` Compose profile requirement so
+RecapManager starts with the default stack using `docker compose up -d` from the
+repository root. Use `--build` when rebuilding images after source changes.
+
+## 2026 12 03 Pass Ollama settings into the Recap container
+
+Compose forwards the existing AI enablement, Ollama URL, model and temperature
+variables to RecapManager. The Docker default URL is `http://host.docker.internal:11434`
+for Ollama running on the developer's PC; `localhost` inside the container points
+to the container itself. Host Java runners retain their `localhost` default.
+The legacy database/failover settings are not reused for these service-owned vaults.
+
+## 2026 12 03 Public exam API documentation
+
+Swagger UI and the OpenAPI JSON are accessible without authentication in every
+Spring profile, as requested for the exam project. Remove the public-docs toggle
+and its Compose setting. Application endpoints still require authenticated
+internal caller context and ownership checks. Documentation is served by the
+application, so it remains unavailable if the service itself cannot start.
+
+
+## 2026 12 03 Java containers require the Compose prod profile
+
+At the user's request, Java application containers use the Compose prod profile.
+A normal docker compose up -d starts infrastructure; docker compose --profile prod up -d
+includes application containers. This is a Compose startup selection and does not
+change the application's Spring profile. Explicitly targeting a service can also
+start it without enabling the profile.
+
+## 2026 12 03 Manual saved-narrative seed only
+
+Provide tools/sql/seed_demo_recaps.sql for manually seeding existing recap tables.
+The user explicitly declined a separate test setup or a StoryPath replacement.
+Seed saved summaries/recaps and their checkpoints without altering existing rows,
+adding raw-choice tables, fabricating ownership or queueing narration work. The
+script is not loaded automatically and does not change normal request behavior.
+
+## 2026 12 03 Extend the seed to related recap-owned tables
+
+The user clarified that all recap-vault tables should contain related seed data.
+Extend the same manual SQL script with missing character_ownership associations
+and pending RecapGenerated v2 outbox records for the existing demonstration
+character IDs. Preserve existing narratives and ownership. Build outbox payloads
+from the stored narrative/checkpoint/version and publish PATH_SUMMARY only, as
+the application does. Re-running can requeue delivered messages; TTS's normal
+text/settings cache controls audio reuse. No StoryPath substitute, new runtime
+profile or provider invocation is added to the script itself. This supersedes
+the earlier decision to leave ownership and outbox tables unseeded.
+
+## 2026 12 03 Audio storage belongs exclusively to TTS
+
+Remove inherited audio blob/timestamp fields from CharacterPath, its response DTO
+and the manual seed. Remove local audio-clearing code from
+summary persistence. The current request flow already obtains status and a signed
+download URL through the TTS gRPC client; it does not persist audio bytes or URLs
+in the recap vault. TTS owns audio metadata and MinIO objects. Keep the original
+initialization SQL unchanged and apply schema changes through versioned migrations.
+Flyway applies V4__remove_legacy_audio_columns.sql after V1-V3 and records its
+version/checksum. It checks the configured database's columns before ALTER TABLE
+to accommodate vaults already cleaned manually. It does not change narratives,
+checkpoints or TTS storage.
+
+## 2026 12 03 Track database evolution with Flyway
+
+Replace the manually enumerated spring.sql.init schema list with Boot's Flyway
+starter and the MySQL Flyway module. Versioned scripts in db/migration own schema
+evolution. Flyway creates flyway_schema_history, runs only pending versions before
+JPA starts, and validates checksums on subsequent starts. Applied migrations must
+remain unchanged; add V5 and later migrations for future changes. Basic Spring SQL
+initialization is disabled, and Flyway clean is disabled.
+
+Preserve 01_schema_recap_vault.sql byte-for-byte as the historical Docker initializer.
+V1 contains its table definition without schema selection so an empty configured
+database can also be migrated directly. V2/V3 retain the prior additive outbox and
+ownership DDL. Non-empty pre-Flyway vaults automatically baseline at version 0;
+this intentionally adopts the configured service database without skipping V1-V4.
+Their CREATE TABLE IF NOT EXISTS statements preserve existing rows. The target
+must be the recap service's database, not another service's schema. New empty vaults
+run V1-V4 without a baseline marker. Manual development seeds remain separate and
+must never insert or modify Flyway history.
+
+RecapMigrationsLiveIT verifies fresh migration and legacy-data preservation against
+real MySQL in the existing live CI job, using isolated generated schemas. A second
+Spring startup validates history and has no pending migrations. These tests require
+schema creation/removal privileges in the dedicated test database server; they
+do not call AI or TTS providers. Ordinary verification remains self-contained.
+
+
+
+## 2026-12-04 GraphQL replaces internal gRPC connections
+
+Status: accepted at the user's request; supersedes earlier gRPC transport decisions.
+RecapManager reads StoryPath journey pages through a GraphQL query and calls TTS
+through the `getOrCreateSpeech` mutation over HTTP. TTS retains its single Knative
+port and event endpoint. Runtime protobuf generation and gRPC dependencies are
+removed from these two services; each keeps its own Java types. StoryPath remains
+a proposed provider contract, not an implementation created by RecapManager.
+
+Incremental snapshots, ownership checks, atomic narrative/checkpoint updates,
+TTS settings/cache identity, bounded waiting and RabbitMQ event contracts stay
+unchanged. Internal authentication uses the existing HTTP credential/account
+headers. Error or partial GraphQL data fails closed, including HTTP 200 responses.
+URLs include `/graphql`; HTTPS is the default, with local/Compose HTTP settings.
+Connection tests and the CI application-to-application scenario now use GraphQL;
+paid providers remain test-only mocks. Both services must be deployed together.

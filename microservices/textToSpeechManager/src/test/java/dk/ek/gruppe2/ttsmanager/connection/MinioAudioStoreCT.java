@@ -1,7 +1,7 @@
 package dk.ek.gruppe2.ttsmanager.connection;
 
 import com.sun.net.httpserver.HttpServer;
-import dk.ek.gruppe2.ttsmanager.MinioAudioStore;
+import dk.ek.gruppe2.ttsmanager.speech.MinioAudioStore;
 import io.minio.MinioClient;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;

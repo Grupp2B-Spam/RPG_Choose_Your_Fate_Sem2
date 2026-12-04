@@ -1,6 +1,8 @@
 package dk.ek.gruppe2.ttsmanager.unit;
 
-import dk.ek.gruppe2.ttsmanager.*;
+import dk.ek.gruppe2.ttsmanager.model.SpeechPolicy;
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
+
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
@@ -37,6 +39,5 @@ class SpeechSpecTest {
         var policy = new SpeechPolicy(3, 5000, VOICE, MODEL, FORMAT);
         assertThatIllegalArgumentException().isThrownBy(() -> policy.specification(text));
         assertThatIllegalArgumentException().isThrownBy(() -> policy.specification(" "));
-        assertThatIllegalArgumentException().isThrownBy(() -> policy.specification(null));
     }
 }

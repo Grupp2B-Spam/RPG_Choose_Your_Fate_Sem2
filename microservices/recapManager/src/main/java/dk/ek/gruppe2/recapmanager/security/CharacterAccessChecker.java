@@ -1,6 +1,6 @@
 package dk.ek.gruppe2.recapmanager.security;
 
-/** Boundary for CharacterManager ownership retrieval. Currently backed by local fixtures only. */
+/** Checks the local association accepted from a fresh, authorized StoryPath response. */
 @FunctionalInterface
 public interface CharacterAccessChecker {
     boolean canAccess(Integer characterId, String subject);

@@ -118,8 +118,8 @@ services:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://indexer:indexer-local-only@scenes-mongo:27017/scenes?authSource=scenes
       RABBIT_HOST: rabbitmq
-      RABBIT_USER: ${RABBITMQ_USER:-guest}
-      RABBIT_PASS: ${RABBITMQ_PASSWORD:-guest}
+      RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
+      RABBIT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq}
     depends_on:
       scenes-mongo:
         condition: service_healthy
@@ -135,8 +135,8 @@ services:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://manager:manager-local-only@scenes-mongo:27017/scenes?authSource=scenes
       RABBIT_HOST: rabbitmq
-      RABBIT_USER: ${RABBITMQ_USER:-guest}
-      RABBIT_PASS: ${RABBITMQ_PASSWORD:-guest}
+      RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
+      RABBIT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq}
     ports:
       - "127.0.0.1:8084:8080"
     depends_on:

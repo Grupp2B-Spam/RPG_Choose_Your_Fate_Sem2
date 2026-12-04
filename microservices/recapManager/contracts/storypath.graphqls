@@ -1,0 +1,26 @@
+"Nonnegative signed 64-bit sequence (0..9223372036854775807), serialized as a canonical decimal string."
+scalar Long
+
+type Query {
+  "Read-only page of actual choices after the exclusive cursor, bounded by one stable snapshot."
+  getChoicesAfter(characterId: Int!, afterSequence: Long!, pageSize: Int!, snapshotSequence: Long!): JourneyPage!
+}
+
+type JourneyPage {
+  characterId: Int!
+  "Owning AccountManager ID, required even for an empty journey."
+  accountId: String!
+  snapshotSequence: Long!
+  hasMore: Boolean!
+  choices: [JourneyChoice!]!
+}
+
+type JourneyChoice {
+  sequence: Long!
+  choiceId: Int!
+  fromScene: String!
+  toScene: String!
+  description: String!
+  consequence: String!
+  storyWeight: Int!
+}

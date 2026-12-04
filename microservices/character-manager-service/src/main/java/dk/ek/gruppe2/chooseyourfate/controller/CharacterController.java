@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/choose-your-fate/characters")
+@RequestMapping(value = "/choose-your-fate/characters", version = "1")
 public class CharacterController {
     private final CharacterService characterService;
 

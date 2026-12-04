@@ -28,12 +28,12 @@ services:
       - "3314:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      MYSQL_DATABASE: character-vault
     volumes:
       - character-vault:/var/lib/mysql
-      - ./character-vault:/docker-entrypoint-initdb.d
     hostname: character-vault
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-123456}"]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-123456}" ]
       interval: 10s
       timeout: 5s
       retries: 10

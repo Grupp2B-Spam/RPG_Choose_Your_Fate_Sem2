@@ -147,7 +147,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Use a path context so this image includes the JAR built and tested above.
+      # Use the checked-out source context; the Dockerfile builds its own JAR after CI verification.
       # Runtime configuration must be injected when the container starts.
       - name: Build and publish Docker image
         if: needs.version.outputs.publish == 'true'

@@ -35,9 +35,13 @@ public class AiTools {
 
     /** Fetch once before calling the model so unchanged summaries can return without an AI call. */
     public PreparedHistory prepareCharacterPathHistory(Integer characterId, AiRequestType format) {
-        characterAuthorizationService.requireAccessToCharacter(characterId);
+        characterAuthorizationService.requireApplicationRole();
         var saved = characterPathService.load(characterId, format);
-        var additions = List.copyOf(journeyHistoryClient.fetchAfter(characterId, saved.lastProcessedSequence()));
+        var history = journeyHistoryClient.fetchAfter(characterId, saved.lastProcessedSequence());
+        if (history.characterId() != characterId) throw new StoryPathException("StoryPath returned the wrong character");
+        characterAuthorizationService.acceptStoryPathOwnership(characterId, history.accountId());
+        characterAuthorizationService.requireAccessToCharacter(characterId);
+        var additions = List.copyOf(history.choices());
         long sequence = saved.lastProcessedSequence();
         for (var choice : additions) {
             if (choice.sequence() <= sequence) {
@@ -62,7 +66,7 @@ public class AiTools {
 
     @Tool(description = """
             Get the existing narrative and new journey choices for this character in the current batch.
-            Choices were retrieved from StoryPathManager over gRPC and have not yet been included in the saved narrative.
+            Choices were retrieved from StoryPathManager over GraphQL and have not yet been included in the saved narrative.
             Each entry includes its sequence, source/destination scene, description, consequence and story weight.
             Call this before generating an updated narrative.
             """)
