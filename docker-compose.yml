@@ -13,9 +13,11 @@ include:
 
 services:
   keycloak:
+    mem_limit: 768m
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start-dev", "--import-realm"]
     environment:
+      JAVA_OPTS_APPEND: -XX:MaxRAMPercentage=70
       KC_HOSTNAME: "${OIDC_BASE_URL:-http://localhost:8082}"
       KC_BOOTSTRAP_ADMIN_USERNAME:
       KC_BOOTSTRAP_ADMIN_PASSWORD:
@@ -38,6 +40,7 @@ services:
           create_host_path: false
 
   frontend:
+    mem_limit: 128m
     profiles: ["prod", "gateway"]
     build:
       context: ./choose-your-fate-frontend
@@ -48,6 +51,7 @@ services:
       - "5173:80"
 
   gateway:
+    mem_limit: 128m
     profiles: ["gateway"]
     image: nginx:alpine
     environment:
@@ -70,6 +74,7 @@ services:
   # queues and bindings can be inspected while developing — without a bound queue a topic
   # exchange discards messages silently, which is otherwise hard to tell from a bug.
   rabbitmq:
+    mem_limit: 512m
     image: rabbitmq:4-management-alpine
     container_name: choose-your-fate-rabbitmq
     environment:
@@ -90,6 +95,8 @@ services:
     restart: unless-stopped
 
   scenes-mongo:
+    mem_limit: 512m
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
     image: mongo:7
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
@@ -104,9 +111,11 @@ services:
       retries: 20
 
   scene-indexer:
+    mem_limit: 512m
     build:
       context: ./microservices/Scenes/scene-indexer
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://indexer:indexer-local-only@scenes-mongo:27017/scenes?authSource=scenes
       RABBIT_HOST: rabbitmq
       RABBIT_USER: ${RABBITMQ_USER:-guest}
@@ -119,9 +128,11 @@ services:
     restart: unless-stopped
 
   scene-manager:
+    mem_limit: 512m
     build:
       context: ./microservices/Scenes/scene-manager
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://manager:manager-local-only@scenes-mongo:27017/scenes?authSource=scenes
       RABBIT_HOST: rabbitmq
       RABBIT_USER: ${RABBITMQ_USER:-guest}

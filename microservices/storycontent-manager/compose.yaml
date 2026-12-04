@@ -8,12 +8,14 @@
 
 services:
   storycontent-manager:
+    mem_limit: 512m
     profiles: ["prod"]
     build: .
     container_name: storycontent-manager
     ports:
       - "8081:8081"
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       SERVER_PORT: 8081
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
@@ -39,6 +41,8 @@ services:
         condition: service_healthy
 
   story-content-vault:
+    mem_limit: 384m
+    command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     container_name: story-content-vault
     ports:

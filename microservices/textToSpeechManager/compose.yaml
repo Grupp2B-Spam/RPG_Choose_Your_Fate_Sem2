@@ -2,12 +2,14 @@
 # Start these dependencies with a normal docker compose up -d.
 services:
   text-to-speech-manager:
+    mem_limit: 512m
     build: .
     image: text-to-speech-manager:local
     pull_policy: build
     ports:
       - "127.0.0.1:9093:9093"
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       # Local Docker execution uses the direct queue consumer, not Knative activation.
       SPRING_PROFILES_ACTIVE: local
       PORT: 9093
@@ -57,6 +59,8 @@ services:
       start_period: 45s
     stop_grace_period: 135s
   tts-metadata-vault:
+    mem_limit: 384m
+    command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     ports:
       - "127.0.0.1:3313:3306"
@@ -74,6 +78,7 @@ services:
       retries: 10
       start_period: 30s
   tts-minio:
+    mem_limit: 256m
     build: ./tools/local/minio
     command: ["server", "/data", "--console-address", ":9001"]
     environment:

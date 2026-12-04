@@ -1,11 +1,13 @@
 services:
   character-manager:
+    mem_limit: 512m
     profiles: ["prod"]
     build: .
     container_name: "character-manager"
     ports:
       - "8010:8010"
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MYSQL_URI: jdbc:mysql://character-vault:3306/character-vault
       MYSQL_USERNAME: root
       MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
@@ -18,6 +20,8 @@ services:
         condition: service_healthy
         
   character-vault:
+    mem_limit: 384m
+    command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     container_name: character-vault
     ports:
