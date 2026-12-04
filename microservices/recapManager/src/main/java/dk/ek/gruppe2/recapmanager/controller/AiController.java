@@ -25,7 +25,7 @@ public class AiController {
     }
 
     @PostMapping(path = "/ask", version = "1")
-    @PreAuthorize("hasRole('ADMIN') or (hasRole('USER') and @characterAuthorizationService.canAccessCharacter(#request.characterId, authentication))")
+    @PreAuthorize("hasRole('USER')")
     @Operation(
         summary = "Ask the AI",
         description = "Returns the requested recap or summary. If new journey entries are available from StoryPathManager, combines them with the saved narrative, saves the updated narrative, and returns it. If there are no new entries, returns the saved narrative unchanged. Formats: CHARACTER_RECAP, PATH_SUMMARY."
@@ -35,7 +35,7 @@ public class AiController {
     }
 
     @PostMapping(path = "/ask", version = "2")
-    @PreAuthorize("hasRole('ADMIN') or (hasRole('USER') and @characterAuthorizationService.canAccessCharacter(#request.characterId, authentication))")
+    @PreAuthorize("hasRole('USER')")
     @Operation(summary = "Ask the AI with optional narration",
             description = "Returns the requested recap or summary, updating it first when new journey entries exist. "
                     + "With audio=true, retrieves cached speech or requests generation within a bounded wait. "

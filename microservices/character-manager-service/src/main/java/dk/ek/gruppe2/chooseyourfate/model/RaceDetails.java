@@ -1,17 +1,20 @@
 package dk.ek.gruppe2.chooseyourfate.model;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
+@Getter
+@Setter
 @Entity
 @Table(name = "race_details")
 public class RaceDetails {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
     @Nullable
@@ -20,34 +23,15 @@ public class RaceDetails {
     @OneToMany(mappedBy = "raceDetails")
     private List<CharacterAvatar> characters = new ArrayList<>();
 
-    @Column
+    @Column(name = "starting_chapter_id", nullable = false)
     private Integer startingChapter;
 
+    @Nullable
+    @Column(name = "starting_scene_id")
+    private Integer startingScene;
+
+    @Column(name = "race_version", nullable = false)
+    private Integer raceVersion = 0;
+
     public RaceDetails() {}
-
-    public Integer getId() { return id; }
-    public void setId(Integer id) { this.id = id; }
-
-    public List<CharacterAvatar> getCharacters() { return characters; }
-    public void setCharacters(List<CharacterAvatar> characters) { this.characters = characters; }
-
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public Integer getStartingChapter() {
-        return startingChapter;
-    }
-
-    public void setStartingChapter(Integer startingChapter) {
-        this.startingChapter = startingChapter;
-    }
-
-    public Integer getStartingScene() { return startingChapter; }
-    public void setStartingScene(Integer startingScene) { this.startingChapter = startingScene; }
 }

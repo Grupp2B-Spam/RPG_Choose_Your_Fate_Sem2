@@ -3,6 +3,7 @@ package dk.ek.gruppe2.chooseyourfate.service;
 import dk.ek.gruppe2.chooseyourfate.dto.InventoryHasItemResponseDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.InventoryResponseDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.ItemResponseDTO;
+import dk.ek.gruppe2.chooseyourfate.enums.DefinitionStatus;
 import dk.ek.gruppe2.chooseyourfate.exception.ResourceNotFoundException;
 import dk.ek.gruppe2.chooseyourfate.model.Inventory;
 import dk.ek.gruppe2.chooseyourfate.model.InventoryHasItem;
@@ -10,6 +11,7 @@ import dk.ek.gruppe2.chooseyourfate.model.InventoryHasItemId;
 import dk.ek.gruppe2.chooseyourfate.model.Item;
 import dk.ek.gruppe2.chooseyourfate.repository.InventoryHasItemRepository;
 import dk.ek.gruppe2.chooseyourfate.repository.InventoryRepository;
+import dk.ek.gruppe2.chooseyourfate.repository.ProcessedOperationRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,11 +25,13 @@ public class InventoryService {
     private final ItemService itemService;
     private final InventoryRepository inventoryRepository;
     private final InventoryHasItemRepository inventoryHasItemRepository;
+    private final ProcessedOperationRepository processedOperationRepository;
 
-    public InventoryService(InventoryRepository inventoryRepository, InventoryHasItemRepository inventoryHasItemRepository, ItemService itemService) {
+    public InventoryService(InventoryRepository inventoryRepository, InventoryHasItemRepository inventoryHasItemRepository, ItemService itemService, ProcessedOperationRepository processedOperationRepository) {
         this.inventoryRepository = inventoryRepository;
         this.inventoryHasItemRepository = inventoryHasItemRepository;
         this.itemService = itemService;
+        this.processedOperationRepository = processedOperationRepository;
     }
 
     public InventoryResponseDTO getInventoryByCharacterId(Integer characterId) {
@@ -58,10 +62,20 @@ public class InventoryService {
         }
     }
 
-    public InventoryResponseDTO addItemToInventory(Integer inventoryId, Integer itemId) {
+    @Transactional
+    public InventoryResponseDTO addItemToInventory(Integer inventoryId, Integer itemId, String operationId) {
         Inventory inventory = inventoryRepository.findById(inventoryId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (processedOperationRepository.claimOperation(operationId) == 0) {
+            return toInventoryResponseDTO(inventory);
+        }
         Item item = itemService.getItemEntity(itemId);
+        if (item.getStatus() == DefinitionStatus.RETIRED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Retired items cannot be added to inventories"
+            );
+        }
         if (inventoryHasItemRepository.existsByInventoryIdAndItemId(inventoryId, itemId)) {
             InventoryHasItem existing = inventoryHasItemRepository
                     .findById(new InventoryHasItemId(itemId, inventoryId))

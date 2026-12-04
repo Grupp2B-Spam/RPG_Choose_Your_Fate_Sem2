@@ -70,9 +70,6 @@ public class CharacterPathService {
         path.setSummary(summary);
         path.setSummaryUpdatedAt(LocalDateTime.now());
         path.setLastProcessedSequence(throughSequence);
-        // Audio for the old text must not be served as if it matches the new narrative.
-        path.setAudioBlob(null);
-        path.setAudioBlobUpdatedAt(null);
         var saved = snapshot(repository.saveAndFlush(path));
         events.enqueue(saved);
         return saved;

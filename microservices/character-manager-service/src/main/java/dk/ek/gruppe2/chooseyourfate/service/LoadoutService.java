@@ -1,13 +1,12 @@
 package dk.ek.gruppe2.chooseyourfate.service;
 
 import dk.ek.gruppe2.chooseyourfate.dto.*;
+import dk.ek.gruppe2.chooseyourfate.enums.EquipmentSlot;
 import dk.ek.gruppe2.chooseyourfate.model.Equipment;
 import dk.ek.gruppe2.chooseyourfate.model.Inventory;
 import dk.ek.gruppe2.chooseyourfate.model.Item;
 import jakarta.transaction.Transactional;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 
@@ -32,65 +31,31 @@ public class LoadoutService {
     }
 
     @Transactional
-    public LoadoutResponseDTO unequipItem(Integer characterId, Integer itemId) {
+    public LoadoutResponseDTO unequipItem(Integer characterId, Integer itemId, String operationsId) {
         Item item = itemService.getItemEntity(itemId);
         Inventory inventory = inventoryService.getInventoryEntityByCharacterId(characterId);
-        equipmentService.validateItemEquipped(characterId, item);
         Equipment equipment = equipmentService.getEquipmentEntity(characterId);
-        switch (item.getType()) {
-            case ARMOR_HEAD ->  {
-                equipment.setHead(null);
-            }
-            case ARMOR_CHEST -> {
-                equipment.setChest(null);
-            }
-            case ARMOR_LEGS -> {
-                equipment.setLegs(null);
-            }
-            default -> {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Item type is not supported for equipment");
-            }
-        }
+        EquipmentSlot slot = equipmentService.validateItemEquipped(equipment, item);
+        equipment.setItem(slot, null);
         EquipmentResponseDTO updatedEquipment = equipmentService.updateEquipment(equipment);
-        InventoryResponseDTO updatedInventory = inventoryService.addItemToInventory(inventory.getId(), itemId);
+        InventoryResponseDTO updatedInventory = inventoryService.addItemToInventory(inventory.getId(), itemId, operationsId);
         return toDto(updatedEquipment, updatedInventory);
     }
 
     @Transactional
-    public LoadoutResponseDTO equipItem(Integer characterId, Integer itemId) {
+    public LoadoutResponseDTO equipItem(Integer characterId, Integer itemId, String operationId) {
         Item item = itemService.getItemEntity(itemId);
         Inventory inventory = inventoryService.getInventoryEntityByCharacterId(characterId);
         Equipment equipment = equipmentService.getEquipmentEntity(characterId);
         InventoryResponseDTO updatedInventory;
-        Item currentlyEquippedItem = null;
         inventoryService.validateItemInInventory(inventory.getId(), itemId);
-        switch (item.getType()) {
-            case ARMOR_HEAD ->  {
-                if (equipment.getHead() != null) {
-                    currentlyEquippedItem = equipment.getHead();
-                }
-                equipment.setHead(item);
-            }
-            case ARMOR_CHEST -> {
-                if (equipment.getChest() != null) {
-                    currentlyEquippedItem = equipment.getChest();
-                }
-                equipment.setChest(item);
-            }
-            case ARMOR_LEGS -> {
-                if (equipment.getLegs() != null) {
-                    currentlyEquippedItem = equipment.getLegs();
-                }
-                equipment.setLegs(item);
-            }
-            default -> {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Item type is not supported for equipment");
-            }
-        }
+        EquipmentSlot slot = equipmentService.requireEquipmentSlot(item);
+        Item currentlyEquippedItem = equipment.getItem(slot);
+        equipment.setItem(slot, item);
         EquipmentResponseDTO updatedEquipment = equipmentService.updateEquipment(equipment);
         inventoryService.removeItem(inventory.getId(), itemId);
         if (currentlyEquippedItem != null && currentlyEquippedItem.getId() != null) {
-            updatedInventory = inventoryService.addItemToInventory(inventory.getId(), currentlyEquippedItem.getId());
+            updatedInventory = inventoryService.addItemToInventory(inventory.getId(), currentlyEquippedItem.getId(), operationId);
         }   else {
             updatedInventory = inventoryService.getInventoryByCharacterId(characterId);
         }
@@ -102,6 +67,7 @@ public class LoadoutService {
         equippedItems.add(equipment.headItem());
         equippedItems.add(equipment.chestItem());
         equippedItems.add(equipment.legsItem());
+        equippedItems.add(equipment.mainhandItem());
         return new LoadoutResponseDTO(inventory.getInventoryId(), equippedItems, inventory.getItems());
     }
 }

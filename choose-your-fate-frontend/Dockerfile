@@ -1,11 +1,13 @@
 # Stage 1: Build
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci --no-audit --no-fund
 COPY . .
 ARG VITE_API_URL
+ARG VITE_ACCOUNT_LOGIN
 ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_ACCOUNT_LOGIN=$VITE_ACCOUNT_LOGIN
 RUN npm run build
 
 # Stage 2: Serve

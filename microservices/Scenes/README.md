@@ -50,6 +50,9 @@ curl -i http://localhost:8080/scenes/start
 curl -i http://localhost:8080/scenes/start/nextscenes
 ```
 
+When started through the repository-root `docker-compose.yml`, SceneManager is exposed on
+`http://localhost:8082` to avoid colliding with the legacy backend on port 8080.
+
 Submit a choice:
 
 ```bash

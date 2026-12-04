@@ -1,5 +1,6 @@
 package dk.ek.gruppe2.chooseyourfate.model;
 
+import dk.ek.gruppe2.chooseyourfate.enums.EquipmentSlot;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -31,6 +32,10 @@ public class Equipment {
     @JoinColumn(name = "chest")
     private Item chest;
 
+    @ManyToOne
+    @JoinColumn(name = "mainhand")
+    private Item mainhand;
+
     public Equipment() {}
 
     public Integer getCharacterId() { return characterId; }
@@ -47,4 +52,25 @@ public class Equipment {
 
     public Item getChest() { return chest; }
     public void setChest(Item chest) { this.chest = chest; }
+
+    public Item getMainhand() { return mainhand; }
+    public void setMainhand(Item mainhand) { this.mainhand = mainhand; }
+
+    public Item getItem(EquipmentSlot slot) {
+        return switch (slot) {
+            case HEAD -> head;
+            case CHEST -> chest;
+            case LEGS -> legs;
+            case MAINHAND -> mainhand;
+        };
+    }
+
+    public void setItem(EquipmentSlot slot, Item item) {
+        switch (slot) {
+            case HEAD -> setHead(item);
+            case CHEST -> setChest(item);
+            case LEGS -> setLegs(item);
+            case MAINHAND -> setMainhand(item);
+        }
+    }
 }

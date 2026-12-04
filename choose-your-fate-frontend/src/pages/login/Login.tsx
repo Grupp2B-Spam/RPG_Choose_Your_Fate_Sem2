@@ -2,6 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { login } from "../../api/authApi"
+import { accountLoginEnabled, accountLoginPath } from "../../api/accountProfile";
 import "./Login.css"
 
 export default function Login() {
@@ -52,6 +53,7 @@ export default function Login() {
           </button>
           <button onClick={handleLogin}>Login</button>
         </div>
+        {accountLoginEnabled && <p><a href={accountLoginPath}>Sign in with Keycloak</a></p>}
       </div>
     </div>
   );

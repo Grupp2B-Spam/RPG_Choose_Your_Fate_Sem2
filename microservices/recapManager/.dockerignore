@@ -1,8 +1,16 @@
-# The runtime image needs only the packaged application and its Dockerfile.
-# Keep local environment files, signing keys, sources and test reports out of context.
+# Build from source inside Docker; host build outputs and local credentials stay out.
 **
 !Dockerfile
 !.dockerignore
-!target/
-target/**
-!target/*.jar
+!pom.xml
+!mvnw
+!.mvn/
+!.mvn/wrapper/
+!.mvn/wrapper/maven-wrapper.properties
+!src/
+!src/**
+**/.env
+**/.env.*
+**/.local/**
+**/*.pem
+**/*.key

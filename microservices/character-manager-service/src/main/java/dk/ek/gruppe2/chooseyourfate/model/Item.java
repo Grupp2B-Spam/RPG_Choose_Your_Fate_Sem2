@@ -1,15 +1,20 @@
 package dk.ek.gruppe2.chooseyourfate.model;
 
 
+import dk.ek.gruppe2.chooseyourfate.enums.DefinitionStatus;
+import dk.ek.gruppe2.chooseyourfate.enums.EquipmentSlot;
 import dk.ek.gruppe2.chooseyourfate.enums.ItemType;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 
+@Getter
+@Setter
 @Entity
 @Table(name = "item")
 public class Item {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
     @Column(length = 45)
@@ -19,6 +24,16 @@ public class Item {
     private String description;
 
     private ItemType type;
+
+    @Enumerated(EnumType.STRING)
+    private EquipmentSlot slot;
+
+    @Column(name = "item_version", nullable = false)
+    private int itemVersion = 0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private DefinitionStatus status = DefinitionStatus.ACTIVE;
 
     public Item() {}
 
@@ -33,4 +48,7 @@ public class Item {
 
     public ItemType getType() { return type; }
     public void setType(ItemType type) { this.type = type; }
+
+    public EquipmentSlot getSlot() { return slot; }
+    public void setSlot(EquipmentSlot slot) { this.slot = slot; }
 }

@@ -8,12 +8,14 @@
 
 services:
   storycontent-manager:
+    mem_limit: 512m
     profiles: ["prod"]
     build: .
     container_name: storycontent-manager
     ports:
       - "8081:8081"
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       SERVER_PORT: 8081
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
@@ -22,6 +24,16 @@ services:
       MYSQL_URI: jdbc:mysql://story-content-vault:3306/story_content
       MYSQL_USERNAME: root
       MYSQL_PASSWORD: ${STORY_CONTENT_ROOT_PASSWORD:-123456}
+
+      # The issuer is the string Keycloak writes into the token, which follows
+      # KC_HOSTNAME and so stays "localhost" even in here. The JWKS URI is the one that
+      # has to be reachable from this container, so it is the service name. Setting both
+      # to the same value is the usual way this breaks, and the error says only
+      # "An error occurred while attempting to decode the Jwt".
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8082/realms/choose-your-fate}
+      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://keycloak:8080/realms/choose-your-fate/protocol/openid-connect/certs}
+      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-choose-your-fate-api}
+      KEYCLOAK_ADMIN_ROLE: ${KEYCLOAK_ADMIN_ROLE:-ADMIN}
     depends_on:
       story-content-vault:
         condition: service_healthy
@@ -29,6 +41,8 @@ services:
         condition: service_healthy
 
   story-content-vault:
+    mem_limit: 384m
+    command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     container_name: story-content-vault
     ports:

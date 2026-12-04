@@ -1,35 +1,39 @@
 services:
   character-manager:
+    mem_limit: 512m
     profiles: ["prod"]
     build: .
     container_name: "character-manager"
     ports:
       - "8010:8010"
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MYSQL_URI: jdbc:mysql://character-vault:3306/character-vault
       MYSQL_USERNAME: root
       MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-rabbitmq}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-rabbitmq}
     depends_on:
       character-vault:
         condition: service_healthy
         
   character-vault:
+    mem_limit: 384m
+    command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     container_name: character-vault
     ports:
       - "3314:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      MYSQL_DATABASE: character-vault
     volumes:
       - character-vault:/var/lib/mysql
-      - ./character-vault:/docker-entrypoint-initdb.d
     hostname: character-vault
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-123456}"]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-123456}" ]
       interval: 10s
       timeout: 5s
       retries: 10

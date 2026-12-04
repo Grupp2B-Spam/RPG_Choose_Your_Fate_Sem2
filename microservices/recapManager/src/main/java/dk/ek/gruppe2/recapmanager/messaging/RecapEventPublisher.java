@@ -20,12 +20,14 @@ public class RecapEventPublisher {
     private final RecapOutboxRepository repository;
     private final RabbitTemplate rabbit;
     private final RecapMessagingProperties properties;
+    private final tools.jackson.databind.ObjectMapper json;
 
     public RecapEventPublisher(RecapOutboxRepository repository, RabbitTemplate rabbit,
-                               RecapMessagingProperties properties) {
+                               RecapMessagingProperties properties, tools.jackson.databind.ObjectMapper json) {
         this.repository = repository;
         this.rabbit = rabbit;
         this.properties = properties;
+        this.json = json;
     }
 
     @Scheduled(fixedDelayString = "${app.recap-events.poll-delay-millis:2000}")
@@ -42,7 +44,7 @@ public class RecapEventPublisher {
             metadata.setContentEncoding("UTF-8");
             metadata.setMessageId(event.getId());
             metadata.setType("RecapGenerated");
-            metadata.setHeader("eventVersion", 1);
+            metadata.setHeader("eventVersion", json.readTree(event.getPayload()).path("eventVersion").asInt());
             metadata.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
             var correlation = new CorrelationData(event.getId());
             rabbit.send(properties.getExchange(), properties.getRoutingKey(),

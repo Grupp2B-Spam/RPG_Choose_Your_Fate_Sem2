@@ -1,0 +1,17 @@
+type Query {
+  serviceName: String!
+}
+
+type Mutation {
+  "Returns cached audio or queues generation, waiting at most waitMillis. TTS owns all voice/model settings."
+  getOrCreateSpeech(text: String!, waitMillis: Int!): SpeechResult!
+}
+
+enum SpeechStatus { READY PENDING FAILED }
+
+type SpeechResult {
+  contentHash: String!
+  status: SpeechStatus!
+  "Signed audio URL when READY; empty string otherwise."
+  audioUrl: String!
+}

@@ -21,7 +21,7 @@ import dk.ek.gruppe2.recapmanager.dto.AiRequestV2DTO;
 @Configuration
 public class OpenApiConfig {
 
-    private static final String BEARER_SCHEME = "bearerAuth";
+    private static final String INTERNAL_SCHEME = "internalCredential";
 
     @Bean
     public GroupedOpenApi aiV1Api() throws NoSuchMethodException {
@@ -73,13 +73,12 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Recap Manager API")
                         .version("1.0")
-                        .description("Character recaps. Requires a Keycloak RS256 access token. Offline PEM verification is available in the local profile."))
-                .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME))
+                        .description("Character recaps for a verified AccountManager identity on an authenticated internal connection."))
+                .addSecurityItem(new SecurityRequirement().addList(INTERNAL_SCHEME).addList("accountManagerId"))
                 .components(new Components()
-                        .addSecuritySchemes(BEARER_SCHEME, new SecurityScheme()
-                                .name(BEARER_SCHEME)
-                                .type(SecurityScheme.Type.HTTP)
-                                .scheme("bearer")
-                                .bearerFormat("JWT")));
+                        .addSecuritySchemes(INTERNAL_SCHEME, new SecurityScheme().type(SecurityScheme.Type.APIKEY)
+                                .in(SecurityScheme.In.HEADER).name("X-Gateway-Secret"))
+                        .addSecuritySchemes("accountManagerId", new SecurityScheme().type(SecurityScheme.Type.APIKEY)
+                                .in(SecurityScheme.In.HEADER).name("X-Account-Manager-Id")));
     }
 }
