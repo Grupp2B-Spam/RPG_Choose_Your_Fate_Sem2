@@ -286,6 +286,66 @@ foreach ($vault in @('story-content-vault', 'recap-vault', 'character-vault')) {
     Write-Ok $secretName
 }
 
+# -- the speech vault, which needs two passwords -----------------------------
+# TextToSpeechManager connects as tts_local rather than root, so this one has an
+# application password as well as a root password. It is outside the loop above
+# for that reason alone.
+if (Test-SecretExists 'tts-vault-credentials') {
+    Write-Kept 'tts-vault-credentials already exists'
+} else {
+    Invoke-Kubectl @('create', 'secret', 'generic', 'tts-vault-credentials',
+        '-n', $Namespace,
+        "--from-literal=root-password=$(New-RandomPassword)",
+        "--from-literal=app-password=$(New-RandomPassword)") 'creating tts-vault-credentials'
+    Write-Ok 'tts-vault-credentials'
+}
+
+# -- the audio store ---------------------------------------------------------
+# MinIO calls these a root user and password; the application calls them an
+# access key and a secret key. Same pair, and the names here follow the
+# application, because that is what has to match.
+if (Test-SecretExists 'tts-audio-store-credentials') {
+    Write-Kept 'tts-audio-store-credentials already exists'
+} else {
+    Invoke-Kubectl @('create', 'secret', 'generic', 'tts-audio-store-credentials',
+        '-n', $Namespace,
+        '--from-literal=access-key=choose-your-fate',
+        "--from-literal=secret-key=$(New-RandomPassword)") 'creating tts-audio-store-credentials'
+    Write-Ok 'tts-audio-store-credentials'
+}
+
+# -- the broker URI KEDA needs -----------------------------------------------
+# KEDA's RabbitMQ scaler wants one string with the credentials inside it, and a
+# TriggerAuthentication cannot assemble one from two secret keys. So this reads
+# the broker secret back out and writes the joined URI into its own secret.
+#
+# It is rebuilt on every run rather than created once, so that rotating the
+# broker password cannot leave the autoscaler authenticating with the old one --
+# which would show up as a ScaledObject that is simply never Ready, with the
+# reason buried in the KEDA operator log.
+$rabbitUser = kubectl get secret rabbitmq-credentials -n $Namespace -o "jsonpath={.data.username}" 2>$null
+$rabbitPass = kubectl get secret rabbitmq-credentials -n $Namespace -o "jsonpath={.data.password}" 2>$null
+if ($rabbitUser -and $rabbitPass) {
+    $decodedUser = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($rabbitUser))
+    $decodedPass = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($rabbitPass))
+    # The password is generated, but it still goes through URI escaping: a single
+    # stray "@" or "/" would silently truncate the host.
+    $escapedUser = [uri]::EscapeDataString($decodedUser)
+    $escapedPass = [uri]::EscapeDataString($decodedPass)
+    $amqpUri = "amqp://${escapedUser}:${escapedPass}@rabbitmq.$Namespace.svc.cluster.local:5672/"
+
+    $rendered = kubectl create secret generic keda-rabbitmq-credentials -n $Namespace `
+        "--from-literal=host=$amqpUri" --dry-run=client -o yaml
+    if ($LASTEXITCODE -eq 0 -and $rendered) {
+        $rendered | kubectl apply -f - | Out-Null
+        Write-Ok 'keda-rabbitmq-credentials'
+    } else {
+        Write-Note 'keda-rabbitmq-credentials could not be rendered; the queue-based ScaledObject will not become Ready.'
+    }
+} else {
+    Write-Note 'rabbitmq-credentials could not be read, so keda-rabbitmq-credentials was skipped.'
+}
+
 # -- mongo, which needs whole connection strings -----------------------------
 # The whole URI lives in the secret: assembling it in the Deployment would put
 # the password there in plain text.
@@ -440,6 +500,40 @@ Set-SqlConfigMap -Name 'recap-vault-init' -KeyName '01_schema_recap_vault.sql' `
 
 Set-SqlConfigMap -Name 'character-vault-init' -KeyName '01_create_schema.sql' `
     -SourcePath (Join-Path $RepoRoot 'microservices\character-manager-service\character-vault\01_create_schema.sql')
+
+# -- story content, which is two files ---------------------------------------
+# db-init/ was empty while main carried only the skeleton. The merge on
+# 1 December brought the real implementation, and with it a schema of thirteen
+# tables and a demo seed. MySQL runs everything in that directory in filename
+# order, which is what the 01_/02_ prefixes are for.
+#
+# This is a separate block rather than two Set-SqlConfigMap calls because the
+# second call would replace the ConfigMap the first one made, not add to it.
+$storyContentInit = @(
+    (Join-Path $RepoRoot 'microservices\storycontent-manager\db-init\01_schema.sql'),
+    (Join-Path $RepoRoot 'microservices\storycontent-manager\db-init\02_seed_demo_content.sql')
+)
+$missing = $storyContentInit | Where-Object { -not (Test-Path -LiteralPath $_) }
+if ($missing) {
+    Write-Note 'storycontent-manager\db-init is incomplete, so story-content-vault-init was skipped. That database will start empty.'
+} else {
+    $fromFileArgs = @()
+    $temps = @()
+    foreach ($file in $storyContentInit) {
+        $keyName = [System.IO.Path]::GetFileName($file)
+        $temp = Join-Path ([System.IO.Path]::GetTempPath()) $keyName
+        # Same BOM rewrite as Set-SqlConfigMap does, for the same reason.
+        [System.IO.File]::WriteAllText($temp, [System.IO.File]::ReadAllText($file), (New-Object System.Text.UTF8Encoding $false))
+        $fromFileArgs += "--from-file=$keyName=$temp"
+        $temps += $temp
+    }
+    $rendered = kubectl create configmap story-content-vault-init -n $Namespace @fromFileArgs --dry-run=client -o yaml
+    if ($LASTEXITCODE -ne 0) { throw 'could not render ConfigMap story-content-vault-init' }
+    $rendered | kubectl apply -f - | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'could not apply ConfigMap story-content-vault-init' }
+    $temps | ForEach-Object { Remove-Item -LiteralPath $_ -Force -ErrorAction SilentlyContinue }
+    Write-Ok 'story-content-vault-init'
+}
 
 # ---------------------------------------------------------------------------
 # 6. KEDA

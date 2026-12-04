@@ -72,8 +72,8 @@ spec:
                 secretKeyRef:
                   name: rabbitmq-credentials
                   key: password
-            # Unused by the skeleton on main, which has no datasource at all.
-            # Set now so that merging the branch that adds persistence is a
+            # In use since the merge on 1 December. These were set while main
+            # still carried the skeleton, so that adding persistence would be a
             # change to the service and not also a change to this file.
             - name: MYSQL_URI
               value: jdbc:mysql://story-content-vault:3306/story_content
@@ -84,14 +84,21 @@ spec:
                 secretKeyRef:
                   name: story-content-vault-credentials
                   key: root-password
-            # Every write here both persists and publishes, so without the broker
-            # the service would accept a write and tell nobody. The broker belongs
-            # in readiness and not in liveness: restarting will not bring RabbitMQ
-            # back.
+            # Every write here both persists and publishes, so without either the
+            # database or the broker the service would accept a write and lose
+            # half of it. Both belong in readiness and neither in liveness:
+            # restarting the process brings back neither dependency.
+            #
+            # "db" was deliberately left out while main had no datasource --
+            # asking for a database health check with no DataSource configured
+            # makes the readiness group reference a component that does not
+            # exist. It is in now, which is what makes "the schema is loaded"
+            # something the cluster checks rather than something you remember.
+            # The service's own application.yml asks for the same three.
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"
             - name: MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE
-              value: readinessState,rabbit
+              value: readinessState,rabbit,db
             # Finish the in-flight request before exiting, on every deploy and
             # scale-down.
             - name: SERVER_SHUTDOWN

@@ -106,7 +106,14 @@ $Services = @(
     @{ Name = 'account-manager';      Path = 'microservices\accountManager';            NeedsJar = $true  },
     @{ Name = 'character-manager';    Path = 'microservices\character-manager-service'; NeedsJar = $false },
     @{ Name = 'scene-manager';        Path = 'microservices\Scenes\scene-manager';      NeedsJar = $false },
-    @{ Name = 'scene-indexer';        Path = 'microservices\Scenes\scene-indexer';      NeedsJar = $false }
+    @{ Name = 'scene-indexer';        Path = 'microservices\Scenes\scene-indexer';      NeedsJar = $false },
+    @{ Name = 'text-to-speech-manager'; Path = 'microservices\textToSpeechManager';     NeedsJar = $false },
+    # Not a service of ours: MinIO, the object store TextToSpeechManager writes
+    # audio into. It is built rather than pulled because "minio/minio" refuses
+    # anonymous pulls from Docker Hub, which is presumably why the service ships
+    # this Dockerfile in the first place. It compiles MinIO from the tagged
+    # source release, so the first build takes minutes; after that it is cached.
+    @{ Name = 'tts-audio-store';      Path = 'microservices\textToSpeechManager\tools\local\minio'; NeedsJar = $false }
 )
 
 function Get-ImageReference {

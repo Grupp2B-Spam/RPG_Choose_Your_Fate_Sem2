@@ -73,6 +73,75 @@ spec:
               value: "false"
             - name: STORYPATH_MODE
               value: mock
+            # Main's RecapManager verifies tokens against Keycloak by default
+            # and refuses to start without an issuer. There is no Keycloak in
+            # this cluster, so it is put into the same pem mode the service
+            # already supports: the same RSA public key AccountManager hands
+            # out, which this pod already mounts.
+            #
+            # This is deliberately not SPRING_PROFILES_ACTIVE=local. The local
+            # profile would also switch on app.security.mock-character-access,
+            # which stops the service checking that a caller owns the character
+            # it is asking about. pem mode keeps that check.
+            #
+            # The KEYCLOAK_-prefixed names are the service's, not a mistake:
+            # in the default profile those are the variables that feed
+            # app.security.jwt.issuer and .audience, whatever the issuer is.
+            - name: JWT_MODE
+              value: pem
+            # Spring's relaxed binding maps this to
+            # app.security.jwt.public-key-location, which the default profile
+            # does not define at all -- only the local profile does.
+            - name: APP_SECURITY_JWT_PUBLIC_KEY_LOCATION
+              value: file:/app/config/recap-jwt-public.pem
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://localhost:8092
+            - name: KEYCLOAK_AUDIENCE
+              value: choose-your-fate
+            # The speech client. Main added it defaulting to "mock", which
+            # returns a fixture and never calls anything -- so TextToSpeechManager
+            # would sit in the cluster unused. Pointing it at the service is what
+            # makes the gRPC hop real.
+            #
+            # plaintext=true because this is h2c inside the cluster. There is no
+            # TLS between pods here, and pretending otherwise would just fail the
+            # handshake.
+            - name: SPEECH_MODE
+              value: grpc
+            - name: SPEECH_GRPC_TARGET
+              value: text-to-speech-manager:9093
+            - name: SPEECH_GRPC_PLAINTEXT
+              value: "true"
+            # Added when main brought in the recap event publisher.
+            #
+            # RABBITMQ_PORT is the one that matters and it is not redundant.
+            # Kubernetes injects Docker-link compatibility variables for every
+            # Service in the namespace, so a Service named "rabbitmq" gives
+            # every pod RABBITMQ_PORT=tcp://10.x.x.x:5672. The service reads
+            # ${RABBITMQ_PORT:5672} expecting a number, binds the injected URL
+            # instead, and dies with
+            #   NumberFormatException: For input string: "tcp://10.98.153.38:5672"
+            # before anything else gets a chance to fail. Setting it here wins,
+            # because a container's own env overrides the injected one.
+            #
+            # The same trap is waiting for any service that reads a variable
+            # named <SERVICE>_PORT or <SERVICE>_HOST. enableServiceLinks: false
+            # would disable the injection wholesale; it is not set because the
+            # explicit value is narrower and says why it exists.
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: password
             - name: SERVER_SHUTDOWN
               value: graceful
             - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE

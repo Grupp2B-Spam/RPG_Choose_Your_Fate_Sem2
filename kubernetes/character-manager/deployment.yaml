@@ -58,6 +58,24 @@ spec:
                 secretKeyRef:
                   name: character-vault-credentials
                   key: root-password
+            # Added when main brought in the quest publisher. Without these the
+            # pod does not merely fail to publish, it fails to start: the
+            # service declares spring.rabbitmq.username with no default, so
+            # Spring cannot resolve the placeholder and the context never comes
+            # up. The host default it does ship is "http://rabbitmq:", which is
+            # a URL where a hostname belongs, so that one has to be set too.
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: password
             - name: SERVER_SHUTDOWN
               value: graceful
             - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE

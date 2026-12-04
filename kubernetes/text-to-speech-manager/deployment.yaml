@@ -1,0 +1,196 @@
+# TextToSpeechManager.
+#
+# READ THIS BEFORE CHANGING THE PROFILE. The service ships SERVERLESS_GUIDE.md,
+# which describes an accepted design where Knative scales the whole application
+# to zero and a queue-to-HTTP component delivers CloudEvents to /events/recap.
+# That is not what this manifest does, and the difference is deliberate:
+#
+#   - This cluster has no Knative, and installing it is a group decision, not a
+#     side effect of adding a Deployment.
+#   - Without an activator there is nothing to hold a request while a replica
+#     starts, so scaling to zero would drop work rather than defer it.
+#
+# So this runs the "local" profile as an ordinary Deployment, which consumes the
+# queue directly (LocalQueueConsumer) instead of waiting to be activated. The
+# comment at the top of that profile says not to enable it under Knative -- which
+# agrees with this rather than contradicting it: it is the non-Knative mode.
+#
+# What the local profile changes, and all of it is intentional here:
+#   - TTS_PROVIDER_MODE=mock, so no ElevenLabs key is needed and no call is
+#     billed. The audio is a bundled tone. Generation is exercised end to end;
+#     the voice is not.
+#   - JWT is verified against this cluster's own public key (the same
+#     jwt-public-key secret RecapManager and AccountManager already use) instead
+#     of Keycloak, which is not deployed here yet.
+#
+# Switching to real audio later is an env change plus a secret, not a rewrite:
+# TTS_PROVIDER_MODE=elevenlabs and ELEVEN_LABS_API_KEY from a Secret. Nothing
+# secret is baked into the image.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: text-to-speech-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: text-to-speech-manager
+    app.kubernetes.io/component: service
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  # No replicas field on purpose: the ScaledObject beside this file owns the
+  # count. See scaledobject.yaml for why it scales on queue depth.
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: text-to-speech-manager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: text-to-speech-manager
+        app.kubernetes.io/component: service
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      # The guide asks for at least 130s to cover a 125s graceful shutdown: a
+      # worker holding a lease should finish or release it rather than be killed
+      # mid-generation, which would leave the job waiting for the lease to expire.
+      terminationGracePeriodSeconds: 135
+      initContainers:
+        # Same pattern as the other services. MinIO has to answer before the
+        # application tries to create its bucket, and MySQL before Spring runs
+        # schema.sql; failing those at startup costs a CrashLoopBackOff cycle.
+        - name: wait-for-dependencies
+          image: busybox:1.37.0
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z tts-vault 3306; do echo "waiting for tts-vault"; sleep 2; done
+              until nc -z tts-audio-store 9000; do echo "waiting for tts-audio-store"; sleep 2; done
+              until nc -z rabbitmq 5672; do echo "waiting for rabbitmq"; sleep 2; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+      containers:
+        - name: text-to-speech-manager
+          image: registry.invalid/text-to-speech-manager:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            # Armeria serves gRPC, the event sink and the probes on one port.
+            # There is no second Tomcat listener: application.properties sets
+            # spring.main.web-application-type=none.
+            - name: http
+              containerPort: 9093
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: local
+            - name: PORT
+              value: "9093"
+
+            - name: MYSQL_URI
+              value: jdbc:mysql://tts-vault:3306/tts_metadata?connectionTimeZone=UTC
+            - name: MYSQL_USERNAME
+              value: tts_local
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tts-vault-credentials
+                  key: app-password
+
+            - name: MINIO_ENDPOINT
+              value: http://tts-audio-store:9000
+            # The URL handed back to a caller. It is signed for 15 minutes and
+            # has to resolve for whoever plays the audio, which is why it is not
+            # the in-cluster name. There is no audio route through the gateway
+            # yet, so this stays the port-forward address and a signed URL only
+            # works while a port-forward is open. Worth fixing once the group
+            # decides how audio reaches the player.
+            - name: MINIO_PUBLIC_ENDPOINT
+              value: http://localhost:9002
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tts-audio-store-credentials
+                  key: access-key
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tts-audio-store-credentials
+                  key: secret-key
+            - name: MINIO_BUCKET
+              value: tts-audio
+
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: password
+            # The publisher-owned exchange and routing key RecapManager uses, and
+            # the consumer-owned queue this service reads. Named explicitly
+            # rather than left to defaults so the manifest and the ScaledObject
+            # cannot drift apart: the autoscaler queries this queue by name.
+            - name: RECAP_EVENTS_EXCHANGE
+              value: choose-your-fate.recap
+            - name: RECAP_EVENTS_ROUTING_KEY
+              value: recap.generated.v2
+            - name: TTS_QUEUE
+              value: text-to-speech-manager.recap-generated
+
+            - name: JWT_PUBLIC_KEY_LOCATION
+              value: file:/app/config/recap-jwt-public.pem
+            - name: JWT_ISSUER
+              value: http://localhost:8092
+            - name: JWT_AUDIENCE
+              value: choose-your-fate
+
+            - name: TTS_PROVIDER_MODE
+              value: mock
+            - name: TTS_MOCK_AUDIO_FILE
+              value: classpath:mock-data/local-tone.mp3
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 20
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: jwt-public-key
+              mountPath: /app/config
+              readOnly: true
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: jwt-public-key
+          secret:
+            secretName: jwt-public-key
+            items:
+              # The secret holds one key called public.pem. The file it is
+              # projected as has to be the name the service expects, which is
+              # why the two differ. recap-manager does the same.
+              - key: public.pem
+                path: recap-jwt-public.pem

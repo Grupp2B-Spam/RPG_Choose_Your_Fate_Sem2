@@ -131,6 +131,64 @@ The volumes use the `Retain` reclaim policy, so an ordinary teardown does not
 destroy authored content. Use `-IncludeData` when a schema has changed: MySQL and
 MongoDB run their init scripts **only** against an empty data directory.
 
+### Resetting one database
+
+`teardown.ps1 -IncludeData` wipes everything. When only one schema has changed,
+this resets a single vault. The example is `story-content-vault`; the same works
+for any of the five by changing the two names.
+
+**Look before you run it.** A reset destroys whatever is in that database. The
+seed files in the services' `db-init/` directories rebuild demo content, but they
+do not rebuild anything anyone authored through the API.
+
+```powershell
+kubectl -n choose-your-fate scale deployment/story-content-vault --replicas=0
+```
+
+```powershell
+kubectl -n choose-your-fate wait --for=delete pod -l app.kubernetes.io/name=story-content-vault --timeout=120s
+```
+
+With the database stopped, its `ReadWriteOnce` volume is free, so a throwaway pod
+can mount the same claim and empty it:
+
+```powershell
+@'
+apiVersion: v1
+kind: Pod
+metadata: { name: wipe-vault, namespace: choose-your-fate }
+spec:
+  restartPolicy: Never
+  containers:
+    - name: wipe
+      image: busybox:1.37.0
+      command: ["sh", "-c", "rm -rf /data/* /data/.[!.]*"]
+      volumeMounts: [{ name: data, mountPath: /data }]
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: story-content-vault-data }
+'@ | kubectl apply -f -
+```
+
+```powershell
+kubectl -n choose-your-fate delete pod wipe-vault --wait=false; kubectl -n choose-your-fate scale deployment/story-content-vault --replicas=1
+```
+
+MySQL now finds an empty data directory and runs everything in
+`/docker-entrypoint-initdb.d`, which is the ConfigMap `setup.ps1` built from the
+service's `db-init/`. Restart the service afterwards so its schema validation
+runs against the rebuilt database:
+
+```powershell
+kubectl -n choose-your-fate rollout restart deployment/storycontent-manager
+```
+
+**This recipe has not been executed.** It is written from how the objects are
+defined, not from a run. The one part that is certain is the constraint it works
+around: MySQL checks for its own system tables in the data directory and skips
+every init script if they are there, so adding a schema to a database that
+already exists changes nothing and says nothing.
+
 Neither form touches the Kubernetes Dashboard, which lives in its own namespace
 and belongs to the machine rather than to this project. Remove it with:
 
@@ -159,6 +217,41 @@ repository:
 ```powershell
 kubectl -n choose-your-fate get secret rabbitmq-credentials -o jsonpath='{.data.password}' | % { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) }
 ```
+
+### TextToSpeechManager, and what it brought with it
+
+Added 1 December, when `main` gained the service. It is three objects, not one:
+`text-to-speech-manager`, a MySQL `tts-vault` for job metadata, and
+`tts-audio-store` — MinIO — for the audio itself. Audio and metadata are kept
+apart deliberately; the service's own `SERVERLESS_GUIDE.md` explains why.
+
+Neither has a route through the gateway and neither has a NodePort. The service
+speaks gRPC, so a debugging door would need `grpcurl` rather than `curl` to be
+useful, and the audio store is an administrative interface. Both are reached
+with a port-forward:
+
+```powershell
+kubectl -n choose-your-fate port-forward svc/tts-audio-store 9002:9000 9003:9001
+```
+
+**It runs the service's `local` profile, and that is a deliberate departure from
+the accepted design.** The guide specifies Knative scaling the application to
+zero with authenticated CloudEvent delivery. This cluster has no Knative, so the
+service consumes RabbitMQ directly instead, with `TTS_PROVIDER_MODE=mock`: real
+generation, real object storage, real job coordination, a bundled tone instead of
+a paid ElevenLabs call. Switching to real audio is `TTS_PROVIDER_MODE=elevenlabs`
+plus a Secret, not a rewrite. The manifest says all of this at the top of the
+file; the decision is ADR-036 in the group's decision log.
+
+To watch the whole path work, publish a recap event and look at what appears:
+
+```powershell
+kubectl -n choose-your-fate exec deploy/rabbitmq -- rabbitmqadmin -u <user> -p <pass> --non-interactive publish message --exchange choose-your-fate.recap --routing-key recap.generated.v2 --payload '{"eventType":"RecapGenerated","eventVersion":2,"eventId":"probe-1","text":"The party crossed the bridge at dusk."}'
+```
+
+A few seconds later the queue is back to zero, MinIO holds
+`speech/v1/<sha256>.mp3`, and `speech_job` in `tts-vault` has one row in state
+`READY`. That is the chain: broker, consumer, synthesis, object store, metadata.
 
 ### Routes through the gateway
 
@@ -498,26 +591,36 @@ gave it time to finish.
 
 ## What verification actually proves
 
-`verify.ps1` runs five checks. What each one establishes:
+`verify.ps1` runs six checks, numbered 0 to 5, and currently makes thirteen
+assertions. What each one establishes:
 
-**1 — Gateway routing.** `POST /admin/v1/test-events/scene-content` through the
-ingress returns `202`. One request confirms the ingress is listening on
-`localhost:80`, the route matches, the Service selector finds the pod and the
-container port is right, and it publishes a real event for check 3. A second
-request to `/scenes/...` confirms a different route group reaches a different
-service; a `404` there is a pass, because the point is *which process* said it,
-and the check reads the body to tell `scene-manager` apart from nginx.
+**1 — Gateway routing.** `GET /admin/scenes/<unknown>` through the ingress is
+answered by StoryContentManager rather than by nginx. One request confirms the
+ingress is listening on `localhost:80`, the route matches, the Service selector
+finds the pod and the container port is right. A second request to `/scenes/...`
+confirms a different route group reaches a different service. In both cases an
+error status is the pass, because the point is *which process* said it, and the
+check reads the body to tell the service apart from nginx.
+
+This check used to POST to a stub on the skeleton, which answered `202` and
+published an event for check 3 to find. The merge on 1 December replaced the
+skeleton with the real implementation and the stub went with it — so the check
+failed on a cluster that was working. Check 3 no longer watches a message
+travel; it asserts on the bindings instead, which is what actually goes wrong.
 
 **2 — Route groups.** Both Ingress objects are admitted at the same address with
 different `limit-rps` values: same controller, same address, different policy.
 
 **3 — Queue topology.** Lists the exchanges, queues and bindings the broker
-actually has. Expect `storycontent.events`, declared by StoryContentManager at
-startup, and also `game.events`, declared by the Scenes services, **with nothing
-bridging them**. StoryContentManager publishes `scene-content.updated` to
-`storycontent.events` while `scene-indexer` consumes `scene.changed` from
-`game.events`. Neither half logs an error and the queue stays empty; in separate
-compose files both sides look healthy.
+actually has, and asserts that `scene-indexer` is bound to `storycontent.events`.
+
+That assertion exists because of a bug that lived for weeks. StoryContentManager
+published `scene-content.updated` to `storycontent.events` while `scene-indexer`
+consumed `scene.changed` from `game.events`. Neither half logged an error,
+neither was broken on its own, and the queue simply stayed empty — in separate
+compose files both sides look healthy. `main` fixed it on 1 December. A binding
+is the only evidence either way, which is why the check reads one rather than
+watching a queue depth.
 
 **4 — Readiness is real.** Scales RabbitMQ to zero and watches
 `storycontent-manager`. Readiness should go false, the pod should leave the
@@ -532,21 +635,38 @@ every link can be healthy while the chain carries nothing, and the only symptom
 is a service that never scales. A current value of `0` is a pass when nothing is
 sending traffic. An empty query result is not.
 
+It waits up to 90 seconds for every ScaledObject to report Ready, and that is not
+padding. Check 4 takes RabbitMQ down and brings it back, and the queue-based
+ScaledObject correctly goes not-ready while the broker is gone. Asserting
+immediately after check 4 failed a healthy cluster — which is the worst kind of
+check, because it teaches you to ignore the output.
+
 ---
 
 ## Autoscaling
 
-Two services scale automatically on how many requests the gateway is routing to
-them:
+Three services scale automatically, on two different signals:
 
-| Service | Floor | Ceiling | Scales at |
-|---|---|---|---|
-| `scene-manager` | 2 | 5 | 10 requests/second per pod |
-| `character-manager` | 1 | 5 | 10 requests/second per pod |
+| Service | Floor | Ceiling | Scales at | Signal |
+|---|---|---|---|---|
+| `scene-manager` | 2 | 5 | 10 requests/second per pod | gateway request rate |
+| `character-manager` | 1 | 5 | 10 requests/second per pod | gateway request rate |
+| `text-to-speech-manager` | 1 | 4 | 5 queued messages per pod | RabbitMQ queue depth |
 
-The chain is `gateway counter → Prometheus → KEDA → HorizontalPodAutoscaler`.
-KEDA runs a PromQL query every 15 seconds, divides the result by the threshold
-and rounds up.
+The first two run on `gateway counter → Prometheus → KEDA →
+HorizontalPodAutoscaler`. KEDA runs a PromQL query every 15 seconds, divides the
+result by the threshold and rounds up.
+
+The third skips Prometheus entirely: KEDA asks RabbitMQ how deep the queue is.
+Two signals rather than one is the point, not an inconsistency — the rule is to
+scale on the signal closest to the work, and for a queue consumer no request
+ever arrives at the gateway to count. ADR-033 and ADR-036 carry the argument.
+
+The broker scaler needs credentials as one URI, which a `TriggerAuthentication`
+cannot assemble from two Secret keys. `setup.ps1` therefore reads
+`rabbitmq-credentials` and writes the joined URI to `keda-rabbitmq-credentials`
+on every run, so rotating the broker password cannot leave the autoscaler
+authenticating with an old one.
 
 ### Watching it work
 
@@ -740,28 +860,38 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
   anywhere, including in Lens and the Dashboard. See above for why and how.
 - **`scene-indexer` has no probes.** No listening port to probe. See above.
 - **Four of five services have TCP probes only.** No Actuator. See above.
-- **The two halves of the messaging system do not talk to each other.**
-  Different exchanges, different routing keys. Check 3 shows it. Fixing it is a
-  contract decision, not a deployment one.
-- **`storycontent-manager` is still the skeleton on `main`.** It publishes events
-  and has no persistence. `story-content-vault` is deployed and idle so that
-  merging the branch which adds persistence is a change to the service and not
-  also a change to this tree.
 - **StoryPathManager does not exist**, so `recap-manager` runs with
   `STORYPATH_MODE=mock`. The recaps it produces are placeholder.
+- **No Keycloak, and two services now expect one.** `main` made Keycloak the
+  default token issuer for RecapManager and TextToSpeechManager, and both refuse
+  to start without an issuer. Both are running against the system's own RSA key
+  instead: RecapManager in `pem` mode, TextToSpeechManager in its `local`
+  profile. RecapManager is deliberately *not* on the `local` profile, because
+  that would also switch on `mock-character-access` and stop it checking that a
+  caller owns the character it is asking about. This is the OAuth/OIDC exam
+  requirement arriving through the back door, and it wants a real decision.
+- **TextToSpeechManager does not scale to zero**, which is what the serverless
+  requirement actually asks for. It runs as an ordinary Deployment with a floor
+  of one. The accepted design is Knative; KEDA can also do it for a queue
+  consumer, far more cheaply, with the caveat that there is no activator to hold
+  a message while a pod starts. Unresolved, and the one gap that is a
+  requirement rather than a nicety.
 - **No Ollama in the cluster**, so `recap-manager` runs with `AI_ENABLED=false`
   rather than failing at call time with a connection error.
-- **StoryContentManager declares its exchange but no consumer queues on
-  `main`.** The branch that declares the full topology is not merged.
+- **The demo seed is in the content database.** `story-content-vault` is loaded
+  from `db-init/`, which is a schema plus `02_seed_demo_content.sql`. Fine for a
+  demo; it is not authored content and should not be mistaken for any.
 - **No monitoring.** There is a Prometheus, but it is the autoscaler's input and
   is configured as such — two hours of retention, no storage, no Grafana, no
   alerting, no logs. Promtail, Loki and Grafana are on the architecture diagram
   and in no part of this repository.
-- **Only two services autoscale.** `scene-manager` and `character-manager`, both
-  on request rate. The queue consumers do not, because `scene-indexer`'s queue
-  stays at zero until the messaging mismatch above is fixed — scaling on a queue
-  that never fills would prove nothing. TextToSpeechManager, the serverless
-  candidate, does not exist yet.
+- **`scene-indexer` still does not autoscale**, and now it could. The exchange
+  mismatch that kept its queue permanently empty was fixed on `main`, and its
+  handler is guarded by an atomic `version < sceneVersion` predicate, which is
+  exactly the commutativity test ADR-011 sets. It wants the same queue-depth
+  ScaledObject TextToSpeechManager has. Not done here because adding a service
+  to the scaling scheme is a decision ADR-011 should record by name, and it does
+  not name the indexer.
 - **The TLS certificate is self-signed**, and HTTP→HTTPS redirect is off so that
   `curl` and browsers do not stop to complain about it. TLS still terminates at
   the gateway, which is the part that matters.
@@ -823,3 +953,52 @@ your checkout.
 
 `deploy.ps1` always runs `clean package` for this reason. If you build by hand,
 do the same.
+
+**Kubernetes rewriting your environment variables.** A pod gets a Docker-link
+compatibility variable for every Service in the namespace, so a Service named
+`rabbitmq` puts `RABBITMQ_PORT=tcp://10.98.153.38:5672` into every container.
+Any service reading `${RABBITMQ_PORT:5672}` and expecting a number dies before
+anything else can go wrong:
+
+```
+Failed to bind properties under 'spring.rabbitmq.port' to java.lang.Integer:
+    Value: "${RABBITMQ_PORT:5672}"
+    Reason: For input string: "tcp://10.98.153.38:5672"
+```
+
+Setting the variable explicitly in the Deployment wins, because a container's own
+environment overrides the injected one. `enableServiceLinks: false` turns the
+injection off wholesale. The trap waits for any variable named `<SERVICE>_HOST`
+or `<SERVICE>_PORT`, and the service name is not under your control once someone
+else picks it.
+
+**MySQL ignoring a schema you just added.** Init scripts in
+`/docker-entrypoint-initdb.d` run only against an *empty data directory*. Adding
+a ConfigMap to a database that already exists changes nothing, with no warning —
+the application just reports a missing table. Either apply the schema by hand or
+delete the volume's contents and let the database rebuild. This is also why
+editing a schema file and redeploying does not migrate anything.
+
+**A durable queue that refuses to come back.** RabbitMQ rejects a redeclaration
+of an existing durable queue whose arguments differ, and a changed dead-letter
+exchange counts. Renaming the topology on `main` left
+`scene-indexer.scene-changed` declared with the old dead-letter settings, and the
+new consumer could not start. Check the depth first, then delete the queue and
+let the service redeclare it:
+
+```powershell
+kubectl -n choose-your-fate exec deploy/rabbitmq -- rabbitmqctl list_queues name messages
+kubectl -n choose-your-fate exec deploy/rabbitmq -- rabbitmqctl delete_queue scene-indexer.scene-changed
+```
+
+`rabbitmqctl` can delete a queue but not an exchange. For a leftover exchange use
+the management CLI in the same image: `rabbitmqadmin -u <user> -p <pass> delete
+exchange name=game.events`.
+
+**A hostPath volume the container cannot write.** MinIO runs as uid 100 and the
+kubelet creates a hostPath directory owned by root, so the server exits with
+`Unable to initialize backend: file access denied` naming a path under
+`.minio.sys` — which reads like a failing disk. `fsGroup` does not help, because
+the kubelet does not apply group ownership to hostPath volumes. `tts-audio-store`
+solves it with a one-line init container that chowns the directory, which keeps
+the server itself unprivileged.

@@ -115,26 +115,41 @@ if ($notReady) {
 # ===========================================================================
 # 1. A request through the gateway reaches a service
 # ===========================================================================
-# The skeleton endpoint on purpose: it returns 202 with a body naming the routing
-# key it published, and it puts a real message on the broker for check 3.
+# This used to POST /admin/v1/test-events/scene-content, a stub on the skeleton
+# that published a message and answered 202. The merge on 1 December replaced the
+# skeleton with the real implementation, and the stub went with it -- so the check
+# started failing on a cluster that was working perfectly.
+#
+# The replacement asks for a scene that does not exist. A 404 is the pass, for the
+# same reason as check 1b below: StoryContentManager is the only thing that can
+# say a scene is missing, so a 404 in its own error format proves the request got
+# all the way to it. nginx answers 404 too, with a different body, which is what
+# the test distinguishes on.
+#
+# One consequence, and it is why check 3 reads the way it does: nothing publishes
+# a message any more. Check 3 reports the topology rather than watching a message
+# travel through it.
 Write-Check '1. Gateway routing (ingress-nginx -> storycontent-manager)'
-$publish = Invoke-Http -Uri "$Gateway/admin/v1/test-events/scene-content" -Method POST
+$adminProbe = Invoke-Http -Uri "$Gateway/admin/scenes/00000000-0000-0000-0000-000000000000" -Method GET
 
-if (-not $publish.Reached) {
+if (-not $adminProbe.Reached) {
     Write-Fail "nothing answered on $Gateway"
-    Write-Info $publish.Body
+    Write-Info $adminProbe.Body
     Write-Info 'Is the ingress controller up?  kubectl -n ingress-nginx get svc'
-} elseif ($publish.StatusCode -eq 202) {
-    Write-Pass "POST /admin/v1/test-events/scene-content -> 202 Accepted"
-    Write-Info "body: $($publish.Body)"
-    Write-Info 'This travelled localhost:80 -> ingress-nginx -> Service -> pod, so routing, the'
-    Write-Info 'Service selector and the container port are all confirmed in one request.'
-} elseif ($publish.StatusCode -eq 503) {
+} elseif ($adminProbe.StatusCode -eq 503) {
     Write-Fail '503 from the gateway: it routed, but no ready endpoint was behind the route'
     Write-Info 'kubectl -n choose-your-fate get endpoints storycontent-manager'
+} elseif ($adminProbe.Body -match 'nginx') {
+    Write-Fail 'nginx answered, so the request never reached StoryContentManager'
+    Write-Info "body: $($adminProbe.Body)"
+} elseif ($adminProbe.StatusCode -in 200, 400, 401, 403, 404) {
+    Write-Pass "GET /admin/scenes/<unknown> -> $($adminProbe.StatusCode) from StoryContentManager, not from nginx"
+    Write-Info "body: $($adminProbe.Body)"
+    Write-Info 'This travelled localhost:80 -> ingress-nginx -> Service -> pod, so routing, the'
+    Write-Info 'Service selector and the container port are all confirmed in one request.'
 } else {
-    Write-Fail "unexpected status $($publish.StatusCode)"
-    Write-Info "body: $($publish.Body)"
+    Write-Fail "unexpected status $($adminProbe.StatusCode)"
+    Write-Info "body: $($adminProbe.Body)"
 }
 
 # The query side, through the same gateway on a different prefix. A 404 here is a
@@ -219,20 +234,38 @@ if (-not $exchanges) {
         Write-Fail 'storycontent.events is missing'
     }
 
-    if ($hasStoryContent -and $hasGameEvents) {
-        Write-Flag 'Both storycontent.events and game.events exist, and nothing bridges them.'
-        Write-Info 'This is the known split between the contract and the Scenes services:'
-        Write-Info 'StoryContentManager publishes scene-content.updated to storycontent.events,'
-        Write-Info 'and scene-indexer consumes scene.changed from game.events. Neither side is'
-        Write-Info 'broken on its own and neither reports an error -- the queue simply stays'
-        Write-Info 'empty. Running them in one cluster is what makes it visible; in separate'
-        Write-Info 'compose files both halves look healthy.'
+    # The exchange split is fixed. Until 1 December, StoryContentManager published
+    # scene-content.updated to storycontent.events while scene-indexer consumed
+    # scene.changed from game.events: neither side was broken on its own, neither
+    # logged anything, and the queue simply never filled. main now has the indexer
+    # bound to storycontent.events with the contract's routing key.
+    #
+    # What this checks is that it stays fixed, because the failure is silent. A
+    # binding is the only evidence either way.
+    $indexerBound = $bindings | Where-Object { $_ -match 'storycontent\.events' -and $_ -match 'scene-indexer' }
+    if ($indexerBound) {
+        Write-Pass 'scene-indexer is bound to storycontent.events -- the old exchange split is closed'
+        Write-Info ($indexerBound -join '; ')
+    } else {
+        Write-Fail 'scene-indexer is not bound to storycontent.events'
+        Write-Info 'This is the silent failure: the indexer runs, reports healthy, and never'
+        Write-Info 'receives anything. Check RabbitConfig in scene-indexer against the contract.'
+    }
+
+    if ($hasGameEvents) {
+        Write-Flag 'game.events still exists, and nothing is bound to it.'
+        Write-Info 'It is a leftover from before the rename, not something in use. RabbitMQ keeps'
+        Write-Info 'a durable exchange until it is deleted explicitly, so it survives a redeploy.'
+        Write-Info 'Harmless, but it makes the topology read as though two schemes were live.'
+        Write-Info 'rabbitmqctl has no delete_exchange; the management CLI in the image does:'
+        Write-Info '  kubectl exec -n choose-your-fate deploy/rabbitmq -- rabbitmqadmin -u <user> -p <pass> delete exchange name=game.events'
     }
 
     $sceneQueue = $queues | Where-Object { $_ -match 'scene' }
     if ($sceneQueue) {
         Write-Info "scene queues and their depth: $($sceneQueue -join '; ')"
-        Write-Info 'A queue sitting at 0 after check 1 published an event is the symptom above.'
+        Write-Info 'These sit at 0 unless something published while this ran. Depth is not the'
+        Write-Info 'check here -- the binding above is.'
     }
 }
 
@@ -344,11 +377,27 @@ $scaledObjects = kubectl get scaledobject -n $Namespace -o json 2>$null | Conver
 if (-not $scaledObjects -or $scaledObjects.items.Count -eq 0) {
     Write-Fail 'no ScaledObjects found. KEDA may not be installed: setup.ps1 -WithKeda'
 } else {
-    $notReady = @()
-    foreach ($so in $scaledObjects.items) {
-        $ready = ($so.status.conditions | Where-Object { $_.type -eq 'Ready' }).status
-        if ($ready -ne 'True') { $notReady += $so.metadata.name }
-    }
+    # Retried rather than read once, and check 4 is the reason. That check takes
+    # RabbitMQ down and brings it back, and a ScaledObject whose trigger is the
+    # broker goes Ready=False while it is gone -- correctly. Asserting
+    # immediately afterwards failed a cluster that was fine, which is the worst
+    # kind of check: it trains you to ignore it.
+    #
+    # KEDA re-evaluates on the ScaledObject's own pollingInterval, so the wait is
+    # a few of those at most.
+    $deadline = (Get-Date).AddSeconds(90)
+    do {
+        $notReady = @()
+        foreach ($so in $scaledObjects.items) {
+            $ready = ($so.status.conditions | Where-Object { $_.type -eq 'Ready' }).status
+            if ($ready -ne 'True') { $notReady += $so.metadata.name }
+        }
+        if ($notReady.Count -eq 0) { break }
+        Write-Info "waiting for $($notReady -join ', ') to become Ready..."
+        Start-Sleep -Seconds 10
+        $scaledObjects = kubectl get scaledobject -n $Namespace -o json 2>$null | ConvertFrom-Json
+    } while ((Get-Date) -lt $deadline)
+
     if ($notReady.Count -eq 0) {
         Write-Pass "$($scaledObjects.items.Count) ScaledObject(s), all Ready"
         foreach ($so in $scaledObjects.items) {

@@ -1,11 +1,17 @@
 # The database StoryContentManager owns.
 #
-# Nothing connects here yet: on main that service is still the skeleton and has no
-# persistence. Deployed anyway, so merging the branch that adds it is a change to
-# the service and not also a change to this tree.
+# Both of those comments were true until 1 December, when main gained the real
+# implementation. It connects here now, and db-init/ carries a schema of
+# thirteen tables plus a demo seed, which scripts/setup.ps1 turns into the
+# story-content-vault-init ConfigMap mounted below.
 #
-# db-init/ is empty on main, so there is no schema to load. MYSQL_DATABASE creates
-# the empty database.
+# MYSQL_DATABASE is still set, and still harmless: the schema file opens with
+# CREATE DATABASE IF NOT EXISTS, so the two agree rather than fight.
+#
+# Worth knowing if the service starts complaining about a missing table: MySQL
+# runs init scripts only against an empty data directory. A database that
+# already exists ignores a changed ConfigMap entirely, and the schema has to be
+# applied by hand or the volume wiped. The README says how.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -71,6 +77,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/mysql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
           resources:
             requests:
               cpu: 100m
@@ -81,3 +90,6 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: story-content-vault-data
+        - name: init
+          configMap:
+            name: story-content-vault-init
