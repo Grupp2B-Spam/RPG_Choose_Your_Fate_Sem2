@@ -97,14 +97,26 @@ function Test-KubeObject {
 # Each service, where its Dockerfile lives, and whether a jar has to exist
 # before the image can be built.
 #
-# Three of these Dockerfiles start with "COPY target/*.jar" and expect the jar
-# to be there; the other three run Maven in a build stage. Unifying them on the
-# self-building pattern would be one fewer step for CI to get right.
+# NeedsJar must match the first COPY in the service's Dockerfile. Two of them
+# start with "COPY target/*.jar" and need the jar to exist first; the rest run
+# Maven in a build stage and build themselves. Checked against the Dockerfiles
+# on 4 December rather than from memory -- both values had drifted:
+#
+#   recap-manager and account-manager moved to the self-building pattern on
+#   main. Left at $true they still produced working images, but Maven ran twice
+#   -- once on the host for a jar the Dockerfile then ignored, and once inside
+#   the build stage.
+#
+#   character-manager was at $false and has always needed a jar. It only ever
+#   worked because target/ happened to be left behind by an earlier build, and
+#   target/ is gitignored, so git showed nothing and the mistake survived every
+#   run that followed one. On a clean checkout it fails at
+#   "COPY target/*.jar": lstat /target: no such file or directory.
 $Services = @(
     @{ Name = 'storycontent-manager'; Path = 'microservices\storycontent-manager';      NeedsJar = $true  },
-    @{ Name = 'recap-manager';        Path = 'microservices\recapManager';              NeedsJar = $true  },
-    @{ Name = 'account-manager';      Path = 'microservices\accountManager';            NeedsJar = $true  },
-    @{ Name = 'character-manager';    Path = 'microservices\character-manager-service'; NeedsJar = $false },
+    @{ Name = 'recap-manager';        Path = 'microservices\recapManager';              NeedsJar = $false },
+    @{ Name = 'account-manager';      Path = 'microservices\accountManager';            NeedsJar = $false },
+    @{ Name = 'character-manager';    Path = 'microservices\character-manager-service'; NeedsJar = $true  },
     @{ Name = 'scene-manager';        Path = 'microservices\Scenes\scene-manager';      NeedsJar = $false },
     @{ Name = 'scene-indexer';        Path = 'microservices\Scenes\scene-indexer';      NeedsJar = $false },
     @{ Name = 'text-to-speech-manager'; Path = 'microservices\textToSpeechManager';     NeedsJar = $false },
@@ -113,7 +125,13 @@ $Services = @(
     # anonymous pulls from Docker Hub, which is presumably why the service ships
     # this Dockerfile in the first place. It compiles MinIO from the tagged
     # source release, so the first build takes minutes; after that it is cached.
-    @{ Name = 'tts-audio-store';      Path = 'microservices\textToSpeechManager\tools\local\minio'; NeedsJar = $false }
+    @{ Name = 'tts-audio-store';      Path = 'microservices\textToSpeechManager\tools\local\minio'; NeedsJar = $false },
+    # Not a service of ours either: Keycloak, with its build-time configuration
+    # baked in. The Dockerfile lives under kubernetes/ rather than in
+    # microservices/ because it configures a product the group runs, it does
+    # not build code the group wrote. The first build runs Keycloak's own
+    # augmentation step and takes minutes; after that it is cached.
+    @{ Name = 'keycloak';             Path = 'kubernetes\keycloak';                     NeedsJar = $false }
 )
 
 function Get-ImageReference {

@@ -4,8 +4,9 @@
 # the environment without touching its source. The probes are the remaining gap
 # -- see the comment on them.
 #
-# StoryPathManager does not exist yet, so STORYPATH_MODE stays on the mock the
-# service ships. The recaps it produces are placeholder until that service exists.
+# StoryPathManager still does not exist. The mock the service used to ship was
+# removed in the merge on 4 December, so there is no longer a stand-in: recap
+# generation that needs story paths fails at call time in this cluster.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -55,63 +56,56 @@ spec:
                 secretKeyRef:
                   name: recap-vault-credentials
                   key: root-password
-            # The service verifies RS256 tokens against this key. Mounted from a
-            # Secret rather than from the developer's disk, which is what the
-            # compose file does.
-            - name: JWT_PUBLIC_KEY_LOCATION
-              value: file:/app/config/recap-jwt-public.pem
-            # Kept at the compose default. AccountManager does not issue tokens
-            # yet, so the only ones that exist are minted by hand against this
-            # issuer, and changing it here would invalidate them.
-            - name: JWT_ISSUER
-              value: http://localhost:8092
-            - name: JWT_AUDIENCE
-              value: choose-your-fate
             # There is no Ollama in this cluster. Left at true, the AI path would
             # fail at call time with a connection error instead of being off.
             - name: AI_ENABLED
               value: "false"
-            - name: STORYPATH_MODE
-              value: mock
-            # Main's RecapManager verifies tokens against Keycloak by default
-            # and refuses to start without an issuer. There is no Keycloak in
-            # this cluster, so it is put into the same pem mode the service
-            # already supports: the same RSA public key AccountManager hands
-            # out, which this pod already mounts.
+
+            # Rewritten after the merge on 4 December. Everything this block used
+            # to hold -- JWT_PUBLIC_KEY_LOCATION, JWT_ISSUER, JWT_AUDIENCE,
+            # JWT_MODE=pem, APP_SECURITY_JWT_PUBLIC_KEY_LOCATION, KEYCLOAK_* --
+            # is gone from the service. main's application.properties now defines
+            # exactly one security property: app.security.internal-secret.
             #
-            # This is deliberately not SPRING_PROFILES_ACTIVE=local. The local
-            # profile would also switch on app.security.mock-character-access,
-            # which stops the service checking that a caller owns the character
-            # it is asking about. pem mode keeps that check.
+            # The service no longer reads a bearer token at all. A caller is
+            # authenticated by two headers: X-Gateway-Secret, compared whole
+            # against this value, and X-Account-Manager-Id for who the caller is.
+            # An empty secret means nobody can authenticate, so this is required.
             #
-            # The KEYCLOAK_-prefixed names are the service's, not a mistake:
-            # in the default profile those are the variables that feed
-            # app.security.jwt.issuer and .audience, whatever the issuer is.
-            - name: JWT_MODE
-              value: pem
-            # Spring's relaxed binding maps this to
-            # app.security.jwt.public-key-location, which the default profile
-            # does not define at all -- only the local profile does.
-            - name: APP_SECURITY_JWT_PUBLIC_KEY_LOCATION
-              value: file:/app/config/recap-jwt-public.pem
-            - name: KEYCLOAK_ISSUER_URI
-              value: http://localhost:8092
-            - name: KEYCLOAK_AUDIENCE
-              value: choose-your-fate
-            # The speech client. Main added it defaulting to "mock", which
-            # returns a fixture and never calls anything -- so TextToSpeechManager
-            # would sit in the cluster unused. Pointing it at the service is what
-            # makes the gRPC hop real.
+            # Temporary, and known to be. The service's owner is aligning it
+            # onto the same validation StoryContentManager does -- a Keycloak
+            # bearer token checked as an OAuth2 resource server -- which is the
+            # system's single identity model. This header pair is what the code
+            # on main reads today, so it is what the manifest sets.
             #
-            # plaintext=true because this is h2c inside the cluster. There is no
-            # TLS between pods here, and pretending otherwise would just fail the
-            # handshake.
-            - name: SPEECH_MODE
-              value: grpc
-            - name: SPEECH_GRPC_TARGET
-              value: text-to-speech-manager:9093
-            - name: SPEECH_GRPC_PLAINTEXT
-              value: "true"
+            # When that lands, this block is replaced by the KEYCLOAK_ISSUER_URI
+            # and KEYCLOAK_JWK_SET_URI pair that storycontent-manager already
+            # carries, and INTERNAL_GATEWAY_SECRET narrows to what it is for:
+            # service-to-service calls with no user behind them. Not a change
+            # to make from this tree.
+            - name: INTERNAL_GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: internal-gateway-credentials
+                  key: gateway-secret
+
+            # The speech client. SPEECH_MODE, SPEECH_GRPC_TARGET and
+            # SPEECH_GRPC_PLAINTEXT are gone with the same merge: main deleted
+            # GrpcSpeechClient.java and speech.proto and replaced them with a
+            # GraphQL client that takes one URL. The default is https on
+            # localhost, which resolves to nothing in a pod.
+            - name: SPEECH_GRAPHQL_URL
+              value: http://text-to-speech-manager:9093/graphql
+
+            # Same change for StoryPath, and here it costs something:
+            # STORYPATH_MODE=mock went with it, and no StoryPathManager exists --
+            # not in this cluster and not in the repository. The property is
+            # @NotBlank, so it has to hold something; this name resolves to
+            # nothing, which turns a missing service into a call-time failure
+            # instead of a startup failure. Recap generation that needs story
+            # paths does not work in this cluster.
+            - name: STORYPATH_GRAPHQL_URL
+              value: http://storypath-manager:9091/graphql
             # Added when main brought in the recap event publisher.
             #
             # RABBITMQ_PORT is the one that matters and it is not redundant.
@@ -170,17 +164,6 @@ spec:
               port: http
             periodSeconds: 5
             failureThreshold: 60
-          volumeMounts:
-            - name: jwt-public-key
-              mountPath: /app/config
-              readOnly: true
           resources:
             requests: { cpu: 200m, memory: 384Mi }
             limits: { memory: 1Gi }
-      volumes:
-        - name: jwt-public-key
-          secret:
-            secretName: jwt-public-key
-            items:
-              - key: public.pem
-                path: recap-jwt-public.pem

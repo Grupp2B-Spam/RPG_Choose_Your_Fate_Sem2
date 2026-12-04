@@ -1,7 +1,7 @@
 # Autoscaling for TextToSpeechManager, on queue depth.
 #
 # This is the third signal in the system, and the three are not interchangeable.
-# ADR-033 settled the rule they all follow: scale on the signal closest to the
+# The rule every ScaledObject here follows: scale on the signal closest to the
 # work. For scene-manager and character-manager that is the request rate at the
 # gateway, because a request is the work. Here the work is not a request at all
 # -- it is a message sitting in a queue waiting for someone to synthesize it --

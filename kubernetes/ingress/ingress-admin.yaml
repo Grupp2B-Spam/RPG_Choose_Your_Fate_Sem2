@@ -6,8 +6,18 @@
 #
 # The limit is a tenth of the player limit because an author request changes
 # content every player is then served. It is not authentication: a rate limit
-# slows a caller down, it does not ask who they are. StoryContentManager has no
-# authorization yet, and that gap is in the service.
+# slows a caller down, it does not ask who they are.
+#
+# That sentence used to end "StoryContentManager has no authorization yet". It
+# does now: since the merge on 4 December /admin/** requires the ADMIN role from
+# a Keycloak token. The gap moved rather than closing. This route hands the
+# request to the service unchanged, and nothing here turns a browser session
+# into an Authorization header, so every request through it gets 401 until
+# either Keycloak plus the nginx BFF in microservices/gateway/ are deployed and
+# this backend points at the BFF, or the controller is given an auth-url
+# annotation. The BFF is the better bet: the annotation route needs a
+# configuration-snippet to copy X-Access-Token into Authorization, and snippet
+# annotations are disabled by default in recent ingress-nginx.
 #
 # The prefix is /admin, not /admin/v1. The service answers at /admin/v1/... on
 # main and at /admin/... on the branch that moves the version into a header; a

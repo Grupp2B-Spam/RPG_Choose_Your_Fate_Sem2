@@ -99,6 +99,31 @@ spec:
               value: "true"
             - name: MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE
               value: readinessState,rabbit,db
+            # The merge on 4 December turned this service into an OAuth2
+            # resource server: /admin/** requires the ADMIN role from
+            # realm_access.roles in a Keycloak token.
+            #
+            # These two URLs must differ, and setting them equal is the usual
+            # way this breaks. The issuer is compared as a plain string against
+            # the token's iss claim, so it has to be exactly what Keycloak
+            # minted -- which follows its KC_HOSTNAME, the address outside the
+            # cluster. The JWKS URI is fetched over the network, so it has to
+            # resolve from inside it. One is a label, the other is a route, and
+            # they are not interchangeable. Equal values fail every request with
+            # "An error occurred while attempting to decode the Jwt", which
+            # names neither setting.
+            #
+            # The /auth prefix in both is Keycloak's KC_HTTP_RELATIVE_PATH. It
+            # is addressed under that prefix through the gateway and expects to
+            # be, so it appears in the in-cluster URL too.
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate/protocol/openid-connect/certs
+            - name: KEYCLOAK_AUDIENCE
+              value: choose-your-fate-api
+            - name: KEYCLOAK_ADMIN_ROLE
+              value: ADMIN
             # Finish the in-flight request before exiting, on every deploy and
             # scale-down.
             - name: SERVER_SHUTDOWN

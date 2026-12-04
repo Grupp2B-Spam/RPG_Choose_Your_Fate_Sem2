@@ -168,7 +168,7 @@ if (-not $scene.Reached) {
 }
 
 # ===========================================================================
-# 2. One gateway, two route groups
+# 2. One gateway, three route groups
 # ===========================================================================
 Write-Check '2. Route groups'
 # -o json and ConvertFrom-Json, not -o jsonpath. This expression needs embedded
@@ -197,12 +197,15 @@ if ($items.Count -eq 0) {
     $addresses = @($rows | ForEach-Object { $_.Address } | Where-Object { $_ } | Sort-Object -Unique)
     $limits    = @($rows | ForEach-Object { $_.Limit } | Sort-Object -Unique)
     if ($rows.Count -ge 2 -and $addresses.Count -eq 1 -and $limits.Count -ge 2) {
-        Write-Pass "two route groups, both admitted at the same address ($($addresses[0])), with different limits ($($limits -join ' and ') rps)"
+        Write-Pass "$($rows.Count) route groups, all admitted at the same address ($($addresses[0])), with different limits"
         Write-Info 'Same controller, same address, different rate limits. That is the claim the'
-        Write-Info 'design makes -- one gateway with route groups, not two gateways -- and this'
+        Write-Info 'design makes -- one gateway with route groups, not three gateways -- and this'
         Write-Info 'is what it looks like from outside.'
+        Write-Info 'The auth group carries no limit on purpose: throttling the login route is a'
+        Write-Info 'denial of service against your own users, and failed-password throttling is'
+        Write-Info "Keycloak's own brute-force detection rather than nginx's counter."
     } else {
-        Write-Fail "expected two Ingress objects sharing one address with different limits; found $($rows.Count) across $($addresses.Count) address(es) and $($limits.Count) distinct limit(s)"
+        Write-Fail "expected at least two Ingress objects sharing one address with different limits; found $($rows.Count) across $($addresses.Count) address(es) and $($limits.Count) distinct limit(s)"
     }
 }
 
@@ -447,6 +450,134 @@ if (-not $scaledObjects -or $scaledObjects.items.Count -eq 0) {
     } else {
         Write-Fail 'no HPA has a metric value yet. KEDA cannot read Prometheus.'
         Write-Info 'Look at:  kubectl -n keda logs deploy/keda-operator --tail=50'
+    }
+}
+
+# ===========================================================================
+# 6. Authentication and authorization, end to end
+# ===========================================================================
+# This check exists because of a gap the others left. Before Keycloak was
+# deployed, /admin answered 401 to everything and this script still reported
+# everything green: check 1 asks only "did the service answer, or did nginx?",
+# and a 401 answers that perfectly well. The route was unusable and nothing
+# said so.
+#
+# So this one asks the question that matters: can an administrator actually
+# get in, and is anyone else actually kept out? Three requests, three
+# different answers, and all three have to be right.
+Write-Check '6. Authentication and authorization'
+
+$realmUrl = "$Gateway/auth/realms/choose-your-fate"
+$tokenUrl = "$realmUrl/protocol/openid-connect/token"
+# The endpoint takes an integer id, and 1 is the first scene of the demo seed.
+# A header-versioned API: without X-API-VERSION the service answers 400 before
+# it looks at anything else.
+$adminUrl = "$Gateway/admin/scenes/1"
+$versionHeader = @{ 'X-API-VERSION' = '1' }
+
+function Get-RealmToken {
+    param([string]$Username, [string]$Password)
+    try {
+        $body = @{
+            grant_type = 'password'
+            client_id  = 'choose-your-fate-web'
+            username   = $Username
+            password   = $Password
+        }
+        $response = Invoke-RestMethod -Method Post -Uri $tokenUrl -Body $body -TimeoutSec 20 -ErrorAction Stop
+        return $response.access_token
+    } catch {
+        return $null
+    }
+}
+
+function Get-StatusCode {
+    param([string]$Url, [hashtable]$Headers)
+    try {
+        $r = Invoke-WebRequest -Uri $Url -Headers $Headers -TimeoutSec 20 -UseBasicParsing -ErrorAction Stop
+        return [int]$r.StatusCode
+    } catch {
+        if ($_.Exception.Response) { return [int]$_.Exception.Response.StatusCode }
+        return 0
+    }
+}
+
+$discovery = Get-StatusCode -Url "$realmUrl/.well-known/openid-configuration" -Headers @{}
+if ($discovery -ne 200) {
+    Write-Fail "Keycloak's discovery document is not reachable at $realmUrl (HTTP $discovery)"
+    Write-Info 'Everything below depends on it, so the rest of this check is skipped.'
+    Write-Info 'Look at:  kubectl -n choose-your-fate logs deploy/keycloak --tail=50'
+} else {
+    Write-Pass 'Keycloak answers through the gateway'
+
+    # The issuer Keycloak advertises has to be character-for-character what the
+    # services compare against. This is the single most common way the whole
+    # thing fails, and the error it produces names neither value.
+    $issuer = (Invoke-RestMethod -Uri "$realmUrl/.well-known/openid-configuration" -TimeoutSec 20).issuer
+    # -o json and ConvertFrom-Json, for the same reason check 2 does it: a
+    # jsonpath filter needs embedded double quotes, and Windows PowerShell 5.1
+    # eats those when building the command line for a native executable. The
+    # expression arrives malformed, matches nothing, and returns empty -- which
+    # reads like "the service has no issuer configured" rather than like a
+    # quoting bug. This script warned about it once already and I still walked
+    # into it, so here it is a second time.
+    $scDeploy = kubectl get deploy storycontent-manager -n $Namespace -o json 2>$null | ConvertFrom-Json
+    $configured = $null
+    if ($scDeploy) {
+        $configured = ($scDeploy.spec.template.spec.containers[0].env |
+            Where-Object { $_.name -eq 'KEYCLOAK_ISSUER_URI' } |
+            Select-Object -First 1).value
+    }
+    if ($issuer -eq $configured) {
+        Write-Pass "the issuer Keycloak mints matches what StoryContentManager expects"
+        Write-Info "  $issuer"
+    } else {
+        Write-Fail 'issuer mismatch -- every request will fail to decode the JWT'
+        Write-Info "  Keycloak mints : $issuer"
+        Write-Info "  service expects: $configured"
+    }
+
+    $authorToken = Get-RealmToken -Username 'author' -Password 'author-local-only'
+    $playerToken = Get-RealmToken -Username 'player' -Password 'player-local-only'
+
+    if (-not $authorToken -or -not $playerToken) {
+        Write-Fail 'could not get tokens for the seeded users'
+        Write-Info 'The realm import may not have run. It only runs against an empty data'
+        Write-Info 'directory -- see the README.'
+    } else {
+        Write-Pass 'the realm issues tokens for both seeded users'
+
+        $anonymous = Get-StatusCode -Url $adminUrl -Headers $versionHeader
+        $asPlayer  = Get-StatusCode -Url $adminUrl -Headers ($versionHeader + @{ Authorization = "Bearer $playerToken" })
+        $asAuthor  = Get-StatusCode -Url $adminUrl -Headers ($versionHeader + @{ Authorization = "Bearer $authorToken" })
+
+        Write-Info "no token -> $anonymous   player (USER) -> $asPlayer   author (ADMIN) -> $asAuthor"
+
+        if ($anonymous -eq 401) {
+            Write-Pass 'an unauthenticated request to /admin is refused (401)'
+        } else {
+            Write-Fail "/admin answered $anonymous without a token; expected 401"
+        }
+
+        if ($asPlayer -eq 403) {
+            Write-Pass 'a valid token without the ADMIN role is refused (403)'
+            Write-Info 'This is the one worth having. 401 only proves a lock exists; 403 proves'
+            Write-Info 'the service reads the role inside the token and acts on it, which is'
+            Write-Info 'what separates authorization from authentication.'
+        } else {
+            Write-Fail "/admin answered $asPlayer for a USER token; expected 403"
+        }
+
+        if ($asAuthor -eq 200) {
+            Write-Pass 'an ADMIN token gets through and the service answers with content (200)'
+        } else {
+            Write-Fail "/admin answered $asAuthor for an ADMIN token; expected 200"
+            if ($asAuthor -eq 500) {
+                Write-Info 'A 500 here is usually the JWKS URL: the service fetches signing keys'
+                Write-Info 'over the network, and that URL must resolve inside the cluster while'
+                Write-Info 'the issuer above stays the outside address. They are not the same.'
+            }
+        }
     }
 }
 

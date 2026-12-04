@@ -1,0 +1,224 @@
+# Keycloak -- the identity provider the whole system validates against.
+#
+# Added 4 December. Before it, StoryContentManager's /admin route answered 401
+# to everything: the merge that day made it an OAuth2 resource server demanding
+# the ADMIN role, and nothing in the cluster could issue a token to carry it.
+#
+# The realm is imported from a ConfigMap built out of
+# microservices/auth/choose-your-fate-realm.json, so the realm stays one file
+# owned by the group and this manifest does not copy it. It brings the USER and
+# ADMIN roles, both clients, the audience mapper, and the seeded author and
+# player users.
+#
+# start-dev, not start: see the comment on the volume. Development mode also
+# turns off the HTTPS requirement, which is what makes a plain-HTTP route
+# through the gateway work without a certificate Keycloak trusts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: identity-provider
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  strategy:
+    # ReadWriteOnce storage, and an embedded database inside it: the old pod
+    # has to let go of the data directory before the new one may open it.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keycloak
+        app.kubernetes.io/component: identity-provider
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        # The same hostPath problem tts-audio-store has, and it fails the same
+        # confusing way. The volume is created by the kubelet owned by root;
+        # this image runs as uid 1000, group 0. Keycloak writes a truststore
+        # into its data directory on every boot, cannot, and exits with
+        #   Failed to save truststore: .../data/keycloak-truststore.p12
+        #   (Permission denied)
+        # which says nothing about volumes or ownership.
+        #
+        # fsGroup does not help: the kubelet does not apply group ownership to
+        # a hostPath volume. A root init container that chowns it does.
+        #
+        # Only the data volume is mounted here. The realm ConfigMap is mounted
+        # read-only inside this path in the container below, and a recursive
+        # chown across it would fail.
+        - name: fix-data-permissions
+          image: busybox:1.37.0
+          command: ["sh", "-c", "chown -R 1000:0 /data && chmod -R g+rwX /data"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+      containers:
+        - name: keycloak
+          # Built from the Dockerfile beside this file, not pulled. See the
+          # comment at the top of it: the configuration is baked in at image
+          # build time so the server does not re-derive it on every boot.
+          image: registry.invalid/keycloak:26.8.2
+          imagePullPolicy: IfNotPresent
+          # "start --optimized", not "start-dev". --optimized is the promise
+          # that the build step already ran: the server skips it and starts in
+          # seconds instead of re-running it into the kubelet's patience.
+          #
+          # It also means a change to any build-time option here does nothing
+          # until the image is rebuilt. That is the trade, and it is the right
+          # way round -- the slow step happens once, where it is visible, and
+          # not on every pod start where it looks like a hang.
+          args: ["start", "--optimized", "--import-realm"]
+          ports:
+            - name: http
+              containerPort: 8080
+            # Keycloak 26 serves health and metrics on a separate management
+            # interface, not on the HTTP port that serves the realm. Probing
+            # 8080 gets a 404 and the pod never goes ready while the server
+            # itself is running perfectly -- which looks like a hung start.
+            #
+            # The /auth prefix applies here too: the management interface
+            # honours KC_HTTP_RELATIVE_PATH, so the path is /auth/health/ready
+            # and not /health/ready. Both halves of that were checked against
+            # the running pod, not assumed.
+            #
+            # Not in the Service: health is for the kubelet, and exposing it
+            # through the gateway would publish readiness to the internet.
+            - name: management
+              containerPort: 9000
+          env:
+            # Matches the service's own compose file. Without it the JVM sizes
+            # its heap from the container limit using its own default fraction,
+            # and the Quarkus build step below is the part that runs out first.
+            - name: JAVA_OPTS_APPEND
+              value: -XX:MaxRAMPercentage=70
+            # The public address, and the single most important value here.
+            # Keycloak writes it into every token's "iss" claim, and every
+            # service compares that claim against its own configured issuer as
+            # a plain string. Change this and every service's KEYCLOAK_ISSUER_URI
+            # has to change with it, or every request fails with
+            # "An error occurred while attempting to decode the Jwt" -- a message
+            # that names neither setting.
+            #
+            # The path is part of it: the gateway routes /auth here, so Keycloak
+            # has to know it lives under that prefix or every URL it generates,
+            # including the ones in its own discovery document, points at /.
+            # KC_HTTP_RELATIVE_PATH and KC_HEALTH_ENABLED are deliberately
+            # not here: they are build-time options and are set in the
+            # Dockerfile. Setting them again here would make the server rebuild
+            # at boot, which is the whole problem this image exists to avoid.
+            - name: KC_HOSTNAME
+              value: http://localhost/auth
+            # Behind ingress-nginx the connection Keycloak sees is plain HTTP
+            # from the controller. Without this it builds redirect URLs from
+            # that connection rather than from the headers the proxy sets, and
+            # a browser sent to log in lands on the wrong scheme.
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            # start, unlike start-dev, refuses to run without a hostname unless
+            # told not to check. KC_HOSTNAME above supplies one, so this is
+            # belt and braces -- but without it a hostname typo becomes a
+            # refusal to start rather than a wrong issuer, and the second is
+            # much easier to debug than the first.
+            - name: KC_HOSTNAME_STRICT
+              value: "false"
+
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-credentials
+                  key: admin-username
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-credentials
+                  key: admin-password
+
+            # The realm file refers to these by name and Keycloak expands them
+            # as it imports. The client secret has to be the same value
+            # AccountManager presents, which is why both read one Secret.
+            - name: ACCOUNT_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: account-oidc-credentials
+                  key: client-secret
+            # Where a browser would be sent back to after logging in. No
+            # frontend is deployed in this cluster, so this is the Compose
+            # default and nothing uses it yet.
+            - name: ACCOUNT_WEB_ORIGIN
+              value: http://localhost:5173
+            # GitHub as a brokered identity provider. Deliberately left empty:
+            # the realm still imports and the provider is still created, it
+            # just cannot complete a login. Real values are OAuth app
+            # credentials and do not belong in a manifest.
+            - name: GITHUB_CLIENT_ID
+              value: ""
+            - name: GITHUB_CLIENT_SECRET
+              value: ""
+          startupProbe:
+            httpGet:
+              path: /auth/health/ready
+              port: management
+            periodSeconds: 10
+            # Twenty minutes, which looks absurd until you watch it.
+            #
+            # start-dev re-runs Quarkus augmentation on every boot -- the
+            # "Updating the configuration and installing your custom providers"
+            # line -- and on an idle machine that is about fifteen seconds. On
+            # this one, with seventeen other pods already running, it has taken
+            # over seven minutes. A five-minute budget killed the container
+            # mid-build with SIGTERM (exit 143), which then restarts the build
+            # from the beginning, so a tight budget here does not fail fast: it
+            # fails forever.
+            #
+            # The startup probe is the right place for that patience. While it
+            # is running, liveness is suspended, so a genuinely wedged server
+            # is still caught -- just after this budget rather than during it.
+            failureThreshold: 120
+          livenessProbe:
+            httpGet:
+              path: /auth/health/live
+              port: management
+            periodSeconds: 20
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /auth/health/ready
+              port: management
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /opt/keycloak/data
+            - name: realm
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              # Higher than the 768m the compose file gives it, because the
+              # build step peaks well above what the running server needs.
+              memory: 1536Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: keycloak-data
+        - name: realm
+          configMap:
+            name: keycloak-realm

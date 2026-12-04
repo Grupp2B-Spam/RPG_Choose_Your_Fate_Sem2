@@ -1,0 +1,18 @@
+# Cluster-internal only. AccountManager is the only thing that may reach it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: account-vault
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: account-vault
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: account-vault
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql

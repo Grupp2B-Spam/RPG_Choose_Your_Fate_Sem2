@@ -202,7 +202,8 @@ kubectl delete namespace kubernetes-dashboard; kubectl delete clusterrolebinding
 
 | | Address |
 |---|---|
-| **Gateway** | <http://localhost/> — and <https://localhost/> with a self-signed certificate |
+| **Gateway** | <http://localhost/> -- and <https://localhost/> with a self-signed certificate |
+| Keycloak | <http://localhost/auth> -- admin console at <http://localhost/auth/admin> |
 | RabbitMQ management UI | <http://localhost:31672> |
 | Service NodePorts | 30081 storycontent, 30090 recap, 30080 scene, 30092 account, 30010 character |
 
@@ -218,6 +219,62 @@ repository:
 kubectl -n choose-your-fate get secret rabbitmq-credentials -o jsonpath='{.data.password}' | % { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) }
 ```
 
+### Getting in: Keycloak and a token
+
+Deployed 4 December. Everything the system needs from it is in
+`microservices/auth/choose-your-fate-realm.json`, which `setup.ps1` wraps in a
+ConfigMap -- the realm stays one file owned by the group, used by Compose and
+here, so the two cannot drift.
+
+`/admin/**` requires the `ADMIN` role. Two users are seeded: `author` has
+`ADMIN` and `USER`, `player` has only `USER`. Their passwords are deliberately
+obvious (`author-local-only`, `player-local-only`): this realm is for local
+work, and anything reachable from outside a laptop needs its own.
+
+To get a token and use it:
+
+```powershell
+$body = @{ grant_type='password'; client_id='choose-your-fate-web'; username='author'; password='author-local-only' }
+$token = (Invoke-RestMethod -Method Post -Uri 'http://localhost/auth/realms/choose-your-fate/protocol/openid-connect/token' -Body $body).access_token
+Invoke-RestMethod -Uri 'http://localhost/admin/scenes/1' -Headers @{ Authorization = "Bearer $token"; 'X-API-VERSION' = '1' }
+```
+
+`X-API-VERSION` is not optional: the API is versioned by header, and without it
+the service answers 400 before it looks at anything else.
+
+What that proves, and `verify.ps1` check 6 asserts all three:
+
+| | |
+|---|---|
+| no token | 401 |
+| `player`, a valid token without `ADMIN` | 403 |
+| `author` | 200, with content |
+
+The 403 is the one worth having. A 401 only shows that a lock exists; a 403
+shows the service reading the role inside the token and acting on it.
+
+The admin console password is in the cluster, not in this repository:
+
+```powershell
+kubectl -n choose-your-fate get secret keycloak-credentials -o jsonpath='{.data.admin-password}' | % { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) }
+```
+
+**Two addresses, and they are not interchangeable.** A service validating a
+token compares the `iss` claim against a string *and* fetches signing keys over
+the network. The first is `http://localhost/auth/realms/choose-your-fate`, the
+address outside the cluster, because that is what Keycloak minted into the
+token. The second is `http://keycloak:8080/auth/realms/...`, because the fetch
+happens from inside. Setting both to the same value fails every request with
+`An error occurred while attempting to decode the Jwt`, which names neither.
+
+**Changing the realm needs the volume emptied.** Keycloak imports a realm only
+when its data directory holds none, so editing
+`choose-your-fate-realm.json` does nothing to a Keycloak that has already
+started. Same shape as the database reset above: scale to zero, clear
+`/var/lib/choose-your-fate/keycloak`, scale back up.
+
+---
+
 ### TextToSpeechManager, and what it brought with it
 
 Added 1 December, when `main` gained the service. It is three objects, not one:
@@ -225,23 +282,38 @@ Added 1 December, when `main` gained the service. It is three objects, not one:
 `tts-audio-store` — MinIO — for the audio itself. Audio and metadata are kept
 apart deliberately; the service's own `SERVERLESS_GUIDE.md` explains why.
 
-Neither has a route through the gateway and neither has a NodePort. The service
-speaks gRPC, so a debugging door would need `grpcurl` rather than `curl` to be
-useful, and the audio store is an administrative interface. Both are reached
-with a port-forward:
+Neither has a route through the gateway and neither has a NodePort. The
+service speaks GraphQL over HTTP since the merge on 4 December -- it spoke gRPC
+before, and `speech.proto` and `GrpcSpeechClient.java` are both gone -- so a
+debugging door would now be plain `curl` against `/graphql`. The audio store is
+an administrative interface. Both are reached with a port-forward:
 
 ```powershell
 kubectl -n choose-your-fate port-forward svc/tts-audio-store 9002:9000 9003:9001
 ```
 
-**It runs the service's `local` profile, and that is a deliberate departure from
-the accepted design.** The guide specifies Knative scaling the application to
-zero with authenticated CloudEvent delivery. This cluster has no Knative, so the
-service consumes RabbitMQ directly instead, with `TTS_PROVIDER_MODE=mock`: real
-generation, real object storage, real job coordination, a bundled tone instead of
-a paid ElevenLabs call. Switching to real audio is `TTS_PROVIDER_MODE=elevenlabs`
-plus a Secret, not a rewrite. The manifest says all of this at the top of the
-file; the decision is ADR-036 in the group's decision log.
+**It runs the service's `local` profile, and that is a deliberate departure
+from the accepted design.** The guide specifies Knative scaling the application
+to zero with authenticated CloudEvent delivery. This cluster has no Knative, so
+the service consumes RabbitMQ directly instead. Installing Knative Serving and
+Eventing would add a second control plane to a single-node laptop cluster, and
+the delivery half -- a RabbitMQ source that mints its own authenticated
+CloudEvents -- is a project of its own that exists only to turn a queue the
+service already reads into HTTP requests. KEDA, which is installed, scales a
+queue consumer on the same signal. The manifest says all of this at the top of
+the file.
+
+**Synthesis does not work in this cluster.** It did until 4 December, with
+`TTS_PROVIDER_MODE=mock` playing a bundled tone. That merge deleted the mock
+provider, the bundled tone and the mode switch: the service now calls
+ElevenLabs over the network, always, and refuses to start without a key --
+`tts.provider-key must be configured`, at bean creation. `setup.ps1` writes a
+visibly fake placeholder when no real key is in the environment, so the pod
+runs and every synthesis fails into the dead-letter queue rather than the pod
+crash-looping. Set `ELEVEN_LABS_API_KEY` in the shell before running
+`setup.ps1` for real audio. It belongs in the Secret and nowhere else -- a free
+Docker Hub repository is public, so a key baked into an image is a published
+key.
 
 To watch the whole path work, publish a recap event and look at what appears:
 
@@ -249,9 +321,26 @@ To watch the whole path work, publish a recap event and look at what appears:
 kubectl -n choose-your-fate exec deploy/rabbitmq -- rabbitmqadmin -u <user> -p <pass> --non-interactive publish message --exchange choose-your-fate.recap --routing-key recap.generated.v2 --payload '{"eventType":"RecapGenerated","eventVersion":2,"eventId":"probe-1","text":"The party crossed the bridge at dusk."}'
 ```
 
-A few seconds later the queue is back to zero, MinIO holds
-`speech/v1/<sha256>.mp3`, and `speech_job` in `tts-vault` has one row in state
-`READY`. That is the chain: broker, consumer, synthesis, object store, metadata.
+Before 4 December that drained the queue to zero and left
+`speech/v1/<sha256>.mp3` in MinIO with a `speech_job` row in state `READY` --
+broker, consumer, synthesis, object store, metadata, in one pass.
+
+With the placeholder key in place it was run again on 4 December, and this is
+what it does now:
+
+```
+text-to-speech-manager.recap-generated       0 messages
+text-to-speech-manager.recap-generated.dlq   1 message
+speech_job   state=FAILED  attempts=3  error_code=GENERATION_FAILED
+```
+
+So the event path is still worth probing this way, and it still proves most of
+what it used to: the exchange routed, the consumer picked the message up, the
+job row was created and leased, the retry ran its three attempts, and the
+failure dead-lettered instead of vanishing or looping. Only the synthesis call
+and the object write are missing, and the `READY` row from 1 December is still
+in the table next to it as evidence that those worked when there was something
+to call.
 
 ### Routes through the gateway
 
@@ -468,11 +557,22 @@ the account exists. It is just not a precondition for the cluster to run.
 
 ### Two kinds of Dockerfile
 
-Three services (`storycontent-manager`, `recap-manager`, `account-manager`)
-have a Dockerfile starting with `COPY target/*.jar` and expect the jar to exist
-already. The other three run Maven themselves in a build stage. `deploy.ps1`
-handles both — it runs Maven in a container for the first kind — but unifying
-them on the self-building pattern would be one fewer thing for CI to get right.
+Two services -- `storycontent-manager` and `character-manager` -- have a
+Dockerfile starting with `COPY target/*.jar` and expect the jar to exist
+already. The other five run Maven themselves in a build stage. `deploy.ps1`
+handles both: it runs Maven in a container for the first kind, driven by the
+`NeedsJar` flag in its service table.
+
+That flag has to match the Dockerfile, and on 4 December both values had
+drifted. `recap-manager` and `account-manager` had moved to the self-building
+pattern on main, so Maven ran twice for them -- slow, but it worked.
+`character-manager` was the other way round and that one bites: it needs a jar
+and was marked as not needing one. It worked anyway for as long as a `target/`
+directory happened to be left over from an earlier build, and since `target/`
+is gitignored, nothing showed it. On a clean checkout the build fails with
+`lstat /target: no such file or directory`.
+
+If a service's Dockerfile changes shape, this flag changes with it.
 
 ---
 
@@ -660,7 +760,7 @@ result by the threshold and rounds up.
 The third skips Prometheus entirely: KEDA asks RabbitMQ how deep the queue is.
 Two signals rather than one is the point, not an inconsistency — the rule is to
 scale on the signal closest to the work, and for a queue consumer no request
-ever arrives at the gateway to count. ADR-033 and ADR-036 carry the argument.
+ever arrives at the gateway to count.
 
 The broker scaler needs credentials as one URI, which a `TriggerAuthentication`
 cannot assemble from two Secret keys. `setup.ps1` therefore reads
@@ -860,16 +960,54 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
   anywhere, including in Lens and the Dashboard. See above for why and how.
 - **`scene-indexer` has no probes.** No listening port to probe. See above.
 - **Four of five services have TCP probes only.** No Actuator. See above.
-- **StoryPathManager does not exist**, so `recap-manager` runs with
-  `STORYPATH_MODE=mock`. The recaps it produces are placeholder.
-- **No Keycloak, and two services now expect one.** `main` made Keycloak the
-  default token issuer for RecapManager and TextToSpeechManager, and both refuse
-  to start without an issuer. Both are running against the system's own RSA key
-  instead: RecapManager in `pem` mode, TextToSpeechManager in its `local`
-  profile. RecapManager is deliberately *not* on the `local` profile, because
-  that would also switch on `mock-character-access` and stop it checking that a
-  caller owns the character it is asking about. This is the OAuth/OIDC exam
-  requirement arriving through the back door, and it wants a real decision.
+- **StoryPathManager does not exist, and the mock that stood in for it is
+  gone.** `recap-manager` ran with `STORYPATH_MODE=mock` and produced
+  placeholder recaps. The merge on 4 December replaced the gRPC client with a
+  GraphQL one and dropped the mode switch, so there is now only a URL. It
+  points at a Service that does not exist, which turns a missing service into a
+  call-time failure instead of a startup failure. Recap generation that needs
+  story paths does not work here at all.
+- **A browser still cannot reach `/admin`.** This was the largest gap and it is
+  mostly closed: Keycloak was deployed on 4 December and `/admin` now works for
+  anything that can carry a bearer token -- Postman, curl, a test. What is left
+  is the browser case, because a browser has a session cookie and not a token.
+  The nginx BFF in `microservices/gateway/` is the piece that swaps one for the
+  other, and it is not deployed: its `location /` proxies to a `frontend` that
+  does not exist in this cluster, so it only becomes useful once there is a
+  front end to log in from. The alternative, an `auth-url` annotation, needs a
+  `configuration-snippet` to copy the token into the Authorization header, and
+  snippet annotations are disabled by default in recent ingress-nginx -- check
+  `allow-snippet-annotations` before counting on it.
+
+  The history below is kept because it explains the shape of what is deployed.
+  It changed shape on 4 December. RecapManager and TextToSpeechManager no
+  longer verify a bearer token at all -- both moved to shared secrets compared
+  as whole strings (`INTERNAL_GATEWAY_SECRET`, and `TTS_EVENT_SECRET` for the
+  event path), and the RSA-key workaround this cluster used for them is gone
+  along with the need for it.
+
+  Both are a stopgap and their owners know it. RecapManager's is being
+  aligned onto the same validation StoryContentManager does, which is where
+  the whole system is going: one bearer token, checked the same way
+  everywhere. Until that lands, the manifests configure what the code reads.
+
+  StoryContentManager went the other way first: it became an OAuth2 resource
+  server, and `/admin/**` requires the `ADMIN` role from `realm_access.roles`.
+  For a few hours there was no Keycloak to issue one, and the result was a
+  confusing pair to look at: the pod healthy and ready -- the signing key is
+  fetched lazily and `/actuator/health` is exempt -- while every request to
+  `/admin` got 401. That is what the Keycloak deployment closed.
+
+- **TextToSpeechManager cannot synthesize audio.** The mock provider and its
+  bundled tone were deleted on 4 December; the service calls ElevenLabs over
+  the network now, with no mode switch. A blank key does not merely fail at
+  synthesis -- the service refuses to start, with `tts.provider-key must be
+  configured` -- so `setup.ps1` writes a visibly fake placeholder when no real
+  key is in the environment. The pod then runs and every job fails three times
+  and dead-letters. Set `ELEVEN_LABS_API_KEY` before `setup.ps1` for real
+  audio. Everything around the synthesis call -- queue, consumer, job table,
+  lease, object store, retry and dead-letter -- still works and can still be
+  shown.
 - **TextToSpeechManager does not scale to zero**, which is what the serverless
   requirement actually asks for. It runs as an ordinary Deployment with a floor
   of one. The accepted design is Knative; KEDA can also do it for a queue
@@ -881,17 +1019,19 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
 - **The demo seed is in the content database.** `story-content-vault` is loaded
   from `db-init/`, which is a schema plus `02_seed_demo_content.sql`. Fine for a
   demo; it is not authored content and should not be mistaken for any.
-- **No monitoring.** There is a Prometheus, but it is the autoscaler's input and
-  is configured as such — two hours of retention, no storage, no Grafana, no
-  alerting, no logs. Promtail, Loki and Grafana are on the architecture diagram
-  and in no part of this repository.
+- **No monitoring in the cluster.** There is a Prometheus, but it is the
+  autoscaler's input and is configured as such -- two hours of retention, no
+  storage, no Grafana, no alerting, no logs. A `monitoring/` directory arrived
+  on main on 4 December with Alloy, Loki and Grafana wired up for Compose.
+  Nothing of it is installed here and none of it has been tried from this
+  tree.
 - **`scene-indexer` still does not autoscale**, and now it could. The exchange
   mismatch that kept its queue permanently empty was fixed on `main`, and its
   handler is guarded by an atomic `version < sceneVersion` predicate, which is
-  exactly the commutativity test ADR-011 sets. It wants the same queue-depth
-  ScaledObject TextToSpeechManager has. Not done here because adding a service
-  to the scaling scheme is a decision ADR-011 should record by name, and it does
-  not name the indexer.
+  exactly the commutativity test the group's scaling rule sets. It wants the
+  same queue-depth ScaledObject TextToSpeechManager has. Not done here because
+  adding a service to the scaling scheme is a decision that rule should record
+  by name, and it does not name the indexer.
 - **The TLS certificate is self-signed**, and HTTP→HTTPS redirect is off so that
   `curl` and browsers do not stop to complain about it. TLS still terminates at
   the gateway, which is the part that matters.
@@ -925,6 +1065,58 @@ kubectl -n ingress-nginx logs deploy/ingress-nginx-controller  # gateway
 | MySQL authentication failures after a teardown | the volume survived with the old password while the secret was regenerated — `teardown.ps1 -IncludeData` and start over |
 | `Probe failed: command timed out` | see below |
 | `NoClassDefFoundError` for a class you cannot find in the source | a stale `target/` — see below |
+
+### Keycloak, which cost an evening
+
+Three separate failures, in the order they appeared. None of them says what is
+actually wrong, which is why they are written down.
+
+**`Failed to save truststore: .../data/keycloak-truststore.p12 (Permission
+denied)`.** The same hostPath problem `tts-audio-store` has. The kubelet
+creates the directory owned by root; the image runs as uid 1000, group 0, and
+writes a truststore into its data directory on every boot. `fsGroup` does not
+help -- the kubelet does not apply group ownership to a hostPath volume. A root
+init container that `chown`s it does.
+
+**A half-migrated database that survives the fix.** The crash above interrupts
+Keycloak's Liquibase migration partway. Every later boot then fails with
+`Duplicate column name "POST_BROKER_LOGIN_FLOW_ID"` -- a changeset trying to add
+a column an earlier run already added. Fixing the permission does not fix this,
+because the broken database is still on the volume. It has to be emptied; the
+reset recipe is the same shape as the one for a database vault above.
+
+**`CrashLoopBackOff` with a server that is running perfectly.** Keycloak 26
+serves `/health/ready` on a **separate management interface on port 9000**, not
+on the HTTP port that serves the realm. A probe pointed at 8080 gets a 404
+forever. The relative path applies to it too, so with
+`KC_HTTP_RELATIVE_PATH=/auth` the path is `/auth/health/ready`. Checked against
+the running pod rather than assumed:
+
+```
+404  :9000/health/ready
+200  :9000/auth/health/ready    <- this one
+404  :8080/auth/health/ready
+```
+
+**And the one underneath all of it: `start-dev` rebuilds on every boot.**
+Several of Keycloak's options are build-time, `KC_HEALTH_ENABLED` and
+`KC_HTTP_RELATIVE_PATH` among them. Set as environment variables on the stock
+image they work, but the server re-runs Quarkus augmentation at startup and
+caches the result in the container's writable layer -- which a restart throws
+away. On an idle machine that is fifteen seconds and invisible. With the rest
+of this cluster running it took over twenty minutes, and the startup probe
+killed the container mid-build with SIGTERM (exit 143), which starts the next
+attempt from the beginning. **A tight probe budget there does not fail fast, it
+fails forever.**
+
+Raising the budget treats the symptom. `kubernetes/keycloak/Dockerfile` treats
+the cause: it runs `kc.sh build` once at image build time and the Deployment
+runs `start --optimized`, which is the promise that the build already happened.
+The cost is that changing a build-time option now means rebuilding the image --
+which is the right way round, because the slow step is visible once instead of
+hidden on every pod start.
+
+---
 
 ### Two that cost real time while this was built
 

@@ -314,6 +314,91 @@ if (Test-SecretExists 'tts-audio-store-credentials') {
     Write-Ok 'tts-audio-store-credentials'
 }
 
+# AccountManager gained a database of its own on 4 December. It connects as
+# account_manager, not root, so both passwords are generated here.
+if (Test-SecretExists 'account-vault-credentials') {
+    Write-Kept 'account-vault-credentials already exists'
+} else {
+    Invoke-Kubectl @('create', 'secret', 'generic', 'account-vault-credentials',
+        '-n', $Namespace,
+        "--from-literal=root-password=$(New-RandomPassword)",
+        "--from-literal=app-password=$(New-RandomPassword)") 'creating account-vault-credentials'
+    Write-Ok 'account-vault-credentials'
+}
+
+# Keycloak's own administrator. This is the account that opens the admin
+# console at /auth/admin -- not a realm user, and not something any service
+# authenticates with. Generated rather than defaulted so there is no published
+# password in the repository.
+if (Test-SecretExists 'keycloak-credentials') {
+    Write-Kept 'keycloak-credentials already exists'
+} else {
+    Invoke-Kubectl @('create', 'secret', 'generic', 'keycloak-credentials',
+        '-n', $Namespace,
+        '--from-literal=admin-username=admin',
+        "--from-literal=admin-password=$(New-RandomPassword)") 'creating keycloak-credentials'
+    Write-Ok 'keycloak-credentials'
+    Write-Note 'Read the admin password with: kubectl -n choose-your-fate get secret keycloak-credentials -o jsonpath="{.data.admin-password}" | base64 -d'
+}
+
+# AccountManager refuses to start without this: it builds the Keycloak client
+# registration at startup and fails with "Set ACCOUNT_OIDC_CLIENT_SECRET to the
+# Keycloak client secret". The value is arbitrary but shared -- the realm in
+# microservices/auth/ expands the same name at import time -- so it is
+# generated once here and will serve both when Keycloak is deployed.
+if (Test-SecretExists 'account-oidc-credentials') {
+    Write-Kept 'account-oidc-credentials already exists'
+} else {
+    Invoke-Kubectl @('create', 'secret', 'generic', 'account-oidc-credentials',
+        '-n', $Namespace,
+        "--from-literal=client-secret=$(New-RandomPassword)") 'creating account-oidc-credentials'
+    Write-Ok 'account-oidc-credentials'
+}
+
+# -- the shared internal secrets ---------------------------------------------
+# The merge on 4 December replaced RSA token verification in RecapManager and
+# TextToSpeechManager with shared secrets compared as whole strings. One pair of
+# services has to agree on the gateway secret, so it is generated once here and
+# read by both; the event secret is TextToSpeechManager's alone. A blank value
+# rejects every request, which is why these are generated rather than defaulted.
+if (Test-SecretExists 'internal-gateway-credentials') {
+    Write-Kept 'internal-gateway-credentials already exists'
+} else {
+    Invoke-Kubectl @('create', 'secret', 'generic', 'internal-gateway-credentials',
+        '-n', $Namespace,
+        "--from-literal=gateway-secret=$(New-RandomPassword)",
+        "--from-literal=tts-event-secret=$(New-RandomPassword)") 'creating internal-gateway-credentials'
+    Write-Ok 'internal-gateway-credentials'
+}
+
+# -- the speech provider key -------------------------------------------------
+# TextToSpeechManager lost its mock provider in the same merge and now calls
+# ElevenLabs for real. The service refuses to start on a blank key -- it fails
+# at bean creation with "tts.provider-key must be configured", not at the first
+# synthesis -- so a placeholder goes in when there is no real key. That is the
+# difference between a pod that runs and dead-letters its jobs, which still
+# demonstrates the queue, the lease, the job table and the retry path, and a
+# pod in CrashLoopBackOff, which demonstrates nothing.
+#
+# Set ELEVEN_LABS_API_KEY in the shell before running this to put a real key
+# in. It is never written to a file and never baked into an image: a free
+# Docker Hub repository is public, so a key in an image is a published key.
+if (Test-SecretExists 'tts-provider-credentials') {
+    Write-Kept 'tts-provider-credentials already exists'
+} else {
+    $elevenLabsKey = $env:ELEVEN_LABS_API_KEY
+    $isPlaceholder = -not $elevenLabsKey
+    if ($isPlaceholder) { $elevenLabsKey = 'not-a-real-key-synthesis-will-fail' }
+    Invoke-Kubectl @('create', 'secret', 'generic', 'tts-provider-credentials',
+        '-n', $Namespace,
+        "--from-literal=eleven-labs-api-key=$elevenLabsKey") 'creating tts-provider-credentials'
+    if ($isPlaceholder) {
+        Write-Note 'tts-provider-credentials holds a placeholder; the pod starts but every synthesis fails.'
+    } else {
+        Write-Ok 'tts-provider-credentials'
+    }
+}
+
 # -- the broker URI KEDA needs -----------------------------------------------
 # KEDA's RabbitMQ scaler wants one string with the credentials inside it, and a
 # TriggerAuthentication cannot assemble one from two secret keys. So this reads
@@ -493,6 +578,27 @@ function Set-SqlConfigMap {
     if ($LASTEXITCODE -ne 0) { throw "could not apply ConfigMap $Name" }
     Remove-Item -LiteralPath $temp -Force
     Write-Ok $Name
+}
+
+# -- the Keycloak realm ------------------------------------------------------
+# The realm is one file owned by the group in microservices/auth/, used both by
+# Compose and here. This wraps it in a ConfigMap rather than copying it, so the
+# two cannot drift.
+#
+# Refreshed on every run, like the schema ConfigMaps -- and with the same
+# caveat, for the same kind of reason: Keycloak imports a realm only when its
+# data directory holds no realm yet, so a changed file here does not reach a
+# Keycloak that has already started once. The README says how to reset it.
+$realmSource = Join-Path $RepoRoot 'microservices\auth\choose-your-fate-realm.json'
+if (Test-Path -LiteralPath $realmSource) {
+    $rendered = kubectl create configmap keycloak-realm -n $Namespace `
+        "--from-file=choose-your-fate-realm.json=$realmSource" --dry-run=client -o yaml
+    if ($LASTEXITCODE -ne 0) { throw 'could not render ConfigMap keycloak-realm' }
+    $rendered | kubectl apply -f -
+    if ($LASTEXITCODE -ne 0) { throw 'could not apply ConfigMap keycloak-realm' }
+    Write-Ok 'keycloak-realm'
+} else {
+    Write-Note "$realmSource does not exist, so keycloak-realm was skipped. Keycloak will start with no realm and every /admin request stays 401."
 }
 
 Set-SqlConfigMap -Name 'recap-vault-init' -KeyName '01_schema_recap_vault.sql' `

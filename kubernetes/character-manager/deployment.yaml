@@ -66,6 +66,17 @@ spec:
             # a URL where a hostname belongs, so that one has to be set too.
             - name: RABBITMQ_HOST
               value: rabbitmq
+            # Not redundant, and the pod does not start without it. Kubernetes
+            # injects Docker-link compatibility variables for every Service in
+            # the namespace, so a Service named "rabbitmq" gives every pod
+            # RABBITMQ_PORT=tcp://10.x.x.x:5672. This service reads
+            # ${RABBITMQ_PORT:5672} expecting a number and dies with
+            #   NumberFormatException: For input string: "tcp://10.98.153.38:5672"
+            # A container's own env overrides the injected one, so setting it
+            # here wins. recap-manager and text-to-speech-manager hit exactly
+            # the same trap; the README writes it up once.
+            - name: RABBITMQ_PORT
+              value: "5672"
             - name: RABBITMQ_USERNAME
               valueFrom:
                 secretKeyRef:
