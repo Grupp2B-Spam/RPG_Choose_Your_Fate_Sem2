@@ -17,7 +17,7 @@ pre-Flyway schema containing saved narratives/ownership/outbox records, and a
 second startup with no pending changes. It creates and removes only uniquely
 named `recap_migration_*` schemas on the configured test server. Its database user
 needs CREATE/DROP DATABASE privileges. GitHub Actions runs it alongside the TTS
-gRPC connection scenario using its disposable MySQL container; no AI/TTS provider
+GraphQL connection scenario using its disposable MySQL container; no AI/TTS provider
 is contacted by the migration checks. To run just these scenarios manually:
 
 ```powershell
@@ -31,8 +31,8 @@ is contacted by the migration checks. To run just these scenarios manually:
    internal credentials; never commit them. Environment variables with the same names
    override this file. `LIVE_TEST_CONFIG` can select another properties file.
 2. Run RabbitMQ, both MySQL vaults and MinIO. Start TTS separately using
-   its own test runner and a mocked ElevenLabs provider. Set `LIVE_TEST_TTS_GRPC_TARGET`,
-   `LIVE_TEST_TTS_GRPC_PLAINTEXT`, `LIVE_TEST_TTS_EXCHANGE`, `LIVE_TEST_TTS_QUEUE`
+   its own test runner and a mocked ElevenLabs provider. Set `LIVE_TEST_TTS_GRAPHQL_URL`,
+   `LIVE_TEST_TTS_EXCHANGE`, `LIVE_TEST_TTS_QUEUE`
    and `LIVE_TEST_EXPECTED_AUDIO` to that instance's connection settings and expected
    mock response. RecapManager neither builds nor launches TTS and imports none of
    its source files. No ElevenLabs credential is needed. The returned signed MinIO URL
@@ -85,8 +85,8 @@ the expected mock response to RecapManager. Recap's tests start their own applic
 Both paid integrations remain mocked.
 
 As agreed, StoryPathManager is **not launched or replaced**. CI explicitly runs
-only `recapProductionGrpcClientReceivesCompletedSpeechFromTheRealTtsService` from
-Recap's live class, using the application-wired gRPC client against the real TTS
+only `recapProductionGraphQlClientReceivesCompletedSpeechFromTheRealTtsService` from
+Recap's live class, using the application-wired GraphQL client against the real TTS
 process. It also runs all TTS live scenarios. The StoryPath client/proto remains
 ready for integration. The two history-dependent live tests are not claimed as
 passing; the full profile requires that future real service and prepared choices.
@@ -94,16 +94,16 @@ passing; the full profile requires that future real service and prepared choices
 To run the same available Recap scenario locally:
 
 ```powershell
-.\mvnw.cmd -Plive-connections "-Dit.test=RecapConnectionsLiveIT#recapProductionGrpcClientReceivesCompletedSpeechFromTheRealTtsService" verify
+.\mvnw.cmd -Plive-connections "-Dit.test=RecapConnectionsLiveIT#recapProductionGraphQlClientReceivesCompletedSpeechFromTheRealTtsService" verify
 ```
 
 ## Assertions across the actual workflow
 
 `RecapConnectionsLiveIT` covers:
 
-- Real HTTP/gRPC receivers authenticate internal credentials and the asserted
+- Real HTTP/GraphQL receivers authenticate internal credentials and the asserted
   AccountManager ID. Browser login/session checks are outside these services.
-- The production StoryPath gRPC client sends authenticated incremental requests
+- The production StoryPath GraphQL client sends authenticated incremental requests
   and receives the actual character, account and choice data.
 - A real HTTP v2 request enters RecapManager, uses mocked Ollama through real
   Spring AI/AiTools, commits the narrative/checkpoint to real MySQL and publishes
@@ -112,12 +112,12 @@ To run the same available Recap scenario locally:
   body. It does not consume from or purge the application queue. Passive topology
   checks fail if the required real queue/exchange/consumer is missing.
 - The test waits for the real TTS metadata vault to report READY **before** any
-  audio lookup. This prevents gRPC fallback generation from hiding broken event
+  audio lookup. This prevents GraphQL fallback generation from hiding broken event
   delivery. A second actual Recap HTTP request asks for audio, exercises the
-  application-wired TTS gRPC client, reuses the saved narrative without another
+  application-wired TTS GraphQL client, reuses the saved narrative without another
   model call, and downloads the returned signed MinIO audio.
 - A separate test starts real Recap against independently running TTS, exercises its application-wired
-  authenticated gRPC client and verifies READY with the exact mock-provider bytes.
+  authenticated GraphQL client and verifies READY with the exact mock-provider bytes.
 
 There is deliberately no assertion about the quality of an AI-generated story:
 the provider is mocked, and narrative quality is not a connection requirement.
@@ -131,9 +131,9 @@ RecapManager and TTS.
 | Connection touching these services | Coverage or limit |
 | --- | --- |
 | Gateway/frontend -> Recap HTTP | Real Recap HTTP listener, internal credential validation and trusted headers are exercised. The test acts as the gateway; this checkout has no actual gateway sender to execute. |
-| Recap -> StoryPath gRPC | Real production client against a required running StoryPath. No StoryPath service implementation exists in this checkout; its owning team must supply it. |
-| Recap -> TTS gRPC | Real client/server request and response, cache miss and subsequent reuse. |
-| Recap -> RabbitMQ -> TTS | Actual Recap publication and actual TTS completion observed independently of gRPC fallback. |
+| Recap -> StoryPath GraphQL | Real production client against a required running StoryPath. No StoryPath service implementation exists in this checkout; its owning team must supply it. |
+| Recap -> TTS GraphQL | Real client/server request and response, cache miss and subsequent reuse. |
+| Recap -> RabbitMQ -> TTS | Actual Recap publication and actual TTS completion observed independently of GraphQL fallback. |
 | Event delivery component -> TTS HTTP | TTS live suite sends authenticated CloudEvents. It proves TTS handling, not that Knative's RabbitMQ source is installed/configured. |
 | Gateway -> AccountManager session check | Owned by those projects. Recap/TTS do not call Keycloak or validate browser sessions. |
 | Recap -> Ollama HTTP | Explicit test-only replacement; real provider deliberately not tested. |

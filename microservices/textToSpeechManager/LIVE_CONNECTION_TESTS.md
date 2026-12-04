@@ -44,13 +44,13 @@ provider credentials are required. No test helper belongs in a published service
 1. A persistent real `RecapGenerated` event is published to the existing exchange,
    with mandatory routing and broker confirmation. A real queue consumer must be
    present. The test observes the actual speech job reaching READY in MySQL before
-   making any gRPC request, preventing gRPC fallback from masking broken delivery.
-   It then calls the actual gRPC cache lookup, downloads signed MinIO audio and
+   making any GraphQL request, preventing GraphQL fallback from masking broken delivery.
+   It then calls the actual GraphQL cache lookup, downloads signed MinIO audio and
    confirms that the job was reused without another generation attempt.
 2. An authenticated HTTP CloudEvent is delivered to the real `/events/recap`
    endpoint. A successful response must correspond to a completed stored job.
    Redelivering the same event must leave its hash, state, attempts and update time
-   unchanged. An actual gRPC lookup and audio download verify reuse.
+   unchanged. An actual GraphQL lookup and audio download verify reuse.
 
 These tests publish unique text, call the actual provider adapter against the
 mock HTTP server, then compare the downloaded MinIO object with its fixture bytes.
@@ -84,7 +84,7 @@ No other microservice is modified or simulated by production fixtures.
 real RabbitMQ, both vaults and MinIO from the owning Compose definitions, with
 separate internal and event-delivery credentials generated and masked per run. No production repository secrets
 or paid provider keys are required. The fixture starts the actual TTS process;
-the Recap suite also starts its real application for their gRPC connection.
+the Recap suite also starts its real application for their GraphQL connection.
 Cleanup removes disposable CI containers/volumes and reports are uploaded.
 
 StoryPathManager is not implemented and is deliberately not started or replaced.

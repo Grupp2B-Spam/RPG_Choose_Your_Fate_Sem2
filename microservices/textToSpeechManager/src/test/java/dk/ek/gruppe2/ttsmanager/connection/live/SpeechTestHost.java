@@ -22,8 +22,7 @@ public final class SpeechTestHost {
         Files.createDirectories(output.toAbsolutePath().getParent());
         // The helper has already verified HTTP readiness and the real RabbitMQ consumer.
         Path pending = output.resolveSibling(output.getFileName() + ".pending");
-        Files.writeString(pending, "LIVE_TEST_TTS_GRPC_TARGET=" + speech.target()
-                + "\nLIVE_TEST_TTS_GRPC_PLAINTEXT=true"
+        Files.writeString(pending, "LIVE_TEST_TTS_GRAPHQL_URL=" + speech.url() + "/graphql"
                 + "\nLIVE_TEST_TTS_EXCHANGE=" + speech.exchange()
                 + "\nLIVE_TEST_TTS_QUEUE=" + speech.queue()
                 + "\nLIVE_TEST_EXPECTED_AUDIO=" + new String(LiveSpeechApplication.AUDIO, StandardCharsets.UTF_8)

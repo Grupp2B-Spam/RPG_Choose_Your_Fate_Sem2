@@ -14,26 +14,23 @@ No Kubernetes manifests are supplied.
 ## Why this can scale to zero
 
 A replica is a running copy of the application's container. At zero replicas,
-there is no application process to receive gRPC calls or consume RabbitMQ. Knative
+there is no application process to receive GraphQL calls or consume RabbitMQ. Knative
 supplies an activation path that holds an arriving request while a replica starts.
 NGINX ingress alone cannot do this. RabbitMQ, MinIO, MySQL and the activation and
 event-delivery infrastructure remain available while application replicas stop.
 The first request can incur scheduling, image retrieval and Java startup delays.
 See [Knative request flow](https://knative.dev/docs/serving/request-flow/).
 
-Serverless does not prohibit gRPC. The container must support the platform's
-HTTP/2 routing and request lifecycle. Armeria serves native gRPC, event-delivery
-HTTP and probes on one listener, while Spring Boot supplies configuration and
-dependency injection. The application honors `PORT` and supports cleartext HTTP/2
-behind a trusted TLS-terminating platform proxy. It has no permanent queue
-subscription or scheduled worker in production. See
-[Knative's runtime contract](https://github.com/knative/specs/blob/main/specs/serving/runtime-contract.md)
-and [Armeria gRPC services](https://armeria.dev/docs/server/grpc/).
+Armeria serves GraphQL, event delivery and probes on one HTTP listener, while
+Spring Boot supplies configuration and dependency injection. The application
+honors `PORT`; HTTP/1.1 and HTTP/2 are supported behind a trusted TLS-terminating
+platform proxy. It has no permanent queue subscription or scheduled worker in
+production. See [Knative's runtime contract](https://github.com/knative/specs/blob/main/specs/serving/runtime-contract.md).
 
 Generation runs inside an event request. Returning success means the audio and its
 metadata are ready; the service never responds successfully and leaves generation
 running on an untracked background thread. The alternative of keeping a small
-gRPC API running and scaling only queue workers to zero was considered; the user
+GraphQL API running and scaling only queue workers to zero was considered; the user
 selected whole-application scale-to-zero despite the additional activation needs.
 
 ## Why audio and metadata use different stores
@@ -75,13 +72,10 @@ every possible crash.
 6. When requests finish and the idle window passes, Knative may stop every
    application replica. Audio, metadata and queued work remain durable.
 
-The gRPC wire contract stays
-`choose_your_fate.speech.v1.SpeechService/GetOrCreateSpeech`. The Java package is
-local to each service. The request now contains only `text = 2` and `wait_millis = 6`;
-removed request fields 1, 3, 4 and 5 and their names are reserved against reuse.
-The response still returns the TTS-calculated hash, status and audio URL. Update
-both services together: older RecapManager clients calculated an expected audio
-hash themselves, which is incompatible with service-owned synthesis configuration.
+The GraphQL endpoint is `POST /graphql`; mutation `getOrCreateSpeech` takes
+`text: String!` and `waitMillis: Int!`. Its [SDL](src/main/resources/graphql/speech.graphqls)
+and [request contract](../recapManager/contracts/SPEECH_GRAPHQL_CONTRACT.md) define
+the hash, status and signed audio URL result. Both services must be updated together.
 `READY` returns a newly signed audio URL without provider work. On a `QUEUED` miss,
 the API publishes a persistent `SpeechRequested` event to the same consumer-owned
 queue and requires a routed broker confirmation before returning `PENDING`. This
@@ -89,14 +83,14 @@ version 2 event references only the stored job hash, not synthesis settings. The
 worker loads the job's original settings from MySQL, so a configuration update
 does not change work already queued. The API polls job status within the requested
 wait. A publication failure becomes
-gRPC `UNAVAILABLE`; a later request can repair the interrupted handoff. Confirmed
+a GraphQL error with `extensions.code=UNAVAILABLE`; a later request can repair the interrupted handoff. Confirmed
 publication proves broker acceptance, not completed generation.
 
 Inside TextToSpeechManager, both paths use the SHA-256 identity over four-byte
 length-prefixed UTF-8
 values: `recap-speech-v1`, exact text, voice, model and output format. The configured
 voice/model/MP3 format is enforced before paid generation. Repeated deliveries and
-queue/RPC races therefore converge on the same job and audio identity.
+queue/GraphQL races therefore converge on the same job and audio identity.
 
 The general contracts README describes a different event envelope. This consumer
 preserves RecapManager's actual flat event contract; changing it requires a
@@ -108,7 +102,7 @@ The cluster owner must provide these components and settings; this change does n
 install or create them:
 
 - Knative Serving with a working networking layer and zero minimum application
-  replicas. Configure its application port for native HTTP/2/gRPC (`h2c`). The
+  replicas. Route ordinary HTTP POST requests to its application port; native gRPC routing is no longer needed. The
   default local port is 9093; Knative's injected `PORT` takes precedence.
 - Queue-to-HTTP delivery with authenticated CloudEvents, bounded backoff/retries
   and dead-letter handling. The platform component must retain responsibility for
@@ -131,7 +125,7 @@ See [Knative RabbitMQSource](https://knative.dev/docs/eventing/sources/rabbitmq-
 
 ## Internal identity and authenticated event delivery
 
-gRPC requires `x-gateway-secret` and a verified `x-account-manager-id`. These
+GraphQL requires `x-gateway-secret` and a verified `x-account-manager-id`. These
 services do not validate Keycloak tokens or browser sessions. AccountManager and
 the gateway own those checks. See the [gateway identity contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md).
 
@@ -147,14 +141,11 @@ transport and inject secrets through the deployment mechanism.
 Route calls through the Knative service URL or its configured gateway. Sending
 requests directly to a revision pod or bypassing Knative with an ordinary
 Kubernetes Service cannot activate a zero-replica application. External NGINX
-must forward to the Knative route, preserve its host, the gRPC path, internal credential and verified account
-metadata, and retain HTTP/2 rather than downgrading native gRPC to HTTP/1.1.
-
-TLS can terminate at the trusted platform edge, with h2c inside the protected
-network. If using an encrypted upstream, configure the controller's gRPC/TLS mode
-accordingly. Do not rewrite gRPC method paths. Expose only the intended caller
-route publicly; `/events/recap` and probes should remain internal. See
-[NGINX gRPC routing](https://kubernetes.github.io/ingress-nginx/examples/grpc/).
+must forward to the Knative route, preserve its host, `/graphql` path, internal
+credential and verified account headers. Ordinary HTTP/1.1 proxying is supported;
+no gRPC-specific ingress mode is required. TLS may terminate at the trusted edge,
+with protected internal HTTP or HTTPS as configured by the cluster owner. Expose
+only the intended caller route publicly; `/events/recap` and probes stay internal.
 
 The community `kubernetes/ingress-nginx` controller retired in March 2026; it is
 distinct from F5's NGINX Ingress Controller. The cluster owner must identify which
@@ -170,7 +161,7 @@ and database connection/query waits to a few seconds. Event requests have a
 Knative request timeouts to include event processing and cold-start time. Allow
 at least 130 seconds for pod termination to cover the 125-second graceful shutdown.
 
-gRPC validates `wait_millis` against a 5-second default maximum. Its polling budget
+GraphQL validates `waitMillis` against a 5-second default maximum. Its polling budget
 includes time already spent coordinating/publishing; dependency operations have
 their own bounds. RecapManager's deadline remains the final caller-side bound.
 A cold start can exceed it; RecapManager already maps deadline expiry to audio
@@ -250,11 +241,11 @@ Run `./mvnw.cmd clean verify` from this directory on Windows, or
 `bash ./mvnw clean verify` on Linux/macOS. Unit, integration and connection tests
 check content identity, duplicate generation, leases, crash recovery, bounded
 attempts, cache misses, fresh URLs and caller/delivery authorization. Network tests
-demonstrate native gRPC and HTTP on one port. External provider/audio responses
+demonstrate native GraphQL and HTTP on one port. External provider/audio responses
 are substituted; database integration uses H2 in MySQL compatibility mode.
 
 Deployment acceptance still requires real MySQL/MinIO/RabbitMQ connectivity and a
-cluster test: let application replicas reach zero, deliver an event and a gRPC
+cluster test: let application replicas reach zero, deliver an event and a GraphQL
 cache miss, verify activation and persisted audio, then stop a processing replica
 and verify recovery/redelivery. Verify signed-URL playback from the frontend and
 that untrusted callers cannot access event delivery. No Kubernetes, ingress,

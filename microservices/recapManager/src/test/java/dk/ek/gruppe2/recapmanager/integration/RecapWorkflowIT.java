@@ -4,7 +4,7 @@ import dk.ek.gruppe2.recapmanager.ai.AiTools;
 import dk.ek.gruppe2.recapmanager.config.*;
 import dk.ek.gruppe2.recapmanager.controller.*;
 import dk.ek.gruppe2.recapmanager.enums.AiRequestType;
-import dk.ek.gruppe2.recapmanager.grpc.speech.v1.*;
+import dk.ek.gruppe2.recapmanager.speech.*;
 import dk.ek.gruppe2.recapmanager.model.SummarySnapshot;
 import dk.ek.gruppe2.recapmanager.repository.*;
 import dk.ek.gruppe2.recapmanager.security.*;
@@ -75,8 +75,7 @@ class RecapWorkflowIT {
         when(speech.getOrCreate(any())).thenAnswer(call -> {
             SpeechRequest request = call.getArgument(0);
             speechRequests.add(request);
-            return SpeechResponse.newBuilder().setContentHash("c".repeat(64)).setStatus(SpeechStatus.READY)
-                    .setAudioUrl("https://audio.example.test/journey.mp3").build();
+            return new SpeechResponse("c".repeat(64), SpeechStatus.READY, "https://audio.example.test/journey.mp3");
         });
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }

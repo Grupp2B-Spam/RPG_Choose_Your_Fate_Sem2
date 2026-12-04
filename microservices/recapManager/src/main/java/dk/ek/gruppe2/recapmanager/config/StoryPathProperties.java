@@ -12,8 +12,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "app.storypath")
 public class StoryPathProperties {
-    @NotBlank private String target = "localhost:9091";
-    private boolean plaintext = false;
+    @NotBlank private String url = "https://localhost:9091/graphql";
     @Min(1) @Max(60000) private long deadlineMillis = 3000;
     @Min(1) @Max(1000) private int pageSize = 100;
     @Min(1) @Max(1000) private int maxPages = 100;

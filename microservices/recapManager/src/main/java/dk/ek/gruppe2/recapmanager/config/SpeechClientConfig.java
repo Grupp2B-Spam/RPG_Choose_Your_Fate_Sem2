@@ -1,29 +1,25 @@
 package dk.ek.gruppe2.recapmanager.config;
 
-import dk.ek.gruppe2.recapmanager.grpc.speech.v1.*;
 import dk.ek.gruppe2.recapmanager.speech.*;
-import io.grpc.ManagedChannel;
-import io.grpc.ManagedChannelBuilder;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableConfigurationProperties(SpeechProperties.class)
 public class SpeechClientConfig {
-    @Bean(destroyMethod = "shutdownNow")
-    public ManagedChannel speechChannel(SpeechProperties properties) {
-        var builder = ManagedChannelBuilder.forTarget(properties.getTarget());
-        if (properties.isPlaintext()) builder.usePlaintext();
-        else builder.useTransportSecurity();
-        return builder.build();
+    @Bean(destroyMethod = "close")
+    public HttpClient speechHttpClient(SpeechProperties properties) {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofMillis(properties.getDeadlineGraceMillis()))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
     }
-
     @Bean
-    public SpeechClient grpcSpeechClient(@Qualifier("speechChannel") ManagedChannel channel,
-                                         SpeechProperties properties) {
-        return new GrpcSpeechClient(SpeechServiceGrpc.newBlockingStub(channel), properties);
+    public SpeechClient graphQlSpeechClient(@Qualifier("speechHttpClient") HttpClient http,
+                                           SpeechProperties properties, ObjectMapper json) {
+        return new GraphQlSpeechClient(http, properties, json);
     }
-
 }

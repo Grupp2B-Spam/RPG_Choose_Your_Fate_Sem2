@@ -148,7 +148,7 @@ class AiServiceTest {
         var request = request(AiRequestType.PATH_SUMMARY);
         request.setCharacterId(9999);
         when(storage.load(9999, AiRequestType.PATH_SUMMARY)).thenReturn(SummarySnapshot.empty(9999, AiRequestType.PATH_SUMMARY));
-        var failure = new StoryPathException("Could not retrieve character history", io.grpc.Status.NOT_FOUND.asRuntimeException());
+        var failure = new StoryPathException("Could not retrieve character history", new java.io.IOException("Missing history"));
         when(history.fetchAfter(9999, 0)).thenThrow(failure);
         assertThatThrownBy(() -> service.handleRequest(request)).isSameAs(failure);
         verifyNoInteractions(client);

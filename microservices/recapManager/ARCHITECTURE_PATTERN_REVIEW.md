@@ -9,7 +9,7 @@ pattern changes have been implemented or approved through this review.
 | Pattern | Where it belongs | Current implementation | Recommended action |
 | --- | --- | --- | --- |
 | Idempotent operations | Recap: repeated or concurrent requests for the same character and narrative format. | `AiService` returns saved text when there are no new choices. `CharacterPathService` commits summary/checkpoint/outbox together and rejects stale writes. | Keep these safeguards. My first proposed improvement is coordination before model generation when requests overlap: one request generates a given character/format update, while others wait within a limit or retry. This avoids paying for duplicate model calls that optimistic locking only rejects afterward. |
-| Idempotent operations | TTS: RabbitMQ redelivery and repeated gRPC requests for the same text/settings. | `SpeechSpec` identifies content; `JobStore` provides unique jobs and leases; `SpeechProcessor` reuses READY audio and checks for an already uploaded object. | Keep the current implementation. No additional idempotency framework or event-ID table is needed for this generation flow. |
+| Idempotent operations | TTS: RabbitMQ redelivery and repeated GraphQL requests for the same text/settings. | `SpeechSpec` identifies content; `JobStore` provides unique jobs and leases; `SpeechProcessor` reuses READY audio and checks for an already uploaded object. | Keep the current implementation. No additional idempotency framework or event-ID table is needed for this generation flow. |
 | Commutative handlers | TTS: processing jobs for different content hashes. | Each job updates its own metadata row and immutable MinIO object. | Keep jobs independent so different hashes can run in any order. No new pattern code is needed. Keep Recap journey processing ordered; summarizing choices out of order is unsafe. |
 | Snapshot | Recap: saved narrative plus `last_processed_sequence`. | The service loads that pair and combines only newer StoryPath entries, then saves the replacement pair atomically. | Keep the existing design. It already avoids rebuilding the entire narrative. No snapshot framework or extra snapshot store is needed. |
 | CQRS | Neither Recap nor TTS currently needs a new CQRS implementation. | Their agreed requests deliberately combine retrieval with generation when needed. | Do not add separate command/query endpoints, read databases or projections here. There is no demonstrated benefit that justifies changing these contracts. |
@@ -47,7 +47,7 @@ other teams' services.
 | SceneIndexer's handling of RETIRED scene events | Tombstone | It keeps the scene ID/version with `deleted=true`; SceneManager excludes deleted scenes. Keep that versioned marker so older published content cannot restore a retired scene. |
 | SceneIndexer's scene-version update predicate | Idempotency and tolerance of out-of-order delivery | Only a newer version can update the stored scene; repeated/older messages cannot replace it. Preserve this guard rather than requiring broker-wide ordering. |
 
-SceneManager has no TTS integration. StoryPathManager remains an open gRPC
+SceneManager has no TTS integration. StoryPathManager remains an open GraphQL
 contract until its service exists. Neither fact calls for adding another pattern.
 
 The [connection inventory](LIVE_CONNECTION_TESTS.md) and

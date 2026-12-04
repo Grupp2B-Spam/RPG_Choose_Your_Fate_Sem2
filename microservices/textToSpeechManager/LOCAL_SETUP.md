@@ -9,7 +9,7 @@ the services together without simulating Knative activation or scaling to zero.
 
 | Dependency | Compose owner | Host address |
 | --- | --- | --- |
-| TextToSpeechManager application | `microservices/textToSpeechManager/compose.yaml` | HTTP/gRPC `localhost:9093` |
+| TextToSpeechManager application | `microservices/textToSpeechManager/compose.yaml` | HTTP/GraphQL `localhost:9093` |
 | Recap vault | `microservices/recapManager/docker-compose-recap-manager.yml` | `localhost:3307` |
 | Speech metadata vault | `microservices/textToSpeechManager/compose.yaml` | `localhost:3313` |
 | Audio MinIO | `microservices/textToSpeechManager/compose.yaml` | API `localhost:9002`, console `localhost:9003` |
@@ -92,7 +92,7 @@ docker compose logs -f text-to-speech-manager
 ```
 
 The speech container automatically starts its own MySQL and MinIO dependencies
-and waits for them to become healthy. The image builds Java/protobuf sources with
+and waits for them to become healthy. The image builds Java sources with
 the project's Maven wrapper inside Docker; no host Maven build or prebuilt JAR is
 required. A normal root `docker compose up -d --build` also includes the speech
 application alongside the other default services.
@@ -125,7 +125,7 @@ connected, use RabbitMQ's management UI at `http://localhost:15672`, exchange
 ```
 
 Use `application/json` as the content type. The configured bucket will contain a
-`speech/v1/<hash>.mp3` object after processing; gRPC returns a signed playback URL.
+`speech/v1/<hash>.mp3` object after processing; GraphQL returns a signed playback URL.
 Speech uses the configured ElevenLabs voice/model/format and requires
 `ELEVEN_LABS_API_KEY`. The local profile does not generate a test tone or simulate
 a successful provider response. Actual synthesis requests consume provider quota.
@@ -194,14 +194,14 @@ must include `character_id` and the owning AccountManager `account_id`, even whe
 there are no new choices. RecapManager checks that association before using or
 returning the narrative. It makes no separate CharacterManager request.
 
-RecapManager's local profile already selects the real speech gRPC client at
-`localhost:9093` with local plaintext transport. Those settings live in its own
+RecapManager's local profile already selects the real speech GraphQL client at
+`http://localhost:9093/graphql`. Those settings live in its own
 `application-local.properties`; do not set PowerShell variables to enable the
 connection. TextToSpeechManager's Docker port and local server already match.
 When RecapManager runs in Docker instead, its own Compose configuration selects
 `text-to-speech-manager:9093` on the shared network automatically.
 
-Journey retrieval and speech lookups use real gRPC connections, and the configured
+Journey retrieval and speech lookups use real GraphQL connections, and the configured
 Ollama model generates narratives. Run/configure compatible upstream services
 before requesting a recap. No generated local narrative, journey choices or
 speech status is substituted when a dependency is unavailable. Ensure existing
@@ -262,25 +262,25 @@ returned audio URL to hear the generated narration. Repeating the request with u
 journey data reuses the saved summary and content-addressed audio. Signed URLs
 may change. The gateway owns session verification before each protected request.
 
-## Direct gRPC request
+## Direct GraphQL request
 
-With both applications running as above, you can call speech directly using
-grpcurl's Docker image. Run from the repository root:
+The same JSON body can be used in Postman (`POST http://localhost:9093/graphql`)
+or PowerShell. Use your configured internal credential and verified account ID:
 
 ```powershell
-$internalSecret = Read-Host 'Configured internal service credential'
-$accountId = Read-Host 'Verified AccountManager accountId'
-$protoDirectory = (Resolve-Path 'microservices/textToSpeechManager/src/main/proto').Path
-$body = @{ text = 'The hero reached the village safely.'; waitMillis = 5000 } | ConvertTo-Json
-$body | docker run --rm -i `
-  --mount "type=bind,source=$protoDirectory,target=/protos,readonly" `
-  ghcr.io/fullstorydev/grpcurl:latest `
-  -plaintext -import-path /protos -proto speech/v1/speech.proto `
-  -H "x-gateway-secret: $internalSecret" `
-  -H "x-account-manager-id: $accountId" -d '@' `
-  host.docker.internal:9093 `
-  choose_your_fate.speech.v1.SpeechService/GetOrCreateSpeech
+$headers = @{
+  'X-Gateway-Secret' = (Read-Host 'Configured internal service credential')
+  'X-Account-Manager-Id' = (Read-Host 'Verified AccountManager accountId')
+}
+$body = @{
+  operationName = 'GetOrCreateSpeech'
+  query = 'mutation GetOrCreateSpeech($text:String!,$waitMillis:Int!){getOrCreateSpeech(text:$text,waitMillis:$waitMillis){contentHash status audioUrl}}'
+  variables = @{ text = 'The hero reached the village safely.'; waitMillis = 5000 }
+} | ConvertTo-Json -Depth 4
+Invoke-RestMethod -Method Post -Uri 'http://localhost:9093/graphql' -Headers $headers -ContentType 'application/json' -Body $body
 ```
+
+Check `errors` before using `data.getOrCreateSpeech`.
 
 The caller supplies text and a bounded wait only. TextToSpeechManager owns
 `SPEECH_VOICE_ID`, `SPEECH_MODEL` and `SPEECH_OUTPUT_FORMAT` and returns its computed

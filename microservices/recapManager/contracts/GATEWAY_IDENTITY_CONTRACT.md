@@ -20,10 +20,10 @@ it is not a claim that the gateway already implements gameplay routes.
    retrieves StoryPath data and requires its owner to match that AccountManager ID
    before returning or generating a narrative. The local association does not
    replace the next fresh ownership check. No ADMIN permission or bypass is inferred.
-5. Recap's StoryPath and TTS gRPC clients forward only the authenticated internal
+5. Recap's StoryPath and TTS GraphQL clients forward only the authenticated internal
    credential and the verified ID. TTS independently validates both before doing work.
 
-## HTTP headers and gRPC metadata
+## HTTP headers
 
 ```http
 X-Gateway-Secret: <INTERNAL_GATEWAY_SECRET>
@@ -31,8 +31,8 @@ X-Account-Manager-Id: <verified AccountManager accountId>
 X-API-VERSION: 2
 ```
 
-gRPC uses `x-gateway-secret` and `x-account-manager-id` metadata. They are not
-protobuf fields. Existing request bodies and endpoint versions are unchanged.
+GraphQL uses the same HTTP headers; identity is never a query argument.
+`X-API-VERSION` selects Recap HTTP methods and is not required by TTS GraphQL. Existing request bodies and endpoint versions are unchanged.
 Each credential/identity header must occur exactly once. Account IDs are canonical
 positive decimal values within signed BIGINT range, matching AccountManager's
 database. They remain in the AccountManager namespace, even when a legacy numeric
@@ -47,7 +47,7 @@ would require an explicit future contract. Supplying an ADMIN header grants noth
 
 | Setting | Used by |
 | --- | --- |
-| `INTERNAL_GATEWAY_SECRET` | Gateway's downstream sender and the Recap/TTS receivers; Recap forwards this credential over gRPC |
+| `INTERNAL_GATEWAY_SECRET` | Gateway's downstream sender and the Recap/TTS receivers; Recap forwards this credential over GraphQL |
 | `TTS_EVENT_SECRET` | TTS HTTP CloudEvent receiver and its trusted event-delivery component only |
 
 Use a different value from both `ACCOUNT_GATEWAY_SECRET` and
@@ -79,12 +79,11 @@ Broker authentication and queue permissions remain separate and unchanged.
 
 ## Failures and verification
 
-Missing/wrong credentials yield HTTP 401 / gRPC UNAUTHENTICATED. An authenticated
-caller with missing, malformed or duplicate account IDs yields HTTP 403 / gRPC
-PERMISSION_DENIED. Ownership denial is HTTP 403. No request in those cases may
+Missing/wrong credentials yield HTTP 401. An authenticated
+caller with missing, malformed or duplicate account IDs yields HTTP 403. Ownership denial is HTTP 403. No request in those cases may
 generate a narrative/audio or return another account's saved narrative.
 
-Tests cover actual HTTP/gRPC headers, credential rejection, absent/duplicate
+Tests cover actual HTTP/GraphQL headers, credential rejection, absent/duplicate
 identity, ownership and event-delivery separation. Obsolete JWT/JWKS tests were
 removed. Live connection tests use real Recap/TTS, broker and storage; Ollama and
 ElevenLabs remain test-only mocks. Login/session checks belong to AccountManager's

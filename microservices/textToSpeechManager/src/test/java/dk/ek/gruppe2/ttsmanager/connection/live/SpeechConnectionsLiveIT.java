@@ -3,9 +3,6 @@ package dk.ek.gruppe2.ttsmanager.connection.live;
 import com.rabbitmq.client.AMQP;
 import dk.ek.gruppe2.ttsmanager.config.TtsConfiguration;
 import dk.ek.gruppe2.ttsmanager.connection.support.LiveSpeechApplication;
-import dk.ek.gruppe2.ttsmanager.grpc.speech.v1.*;
-import io.grpc.*;
-import io.grpc.stub.MetadataUtils;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Instant;
@@ -20,8 +17,6 @@ import static org.assertj.core.api.Assertions.*;
 @Timeout(360)
 class SpeechConnectionsLiveIT {
     private LiveSupport live;
-    private ManagedChannel channel;
-    private SpeechServiceGrpc.SpeechServiceBlockingStub rpc;
     private LiveSpeechApplication application;
 
     @BeforeEach void connectToRealSpeech() throws Exception {
@@ -34,22 +29,15 @@ class SpeechConnectionsLiveIT {
             assertThat(history.next()).isTrue();
             assertThat(history.getInt(1)).as("TTS recorded its initial metadata migration once").isEqualTo(1);
         }
-        var builder = ManagedChannelBuilder.forTarget(application.target()).usePlaintext();
-        channel = builder.build();
-        var headers = new Metadata();
-        headers.put(Metadata.Key.of("x-gateway-secret", Metadata.ASCII_STRING_MARSHALLER),
-                live.required("INTERNAL_GATEWAY_SECRET"));
-        headers.put(Metadata.Key.of("x-account-manager-id", Metadata.ASCII_STRING_MARSHALLER), live.required("LIVE_TEST_ACCOUNT_ID"));
-        rpc = SpeechServiceGrpc.newBlockingStub(channel).withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
+
     }
 
     @AfterEach void close() {
-        if (channel != null) channel.shutdownNow();
         if (application != null) application.close();
         if (live != null) live.close();
     }
 
-    @Test void actualRabbitDeliveryCompletesBeforeAnyGrpcLookupCanGenerateAudio() throws Exception {
+    @Test void actualRabbitDeliveryCompletesBeforeAnyGraphQlLookupCanGenerateAudio() throws Exception {
         String text = "Live RabbitMQ speech check " + UUID.randomUUID();
         assertThat(stored(text)).isNull(); // Unique text prevents a cached fixture from proving a false success.
         String exchange = application.exchange();
@@ -73,7 +61,7 @@ class SpeechConnectionsLiveIT {
         // Observe actual worker progress through its real metadata vault. Do not call GetOrCreate yet:
         // otherwise its fallback publication could hide a broken RecapGenerated queue connection.
         var generated = awaitReady(text);
-        verifyCachedGrpcAndDownload(text, generated);
+        verifyCachedGraphQlAndDownload(text, generated);
     }
 
     @Test void authenticatedHttpEventDeliveryGeneratesAndDuplicateDeliveryReusesTheAudio() throws Exception {
@@ -87,7 +75,7 @@ class SpeechConnectionsLiveIT {
         deliver(eventId, text);
         assertThat(stored(text)).as("A completed duplicate must not restart generation or alter job metadata")
                 .isEqualTo(generated);
-        verifyCachedGrpcAndDownload(text, generated);
+        verifyCachedGraphQlAndDownload(text, generated);
     }
 
     private void deliver(String eventId, String text) throws Exception {
@@ -119,14 +107,24 @@ class SpeechConnectionsLiveIT {
         });
     }
 
-    private void verifyCachedGrpcAndDownload(String text, Stored generated) throws Exception {
-        var request = SpeechRequest.newBuilder().setText(text).setWaitMillis(0).build();
-        var response = rpc.withDeadlineAfter(5, TimeUnit.SECONDS).getOrCreateSpeech(request);
-        assertThat(response.getStatus()).isEqualTo(SpeechStatus.READY);
-        assertThat(response.getContentHash()).isEqualTo(generated.hash()).matches("[0-9a-f]{64}");
-        live.downloadAudio(response.getAudioUrl());
+    private void verifyCachedGraphQlAndDownload(String text, Stored generated) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(application.url() + "/graphql")).timeout(live.timeout())
+                .header("Content-Type", "application/json")
+                .header("X-Gateway-Secret", live.required("INTERNAL_GATEWAY_SECRET"))
+                .header("X-Account-Manager-Id", live.required("LIVE_TEST_ACCOUNT_ID"))
+                .POST(HttpRequest.BodyPublishers.ofString(live.json.writeValueAsString(Map.of(
+                        "query", "mutation($text:String!){getOrCreateSpeech(text:$text,waitMillis:0){contentHash status audioUrl}}",
+                        "variables", Map.of("text", text))))).build();
+        var response = live.http.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        var envelope = live.json.readTree(response.body());
+        assertThat(envelope.has("errors")).isFalse();
+        var result = envelope.path("data").path("getOrCreateSpeech");
+        assertThat(result.path("status").asString()).isEqualTo("READY");
+        assertThat(result.path("contentHash").asString()).isEqualTo(generated.hash()).matches("[0-9a-f]{64}");
+        live.downloadAudio(result.path("audioUrl").asString());
         assertThat(application.providerCalls()).as("Actual provider adapter called the test-only ElevenLabs server").isPositive();
-        assertThat(stored(text)).as("A real gRPC cache lookup must not regenerate completed speech").isEqualTo(generated);
+        assertThat(stored(text)).as("A real GraphQL cache lookup must not regenerate completed speech").isEqualTo(generated);
     }
 
     private Stored stored(String text) throws java.sql.SQLException {

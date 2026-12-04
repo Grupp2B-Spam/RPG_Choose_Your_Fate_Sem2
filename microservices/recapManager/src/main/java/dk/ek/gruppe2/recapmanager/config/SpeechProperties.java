@@ -11,8 +11,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("app.speech")
 public class SpeechProperties {
-    @NotBlank private String target = "localhost:9093";
-    private boolean plaintext;
+    @NotBlank private String url = "https://localhost:9093/graphql";
     @Min(1) @Max(60000) private long waitMillis = 5000;
     @Min(1) @Max(60000) private long deadlineGraceMillis = 1000;
 }

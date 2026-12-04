@@ -73,7 +73,7 @@ jobs:
       - name: Package the real TTS service for the test-owned application lifecycle
         working-directory: microservices/textToSpeechManager
         run: bash ./mvnw -B -ntp -DskipTests package
-      - name: TTS real RabbitMQ, authenticated HTTP, gRPC and storage connections
+      - name: TTS real RabbitMQ, authenticated HTTP, GraphQL and storage connections
         working-directory: microservices/textToSpeechManager
         env:
           MYSQL_URI: jdbc:mysql://localhost:3313/tts_metadata?connectionTimeZone=UTC
@@ -106,7 +106,7 @@ jobs:
           done
           echo "TTS test host did not become ready within 180 seconds"
           exit 1
-      - name: RecapManager MySQL migrations and production gRPC client to TTS
+      - name: RecapManager MySQL migrations and production GraphQL client to TTS
         working-directory: microservices/recapManager
         env:
           MYSQL_URI: jdbc:mysql://localhost:3307/recap-vault
@@ -114,7 +114,7 @@ jobs:
           MYSQL_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
         # StoryPathManager does not exist yet. Its client/contract and future live tests remain;
         # do not launch a replacement or claim those two StoryPath-dependent tests passed.
-        run: bash ./mvnw -B -ntp -Plive-connections '-Dit.test=RecapMigrationsLiveIT,RecapConnectionsLiveIT#recapProductionGrpcClientReceivesCompletedSpeechFromTheRealTtsService' verify
+        run: bash ./mvnw -B -ntp -Plive-connections '-Dit.test=RecapMigrationsLiveIT,RecapConnectionsLiveIT#recapProductionGraphQlClientReceivesCompletedSpeechFromTheRealTtsService' verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:

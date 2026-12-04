@@ -29,11 +29,9 @@ final class RecapLiveApplication implements AutoCloseable {
         settings.put("app.recap-events.routing-key", "recap.generated.v2");
         settings.put("spring.rabbitmq.port", live.value("RABBITMQ_PORT", "5672"));
         settings.put("spring.rabbitmq.virtual-host", live.value("RABBITMQ_VIRTUAL_HOST", "/"));
-        settings.put("app.storypath.plaintext", live.value("STORYPATH_GRPC_PLAINTEXT", "false"));
-        settings.put("app.speech.plaintext", speech.plaintext());
-        settings.put("app.speech.target", speech.target());
+        settings.put("app.speech.url", speech.url());
         // StoryPath remains an uncalled connection contract in the speech-only CI scenario.
-        settings.put("app.storypath.target", live.value("STORYPATH_GRPC_TARGET", "localhost:9091"));
+        settings.put("app.storypath.url", live.value("STORYPATH_GRAPHQL_URL", "http://localhost:9091/graphql"));
         Map.ofEntries(
                 Map.entry("spring.datasource.url", "MYSQL_URI"),
                 Map.entry("spring.datasource.username", "MYSQL_USERNAME"),

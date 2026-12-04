@@ -4,10 +4,10 @@ import dk.ek.gruppe2.recapmanager.config.SpeechProperties;
 import dk.ek.gruppe2.recapmanager.dto.AiRequestV2DTO;
 import dk.ek.gruppe2.recapmanager.enums.AiRequestType;
 import dk.ek.gruppe2.recapmanager.dto.AiResponseV2DTO.AudioStatus;
-import dk.ek.gruppe2.recapmanager.grpc.speech.v1.*;
+import dk.ek.gruppe2.recapmanager.speech.*;
 import dk.ek.gruppe2.recapmanager.service.*;
 import dk.ek.gruppe2.recapmanager.speech.*;
-import io.grpc.Status;
+import dk.ek.gruppe2.recapmanager.graphql.GraphQlException;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.access.AccessDeniedException;
@@ -55,8 +55,7 @@ class RecapServiceTest {
         when(ai.handleRequest(any())).thenReturn("A journey");
         when(speech.getOrCreate(any())).thenAnswer(call -> {
             SpeechRequest request = call.getArgument(0);
-            return SpeechResponse.newBuilder().setContentHash(TTS_HASH)
-                    .setStatus(SpeechStatus.PENDING).build();
+            return new SpeechResponse(TTS_HASH, SpeechStatus.PENDING, "");
         });
         var result = service.latest(request(true));
         assertThat(result.audioStatus()).isEqualTo(AudioStatus.PENDING);
@@ -70,9 +69,7 @@ class RecapServiceTest {
             SpeechRequest request = call.getArgument(0);
             assertThat(request.getText()).isEqualTo("A journey");
             assertThat(request.getWaitMillis()).isEqualTo(properties.getWaitMillis());
-            assertThat(request.getAllFields()).hasSize(2);
-            return SpeechResponse.newBuilder().setContentHash(TTS_HASH)
-                    .setStatus(SpeechStatus.READY).setAudioUrl("https://audio.example.test/a.mp3").build();
+            return new SpeechResponse(TTS_HASH, SpeechStatus.READY, "https://audio.example.test/a.mp3");
         });
         var result = service.latest(request(true));
         assertThat(result.audioStatus()).isEqualTo(AudioStatus.READY);
@@ -83,8 +80,7 @@ class RecapServiceTest {
 
     @Test void malformedAudioIdentityIsNeverReturned() {
         when(ai.handleRequest(any())).thenReturn("A new journey");
-        when(speech.getOrCreate(any())).thenReturn(SpeechResponse.newBuilder().setContentHash("old")
-                .setStatus(SpeechStatus.READY).setAudioUrl("https://audio.example.test/old.mp3").build());
+        when(speech.getOrCreate(any())).thenReturn(new SpeechResponse("old", SpeechStatus.READY, "https://audio.example.test/old.mp3"));
         var result = service.latest(request(true));
         assertThat(result.audioStatus()).isEqualTo(AudioStatus.UNAVAILABLE);
         assertThat(result.audioUrl()).isNull();
@@ -93,7 +89,7 @@ class RecapServiceTest {
 
     @Test void deadlineReturnsTextWithPendingAudio() {
         when(ai.handleRequest(any())).thenReturn("A journey");
-        when(speech.getOrCreate(any())).thenThrow(Status.DEADLINE_EXCEEDED.asRuntimeException());
+        when(speech.getOrCreate(any())).thenThrow(new GraphQlException.TimedOut(new java.net.http.HttpTimeoutException("Timeout")));
         var result = service.latest(request(true));
         assertThat(result.audioStatus()).isEqualTo(AudioStatus.PENDING);
         assertThat(result.contentHash()).isNull();
@@ -101,7 +97,7 @@ class RecapServiceTest {
 
     @Test void speechOutageDoesNotFailSavedText() {
         when(ai.handleRequest(any())).thenReturn("A journey");
-        when(speech.getOrCreate(any())).thenThrow(Status.UNAVAILABLE.asRuntimeException());
+        when(speech.getOrCreate(any())).thenThrow(new GraphQlException("Unavailable"));
         var result = service.latest(request(true));
         assertThat(result.audioStatus()).isEqualTo(AudioStatus.UNAVAILABLE);
         assertThat(result.response()).isEqualTo("A journey");

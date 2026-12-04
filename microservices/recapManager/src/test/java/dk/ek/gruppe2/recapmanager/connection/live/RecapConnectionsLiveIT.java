@@ -2,11 +2,9 @@ package dk.ek.gruppe2.recapmanager.connection.live;
 
 import dk.ek.gruppe2.recapmanager.config.*;
 import dk.ek.gruppe2.recapmanager.connection.support.OllamaTestServer;
-import dk.ek.gruppe2.recapmanager.grpc.speech.v1.*;
-import dk.ek.gruppe2.recapmanager.grpc.storypath.v1.StoryPathServiceGrpc;
+import dk.ek.gruppe2.recapmanager.speech.*;
 import dk.ek.gruppe2.recapmanager.security.GatewayIdentity;
 import dk.ek.gruppe2.recapmanager.storypath.*;
-import io.grpc.*;
 import java.net.URI;
 import java.net.http.*;
 import java.util.*;
@@ -18,7 +16,7 @@ import static org.assertj.core.api.Assertions.*;
 @Timeout(360)
 class RecapConnectionsLiveIT {
     private LiveSupport live;
-    private ManagedChannel storyChannel;
+    private HttpClient storyHttp;
     private String token;
     private String accountId;
     private int characterId;
@@ -34,7 +32,7 @@ class RecapConnectionsLiveIT {
 
     @AfterEach void close() {
         SecurityContextHolder.clearContext();
-        if (storyChannel != null) storyChannel.shutdownNow();
+        if (storyHttp != null) storyHttp.close();
         if (live != null) live.close();
     }
 
@@ -93,7 +91,7 @@ class RecapConnectionsLiveIT {
                 assertThat(event.path("eventVersion").asInt()).isEqualTo(2);
                 assertThat(event.path("throughSequence").asLong()).isEqualTo(persisted.sequence());
                 assertThat(event.path("requestType").asString()).isEqualTo("PATH_SUMMARY");
-                String hash = live.await("TTS consuming the actual RecapManager event before any gRPC fallback", () -> {
+                String hash = live.await("TTS consuming the actual RecapManager event before any GraphQL fallback", () -> {
                     try (var db = live.database("LIVE_TEST_TTS_"); var query = db.prepareStatement(
                             "SELECT content_hash,state,created_at FROM speech_job WHERE text=?")) {
                         query.setQueryTimeout(3);
@@ -107,7 +105,7 @@ class RecapConnectionsLiveIT {
                         }
                     } catch (java.sql.SQLException failure) { throw new AssertionError("Cannot observe actual TTS completion", failure); }
                 });
-                // A second HTTP request uses the application's actual gRPC wiring, after queue delivery is proven.
+                // A second HTTP request uses the application's actual GraphQL wiring, after queue delivery is proven.
                 int callsBefore = ollama.calls();
                 var cached = live.http.send(request(application.endpoint(), true), HttpResponse.BodyHandlers.ofString());
                 assertThat(cached.statusCode()).isEqualTo(200);
@@ -140,14 +138,13 @@ class RecapConnectionsLiveIT {
         }
     }
 
-    @Test void recapProductionGrpcClientReceivesCompletedSpeechFromTheRealTtsService() throws Exception {
+    @Test void recapProductionGraphQlClientReceivesCompletedSpeechFromTheRealTtsService() throws Exception {
         requireEmptyOutbox();
         var tts = ExternalSpeechService.from(live);
         try (var ollama = new OllamaTestServer(); var application = new RecapLiveApplication(live, ollama.address(), tts)) {
             var client = application.speechClient();
-            var request = SpeechRequest.newBuilder().setText("Live RecapManager gRPC speech check " + UUID.randomUUID())
-                    .setWaitMillis(2000).build();
-            var result = live.await("Real TTS generation after RecapManager gRPC request", () -> {
+            var request = new SpeechRequest("Live RecapManager GraphQL speech check " + UUID.randomUUID(), 2000);
+            var result = live.await("Real TTS generation after RecapManager GraphQL request", () -> {
                 var reply = client.getOrCreate(request);
                 assertThat(reply.getStatus()).as("Real speech job did not fail").isNotEqualTo(SpeechStatus.FAILED);
                 return reply.getStatus() == SpeechStatus.READY ? reply : null;
@@ -158,17 +155,11 @@ class RecapConnectionsLiveIT {
         }
     }
 
-    private GrpcJourneyHistoryClient history() {
+    private GraphQlJourneyHistoryClient history() {
         var properties = new StoryPathProperties();
-        storyChannel = channel(live.required("STORYPATH_GRPC_TARGET"),
-                Boolean.parseBoolean(live.value("STORYPATH_GRPC_PLAINTEXT", "false")));
-        return new GrpcJourneyHistoryClient(StoryPathServiceGrpc.newBlockingStub(storyChannel), properties);
-    }
-
-    private ManagedChannel channel(String target, boolean plaintext) {
-        var builder = ManagedChannelBuilder.forTarget(target);
-        if (plaintext) builder.usePlaintext(); else builder.useTransportSecurity();
-        return builder.build();
+        properties.setUrl(live.required("STORYPATH_GRAPHQL_URL"));
+        storyHttp = HttpClient.newHttpClient();
+        return new GraphQlJourneyHistoryClient(storyHttp, properties, live.json);
     }
 
     private Saved saved() throws Exception {

@@ -415,3 +415,21 @@ Spring startup validates history and has no pending migrations. These tests requ
 schema creation/removal privileges in the dedicated test database server; they
 do not call AI or TTS providers. Ordinary verification remains self-contained.
 
+
+
+## 2026-12-04 GraphQL replaces internal gRPC connections
+
+Status: accepted at the user's request; supersedes earlier gRPC transport decisions.
+RecapManager reads StoryPath journey pages through a GraphQL query and calls TTS
+through the `getOrCreateSpeech` mutation over HTTP. TTS retains its single Knative
+port and event endpoint. Runtime protobuf generation and gRPC dependencies are
+removed from these two services; each keeps its own Java types. StoryPath remains
+a proposed provider contract, not an implementation created by RecapManager.
+
+Incremental snapshots, ownership checks, atomic narrative/checkpoint updates,
+TTS settings/cache identity, bounded waiting and RabbitMQ event contracts stay
+unchanged. Internal authentication uses the existing HTTP credential/account
+headers. Error or partial GraphQL data fails closed, including HTTP 200 responses.
+URLs include `/graphql`; HTTPS is the default, with local/Compose HTTP settings.
+Connection tests and the CI application-to-application scenario now use GraphQL;
+paid providers remain test-only mocks. Both services must be deployed together.

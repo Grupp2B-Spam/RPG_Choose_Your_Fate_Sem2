@@ -1,6 +1,6 @@
 # TextToSpeechManager
 
-A separate Java 21 service for reusable speech. It implements RecapManager's gRPC
+A separate Java 21 service for reusable speech. It implements RecapManager's GraphQL
 wire contract, consumes narration work through request-based CloudEvent delivery,
 stores audio in MinIO, and coordinates generation through its own MySQL metadata
 vault. The whole application can scale to zero when deployed with Knative.
@@ -8,7 +8,7 @@ vault. The whole application can scale to zero when deployed with Knative.
 - [Architecture decisions and reasons](TEXT_TO_SPEECH_MANAGER_DECISIONS.md)
 - [Serverless operation and cluster integration guide](SERVERLESS_GUIDE.md)
 - [Metadata migrations](src/main/resources/db/migration)
-- [gRPC contract](src/main/proto/speech/v1/speech.proto)
+- [GraphQL schema](src/main/resources/graphql/speech.graphqls) and [request contract](../recapManager/contracts/SPEECH_GRAPHQL_CONTRACT.md)
 - [Live connection test setup and coverage](LIVE_CONNECTION_TESTS.md)
 - [Tests ported from the old backend and their provenance](LEGACY_TEST_PORTS.md)
 - [Architecture pattern review](../recapManager/ARCHITECTURE_PATTERN_REVIEW.md)
@@ -20,8 +20,8 @@ responsibility-based package structure:
 
 | Package | Responsibility |
 | --- | --- |
-| `config` | Spring bean configuration and the shared HTTP/gRPC server lifecycle. |
-| `controller` | Incoming gRPC requests, HTTP event delivery and health endpoints. |
+| `config` | Spring bean configuration and the shared HTTP/GraphQL server lifecycle. |
+| `controller` | Incoming GraphQL requests, HTTP event delivery and health endpoints. |
 | `messaging` | RabbitMQ publication and the local queue consumer. |
 | `model` | Speech identity and service-owned synthesis policy records. |
 | `repository` | MySQL job persistence, leases and state transitions. |
@@ -29,8 +29,8 @@ responsibility-based package structure:
 | `service` | Generation processing, get-or-create orchestration and queries. |
 | `speech` | ElevenLabs and MinIO integration interfaces and implementations. |
 
-The application entry point stays in the root package. Protobuf-generated classes
-stay under Maven's generated-source directories. Tests retain `unit`, `integration`
+The application entry point stays in the root package. The GraphQL SDL lives in
+`src/main/resources/graphql`; no protobuf generation is needed. Tests retain `unit`, `integration`
 and `connection` packages; the shared workflow fixture is under test-only `support`.
 
 ## Database migrations
@@ -62,7 +62,7 @@ default is 9093. Docker requires a running Docker engine.
 Tests are grouped into `unit`, `integration` and `connection`. `test` runs only
 unit tests; ordinary `verify` also runs self-contained integration and connection tests. External provider/audio responses are
 substituted; database integration uses H2 in MySQL compatibility mode. The network
-tests start real local HTTP/gRPC listeners. They do not prove connectivity to a
+tests start real local HTTP/GraphQL listeners. They do not prove connectivity to a
 running RabbitMQ, MinIO, MySQL, identity provider or Kubernetes cluster.
 Use the explicit `live-connections` profile for real service/dependency requests;
 see the live guide above. Both ordinary and live tests mock paid providers.
@@ -95,19 +95,18 @@ are not baked into the image or required by the image build workflow.
 
 | Transport | Address | Authentication |
 | --- | --- | --- |
-| gRPC | `choose_your_fate.speech.v1.SpeechService/GetOrCreateSpeech` | `X-Gateway-Secret` plus verified `X-Account-Manager-Id` metadata |
+| GraphQL | `POST /graphql`, mutation `getOrCreateSpeech` | `X-Gateway-Secret` plus verified `X-Account-Manager-Id` headers |
 | HTTP event delivery | `POST /events/recap` | Separate `X-Event-Secret` credential |
 | HTTP probes | `GET /health/live`, `GET /health/ready` | Unauthenticated; keep these internal |
 
-There is no second REST speech API. Native gRPC and event/probe HTTP requests share
-one port, including HTTP/2 cleartext support behind a trusted Knative proxy.
+There is no second REST speech API. GraphQL and event/probe HTTP requests share one port, supporting HTTP/1.1 and HTTP/2 behind a trusted Knative proxy.
 
-The request contains only `text` and `wait_millis`. TextToSpeechManager selects
+The request contains only `text` and `waitMillis`. TextToSpeechManager selects
 the voice/model/MP3 format from its own environment configuration and calculates
 the audio hash. A cache hit returns `READY` with that hash and a newly signed MinIO URL. A miss publishes
-durable work, waits within `wait_millis`, then returns `PENDING` or the completed
+durable work, waits within `waitMillis`, then returns `PENDING` or the completed
 result. Generation failures eventually return `FAILED`; dependencies that cannot
-accept work return gRPC `UNAVAILABLE`.
+accept work return GraphQL errors with `extensions.code=UNAVAILABLE`. Inspect `errors` even with HTTP 200.
 
 RecapManager publishes `RecapGenerated` version 2 with the narrative and its
 character/checkpoint/version metadata. It does not supply synthesis settings or an

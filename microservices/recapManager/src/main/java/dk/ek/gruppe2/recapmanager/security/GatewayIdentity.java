@@ -1,9 +1,9 @@
 package dk.ek.gruppe2.recapmanager.security;
 
-import io.grpc.Metadata;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
+import java.util.Map;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.access.AccessDeniedException;
@@ -38,13 +38,14 @@ public final class GatewayIdentity extends AbstractAuthenticationToken {
         if (authenticated) throw new IllegalArgumentException("Use authenticated internal identity creation");
         super.setAuthenticated(false);
     }
-    public static Metadata outgoingMetadata() {
+    public static Map<String, String> outgoingHttpHeaders() {
+        var identity = currentIdentity();
+        return Map.of("X-Gateway-Secret", identity.internalSecret, "X-Account-Manager-Id", identity.accountId);
+    }
+    private static GatewayIdentity currentIdentity() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (!(authentication instanceof GatewayIdentity identity) || !identity.isAuthenticated())
             throw new AccessDeniedException("Authenticated internal account context required");
-        var headers = new Metadata();
-        headers.put(Metadata.Key.of("x-gateway-secret", Metadata.ASCII_STRING_MARSHALLER), identity.internalSecret);
-        headers.put(Metadata.Key.of("x-account-manager-id", Metadata.ASCII_STRING_MARSHALLER), identity.accountId);
-        return headers;
+        return identity;
     }
 }
