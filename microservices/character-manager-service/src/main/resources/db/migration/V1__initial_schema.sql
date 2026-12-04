@@ -5,22 +5,13 @@ SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0;
 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
 
 -- -----------------------------------------------------
--- Schema mydb
--- -----------------------------------------------------
--- -----------------------------------------------------
 -- Schema character-vault
 -- -----------------------------------------------------
-
--- -----------------------------------------------------
--- Schema character-vault
--- -----------------------------------------------------
-CREATE SCHEMA IF NOT EXISTS `character-vault` DEFAULT CHARACTER SET utf8mb3 ;
-USE `character-vault` ;
 
 -- -----------------------------------------------------
 -- Table `character-vault`.`race_details`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`race_details` (
+CREATE TABLE `race_details` (
  `id` INT NOT NULL COMMENT 'BOB rules them all!',
  `name` VARCHAR(100) NULL DEFAULT NULL,
  `starting_chapter_id` INT NOT NULL,
@@ -28,14 +19,13 @@ CREATE TABLE IF NOT EXISTS `character-vault`.`race_details` (
  `race_version` INT NOT NULL DEFAULT 0,
 PRIMARY KEY (`id`)
 )
-    ENGINE = InnoDB;
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb3;
 
 -- -----------------------------------------------------
 -- Table `character-vault`.`character_avatar`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`character_avatar` (
+CREATE TABLE `character_avatar` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `account_id` INT NOT NULL,
   `chapter_id` INT NOT NULL,
@@ -58,7 +48,7 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- -----------------------------------------------------
 -- Table `character-vault`.`character_details`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`character_details` (
+CREATE TABLE `character_details` (
   `character_id` INT NOT NULL,
   `intelligence` INT NULL DEFAULT NULL,
   `charisma` INT NULL DEFAULT NULL,
@@ -74,13 +64,14 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- -----------------------------------------------------
 -- Table `character-vault`.`item`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`item` (
+CREATE TABLE `item` (
   `id` INT NOT NULL,
   `name` VARCHAR(45) NULL DEFAULT NULL,
   `description` TEXT NULL DEFAULT NULL,
   `type` VARCHAR(45) NOT NULL,
   `slot` VARCHAR(8) NULL DEFAULT NULL,
   `item_version` INT NOT NULL DEFAULT 0,
+  `status` VARCHAR(10) NOT NULL DEFAULT 'ACTIVE',
   PRIMARY KEY (`id`),
   INDEX `idx_item_type` (`type` ASC) VISIBLE,
   CONSTRAINT `ck_item_type_slot` CHECK (
@@ -94,7 +85,7 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- -----------------------------------------------------
 -- Table `character-vault`.`equipment`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`equipment` (
+CREATE TABLE `equipment` (
   `character_id` INT NOT NULL,
   `head` INT NULL DEFAULT NULL,
   `legs` INT NULL DEFAULT NULL,
@@ -128,7 +119,7 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- -----------------------------------------------------
 -- Table `character-vault`.`inventory`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`inventory` (
+CREATE TABLE `inventory` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `character_id` INT NOT NULL,
   PRIMARY KEY (`id`),
@@ -143,7 +134,7 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- -----------------------------------------------------
 -- Table `character-vault`.`inventory_has_item`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`inventory_has_item` (
+CREATE TABLE `inventory_has_item` (
   `item_id` INT NOT NULL,
   `inventory_id` INT NOT NULL,
   `amount` INT NULL DEFAULT NULL,
@@ -163,7 +154,7 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- -----------------------------------------------------
 -- Table `character-vault`.`quest`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`quest` (
+CREATE TABLE `quest` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `scene_id` INT NOT NULL,
     `description` MEDIUMTEXT NULL DEFAULT NULL,
@@ -172,7 +163,7 @@ CREATE TABLE IF NOT EXISTS `character-vault`.`quest` (
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb3;
 
-CREATE TABLE IF NOT EXISTS `character-vault`.`character_has_quest` (
+CREATE TABLE `character_has_quest` (
     `character_id` INT NOT NULL,
     `quest_id` INT NOT NULL,
     `status` TINYINT NOT NULL,
@@ -191,7 +182,7 @@ CREATE TABLE IF NOT EXISTS `character-vault`.`character_has_quest` (
 -- -----------------------------------------------------
 -- Table `character-vault`.`quest_has_item`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `character-vault`.`quest_has_item` (
+CREATE TABLE `quest_has_item` (
     `quest_id` INT NOT NULL,
     `item_id` INT NOT NULL,
     PRIMARY KEY (`quest_id`, `item_id`),
@@ -223,7 +214,6 @@ DEFAULT CHARACTER SET = utf8mb3;
 -- View `character-vault`.`v_character`
 -- -----------------------------------------------------
 DROP VIEW IF EXISTS `character-vault`.`v_character`;
-USE `character-vault`;
 CREATE  OR REPLACE VIEW `v_character` AS (
     SELECT avatar.name, deets.intelligence, deets.charisma, deets.fashion, avatar.flag
     FROM character_details deets

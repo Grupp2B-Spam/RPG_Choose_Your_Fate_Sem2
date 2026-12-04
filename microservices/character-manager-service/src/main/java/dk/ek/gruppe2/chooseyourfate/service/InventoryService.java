@@ -3,6 +3,7 @@ package dk.ek.gruppe2.chooseyourfate.service;
 import dk.ek.gruppe2.chooseyourfate.dto.InventoryHasItemResponseDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.InventoryResponseDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.ItemResponseDTO;
+import dk.ek.gruppe2.chooseyourfate.enums.DefinitionStatus;
 import dk.ek.gruppe2.chooseyourfate.exception.ResourceNotFoundException;
 import dk.ek.gruppe2.chooseyourfate.model.Inventory;
 import dk.ek.gruppe2.chooseyourfate.model.InventoryHasItem;
@@ -69,6 +70,12 @@ public class InventoryService {
             return toInventoryResponseDTO(inventory);
         }
         Item item = itemService.getItemEntity(itemId);
+        if (item.getStatus() == DefinitionStatus.RETIRED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Retired items cannot be added to inventories"
+            );
+        }
         if (inventoryHasItemRepository.existsByInventoryIdAndItemId(inventoryId, itemId)) {
             InventoryHasItem existing = inventoryHasItemRepository
                     .findById(new InventoryHasItemId(itemId, inventoryId))

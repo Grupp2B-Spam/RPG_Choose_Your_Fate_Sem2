@@ -3,6 +3,7 @@ package dk.ek.gruppe2.chooseyourfate.service;
 import dk.ek.gruppe2.chooseyourfate.dto.ItemDefinitionPayload;
 import dk.ek.gruppe2.chooseyourfate.dto.ItemRequestDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.ItemResponseDTO;
+import dk.ek.gruppe2.chooseyourfate.enums.DefinitionStatus;
 import dk.ek.gruppe2.chooseyourfate.enums.EquipmentSlot;
 import dk.ek.gruppe2.chooseyourfate.enums.ItemType;
 import dk.ek.gruppe2.chooseyourfate.model.Item;
@@ -42,13 +43,6 @@ public class ItemService {
         return ResponseEntity.status(HttpStatus.CREATED).body(new ItemResponseDTO(savedItem));
     }
 
-    public ItemResponseDTO updateItem(Integer itemId, ItemRequestDTO requestDTO) {
-        Item item = itemRepository.findById(itemId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
-        applyRequest(item, requestDTO);
-        itemRepository.save(item);
-        return new ItemResponseDTO(item);
-    }
-
     @Transactional
     public void updateItemDefinition(ItemDefinitionPayload payload) {
 
@@ -71,14 +65,9 @@ public class ItemService {
 
         item.setItemVersion(payload.getItemVersion());
 
-        itemRepository.save(item);
-    }
+        item.setStatus(DefinitionStatus.valueOf(payload.getStatus()));
 
-    public void deleteItem(Integer itemId) {
-        if (!itemRepository.existsById(itemId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-        itemRepository.deleteById(itemId);
+        itemRepository.save(item);
     }
 
     public Item getItemEntity(Integer id) {

@@ -31,19 +31,19 @@ public class LoadoutService {
     }
 
     @Transactional
-    public LoadoutResponseDTO unequipItem(Integer characterId, Integer itemId) {
+    public LoadoutResponseDTO unequipItem(Integer characterId, Integer itemId, String operationsId) {
         Item item = itemService.getItemEntity(itemId);
         Inventory inventory = inventoryService.getInventoryEntityByCharacterId(characterId);
         Equipment equipment = equipmentService.getEquipmentEntity(characterId);
         EquipmentSlot slot = equipmentService.validateItemEquipped(equipment, item);
         equipment.setItem(slot, null);
         EquipmentResponseDTO updatedEquipment = equipmentService.updateEquipment(equipment);
-        InventoryResponseDTO updatedInventory = inventoryService.addItemToInventory(inventory.getId(), itemId, );
+        InventoryResponseDTO updatedInventory = inventoryService.addItemToInventory(inventory.getId(), itemId, operationsId);
         return toDto(updatedEquipment, updatedInventory);
     }
 
     @Transactional
-    public LoadoutResponseDTO equipItem(Integer characterId, Integer itemId) {
+    public LoadoutResponseDTO equipItem(Integer characterId, Integer itemId, String operationId) {
         Item item = itemService.getItemEntity(itemId);
         Inventory inventory = inventoryService.getInventoryEntityByCharacterId(characterId);
         Equipment equipment = equipmentService.getEquipmentEntity(characterId);
@@ -55,7 +55,7 @@ public class LoadoutService {
         EquipmentResponseDTO updatedEquipment = equipmentService.updateEquipment(equipment);
         inventoryService.removeItem(inventory.getId(), itemId);
         if (currentlyEquippedItem != null && currentlyEquippedItem.getId() != null) {
-            updatedInventory = inventoryService.addItemToInventory(inventory.getId(), currentlyEquippedItem.getId(), );
+            updatedInventory = inventoryService.addItemToInventory(inventory.getId(), currentlyEquippedItem.getId(), operationId);
         }   else {
             updatedInventory = inventoryService.getInventoryByCharacterId(characterId);
         }

@@ -2,6 +2,7 @@ package dk.ek.gruppe2.chooseyourfate.controller;
 
 import dk.ek.gruppe2.chooseyourfate.dto.InventoryResponseDTO;
 import dk.ek.gruppe2.chooseyourfate.service.InventoryService;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -22,7 +23,8 @@ public class InventoryController {
     }
 
     @PostMapping("/{inventoryId}/items/{itemId}")
-    public InventoryResponseDTO addItemToInventory(@PathVariable Integer inventoryId, @PathVariable Integer itemId, @RequestHeader("Idempotency-Key") UUID operationId) {
+    public InventoryResponseDTO addItemToInventory(@PathVariable Integer inventoryId, @PathVariable Integer itemId, @Parameter(description = "Unique operation ID", required = true)
+    @RequestHeader("Idempotency-Key") UUID operationId) {
         return inventoryService.addItemToInventory(inventoryId, itemId, operationId.toString());
     }
 
