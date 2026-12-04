@@ -1,6 +1,7 @@
 package dk.ek.gruppe2.chooseyourfate.model;
 
 
+import dk.ek.gruppe2.chooseyourfate.enums.DefinitionStatus;
 import dk.ek.gruppe2.chooseyourfate.enums.EquipmentSlot;
 import dk.ek.gruppe2.chooseyourfate.enums.ItemType;
 import jakarta.persistence.*;
@@ -29,6 +30,10 @@ public class Item {
 
     @Column(name = "item_version", nullable = false)
     private int itemVersion = 0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private DefinitionStatus status = DefinitionStatus.ACTIVE;
 
     public Item() {}
 

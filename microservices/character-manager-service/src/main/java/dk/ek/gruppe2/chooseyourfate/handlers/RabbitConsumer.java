@@ -21,6 +21,13 @@ public class RabbitConsumer {
         this.raceDetailsService = raceDetailsService;
     }
 
+    @RabbitListener(queues = "charactermanager.race-definitions")
+    public void consumeRaceDefinition(
+            RabbitEvent<RaceDefinitionPayload> event) {
+
+        raceDetailsService.updateRaceDefinition(event.getPayload());
+    }
+
     @RabbitListener(queues = "charactermanager.item-rules")
     public void consumeItemDefinition(
             RabbitEvent<ItemDefinitionPayload> event) {
@@ -28,10 +35,4 @@ public class RabbitConsumer {
         itemService.updateItemDefinition(event.getPayload());
     }
 
-    @RabbitListener(queues = "charactermanager.race-definitions")
-    public void consumeRaceDefinition(
-            RabbitEvent<RaceDefinitionPayload> event) {
-
-        // Handle race definition
-    }
 }
