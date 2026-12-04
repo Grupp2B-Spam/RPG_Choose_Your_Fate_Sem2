@@ -6,8 +6,7 @@ import dk.ek.gruppe2.recapmanager.dto.AiResponseV2DTO;
 import dk.ek.gruppe2.recapmanager.dto.AiResponseV2DTO.AudioStatus;
 import dk.ek.gruppe2.recapmanager.speech.SpeechClient;
 import dk.ek.gruppe2.recapmanager.speech.SpeechContent;
-import io.grpc.Status;
-import io.grpc.StatusRuntimeException;
+import dk.ek.gruppe2.recapmanager.graphql.GraphQlException;
 import java.net.URI;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,10 +55,8 @@ public class RecapService {
             };
         } catch (AuthenticationException | AccessDeniedException exception) {
             throw exception;
-        } catch (StatusRuntimeException exception) {
-            var status = exception.getStatus().getCode() == Status.Code.DEADLINE_EXCEEDED
-                    ? AudioStatus.PENDING : AudioStatus.UNAVAILABLE;
-            return response(text, status, null, null);
+        } catch (GraphQlException.TimedOut exception) {
+            return response(text, AudioStatus.PENDING, null, null);
         } catch (RuntimeException exception) {
             log.warn("Audio lookup failed for character {} ({})", characterId, exception.getClass().getSimpleName());
             return response(text, AudioStatus.UNAVAILABLE, null, null);

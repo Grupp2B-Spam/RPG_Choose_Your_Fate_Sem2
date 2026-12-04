@@ -1,6 +1,8 @@
 package dk.ek.gruppe2.ttsmanager.unit;
 
-import dk.ek.gruppe2.ttsmanager.*;
+import dk.ek.gruppe2.ttsmanager.messaging.RabbitWorkPublisher;
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.connection.CorrelationData;

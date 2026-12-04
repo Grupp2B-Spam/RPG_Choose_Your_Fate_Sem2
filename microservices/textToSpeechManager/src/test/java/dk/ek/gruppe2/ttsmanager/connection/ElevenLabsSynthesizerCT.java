@@ -1,7 +1,9 @@
 package dk.ek.gruppe2.ttsmanager.connection;
 
+import dk.ek.gruppe2.ttsmanager.model.SpeechSpec;
+import dk.ek.gruppe2.ttsmanager.speech.ElevenLabsSynthesizer;
+
 import com.sun.net.httpserver.HttpServer;
-import dk.ek.gruppe2.ttsmanager.*;
 import java.net.*;
 import java.net.http.HttpClient;
 import java.time.Duration;
