@@ -11,11 +11,10 @@ AccountManager signs players in with Keycloak and stores their game profiles in 
 
 ## Run locally
 
-With Java 21, Maven, and Docker running, set `ACCOUNT_OIDC_CLIENT_SECRET` in your shell. For a fresh realm, generate it once and reuse the same value when restarting the stack.
+With Docker running, set `ACCOUNT_OIDC_CLIENT_SECRET` in your shell. For a fresh realm, generate it once and reuse the same value when restarting the stack. The Dockerfile builds the JAR in a Maven/Java 21 build stage; no host Java/Maven installation or prebuilt JAR is needed.
 
 ```powershell
 $env:ACCOUNT_OIDC_CLIENT_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-mvn -f microservices/accountManager/pom.xml clean verify
 docker compose up --build -d keycloak account-manager frontend
 ```
 
