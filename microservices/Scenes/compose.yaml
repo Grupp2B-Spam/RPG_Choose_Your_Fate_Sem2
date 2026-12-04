@@ -1,5 +1,7 @@
 services:
   mongo:
+    mem_limit: 512m
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
     image: mongo:7
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
@@ -16,6 +18,7 @@ services:
       retries: 20
 
   rabbitmq:
+    mem_limit: 512m
     image: rabbitmq:4-management
     environment:
       RABBITMQ_DEFAULT_USER: dev
@@ -32,8 +35,10 @@ services:
       retries: 20
 
   scene-indexer:
+    mem_limit: 512m
     build: ./scene-indexer
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://indexer:indexer-local-only@mongo:27017/scenes?authSource=scenes
       RABBIT_HOST: rabbitmq
       RABBIT_USER: dev
@@ -44,8 +49,10 @@ services:
     restart: unless-stopped
 
   scene-manager:
+    mem_limit: 512m
     build: ./scene-manager
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://manager:manager-local-only@mongo:27017/scenes?authSource=scenes
       RABBIT_HOST: rabbitmq
       RABBIT_USER: dev

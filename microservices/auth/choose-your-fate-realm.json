@@ -2,6 +2,55 @@
   "realm": "choose-your-fate",
   "enabled": true,
   "registrationAllowed": true,
+  "identityProviders": [
+    {
+      "alias": "github",
+      "displayName": "GitHub",
+      "providerId": "github",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${GITHUB_CLIENT_ID}",
+        "clientSecret": "${GITHUB_CLIENT_SECRET}",
+        "defaultScope": "read:user user:email",
+        "useJwksUrl": "true"
+      }
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "USER",
+        "description": "A player. Granted to everyone who signs in."
+      },
+      {
+        "name": "ADMIN",
+        "description": "Authors story content. Required by StoryContentManager's /admin API."
+      },
+      {
+        "name": "default-roles-choose-your-fate",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "clientRole": false,
+        "containerId": "choose-your-fate",
+        "composites": {
+          "realm": [
+            "USER"
+          ]
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-choose-your-fate",
+    "description": "${role_default-roles}",
+    "composite": true,
+    "clientRole": false,
+    "containerId": "choose-your-fate"
+  },
   "clients": [
     {
       "clientId": "account-manager",
@@ -14,12 +63,117 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "fullScopeAllowed": false,
-      "redirectUris": ["${ACCOUNT_WEB_ORIGIN}/login/oauth2/code/keycloak"],
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "${ACCOUNT_WEB_ORIGIN}/login/oauth2/code/keycloak"
+      ],
+      "protocolMappers": [
+        {
+          "name": "choose-your-fate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "choose-your-fate-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${ACCOUNT_WEB_ORIGIN}/"
       }
+    },
+    {
+      "clientId": "choose-your-fate-web",
+      "name": "Choose Your Fate client",
+      "description": "The client the game is called through. Today that is a Postman collection; when a frontend exists it uses this same client with authorization code and PKCE. Direct access grants are enabled so the API can be driven from a script.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "${ACCOUNT_WEB_ORIGIN}/*"
+      ],
+      "webOrigins": [
+        "${ACCOUNT_WEB_ORIGIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "choose-your-fate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "choose-your-fate-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
-  ]
+  ],
+  "users": [
+    {
+      "username": "author",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "author@choose-your-fate.local",
+      "firstName": "Content",
+      "lastName": "Author",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "author-local-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER",
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "player",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "player@choose-your-fate.local",
+      "firstName": "Ordinary",
+      "lastName": "Player",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "player-local-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER"
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "name": "Declarative User Profile",
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false,\"required\":{\"roles\":[\"user\"]}},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  }
 }

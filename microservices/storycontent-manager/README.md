@@ -187,16 +187,77 @@ Two things that look like omissions and are not:
   `race-definition.updated` instead of asking for a race per character creation. A lookup
   here would make the cache optional and bring the dependency back.
 
-> **Authorization is not wired up — these routes are open to anyone who can reach the
-> port.** It waits for AccountManager, so the token handling can be built against tokens
-> someone can actually issue rather than fixtures.
+## Authentication
+
+Every request to `/admin/**` needs a Keycloak token whose holder has the `ADMIN` realm
+role. This service issues nothing and never sees a password: it validates the signature
+against Keycloak's public key, fetched once from the JWKS endpoint and cached, so there is
+no call to Keycloak per request.
+
+**Authentication is shared across the system; authorization is ours.** Every service
+validates the same token the same way. What makes this one different is only what it
+demands of it — authors write the game's content, so the whole API requires `ADMIN`.
+
+### Getting a token
+
+The realm ships with two users so both outcomes can be shown, not just the happy one:
+
+| User | Password | Roles |
+|---|---|---|
+| `author` | `author-local-only` | `USER`, `ADMIN` |
+| `player` | `player-local-only` | `USER` |
+
+```powershell
+curl.exe -s -X POST "http://localhost:8082/realms/choose-your-fate/protocol/openid-connect/token" -H "Content-Type: application/x-www-form-urlencoded" -d "grant_type=password&client_id=choose-your-fate-web&username=author&password=author-local-only"
+```
+
+Take `access_token` from the response and send it as a bearer token:
+
+```powershell
+curl.exe -s "http://localhost:8081/admin/scenes" -H "X-API-VERSION: 1" -H "Authorization: Bearer <token>"
+```
+
+`player` gets `403` on the same call, which is the check worth demonstrating.
+
+The password grant is how a script or a Postman collection gets a token. A browser would
+use authorization code with PKCE against the same client — and **this service cannot tell
+the difference**, because the grant is the client's business. The server side is finished
+either way.
+
+### What has to be true in Keycloak
+
+All of it is in the committed realm at `../auth/choose-your-fate-realm.json`: the `USER`
+and `ADMIN` realm roles, the public `choose-your-fate-web` client with direct access
+grants, and an audience mapper putting `choose-your-fate-api` in `aud`.
+
+> **Keycloak imports the realm only when its data directory is empty.** If you already
+> have a `keycloak-data` volume, these settings are not in it. Remove that one volume and
+> start Keycloak again:
 >
-> **Do not expose this service outside a laptop or a local cluster until it is done.**
->
-> There is a shape to copy when the time comes: RecapManager validates an RS256 token
-> against a public key and expects a single `role` claim of exactly `ROLE_USER` or
-> `ROLE_ADMIN`. Two things to get right — the actuator probes must stay open, since
-> Kubernetes sends no token, and `ApiVersioningTest` will need `spring-security-test`.
+> ```powershell
+> docker compose rm -sf keycloak; docker volume rm rpg_choose_your_fate_sem2_keycloak-data
+> ```
+
+### Configuration
+
+| Variable | Default | |
+|---|---|---|
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8082/realms/choose-your-fate` | Compared against `iss` as a string |
+| `KEYCLOAK_JWK_SET_URI` | derived from the issuer | The one that must be **reachable** |
+| `KEYCLOAK_AUDIENCE` | `choose-your-fate-api` | Blank disables the check |
+| `KEYCLOAK_ADMIN_ROLE` | `ADMIN` | Role required by `/admin/**` |
+| `SWAGGER_PUBLIC` | `true` | Swagger without a token |
+
+**Why issuer and JWKS are separate settings.** Keycloak writes whatever `KC_HOSTNAME`
+says into `iss`, so a token says `localhost:8082` even when this service reaches Keycloak
+at `keycloak:8080` inside Docker. The issuer is compared as a string and does not have to
+be reachable; the JWKS URI does. Setting both to the same value is the usual way this
+breaks, and the only error you get is `An error occurred while attempting to decode
+the Jwt`.
+
+**The health probes are deliberately open.** Kubernetes sends no token, so a filter chain
+that requires one everywhere turns readiness into a permanent 401 and the pod never joins
+the Service.
 
 ## Tests
 
@@ -218,3 +279,36 @@ entities, so `ddl-auto: validate` makes starting the context a check that the tw
 
 **If `verify` fails before any test runs, check Docker Desktop is actually running.**
 Testcontainers does not say so clearly.
+
+## When running it locally goes wrong
+
+**`ACCESS_REFUSED` from RabbitMQ on startup.** The broker's credentials come from
+`RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS`, and those apply **only when the
+volume is first created**. A container started later with different values keeps whatever
+users the volume already has, so compose and the broker can disagree indefinitely — and
+the error names neither.
+
+Check what the broker actually has:
+
+```powershell
+docker exec choose-your-fate-rabbitmq rabbitmqctl list_users
+```
+
+Then either match it with `RABBITMQ_USER` and `RABBITMQ_PASSWORD`, or recreate the volume
+to start clean.
+
+A second cause gives the same message: **RabbitMQ refuses `guest` from anywhere but
+loopback.** Running this service from the IDE against a broker in Docker is a non-local
+connection as far as the broker is concerned, even though the address says `localhost` —
+it arrives from the Docker bridge. Use a real user rather than `guest`.
+
+**Readiness answers 503, not 401.** That is the probe working: reachable without a token,
+and reporting a dependency as down. The body names which one.
+
+**`Port 8081 was already in use`.** `spring-boot:run` forks a JVM that outlives the Maven
+process, so stopping Maven does not always free the port. Find the holder before killing
+anything — an IDE instance may be the one holding it:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8081 -State Listen | Select-Object OwningProcess
+```

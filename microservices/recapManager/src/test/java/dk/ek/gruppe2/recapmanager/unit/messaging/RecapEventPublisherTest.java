@@ -20,12 +20,14 @@ class RecapEventPublisherTest {
     private final RecapOutboxRepository repository = mock(RecapOutboxRepository.class);
     private final RabbitTemplate rabbit = mock(RabbitTemplate.class);
     private final RecapMessagingProperties properties = new RecapMessagingProperties();
-    private final RecapEventPublisher publisher = new RecapEventPublisher(repository, rabbit, properties);
+    private final RecapEventPublisher publisher = new RecapEventPublisher(repository, rabbit, properties,
+            tools.jackson.databind.json.JsonMapper.builder().build());
 
     @Test void confirmedPersistentMessageIsRemovedFromOutbox() {
         var event = event();
         doAnswer(call -> {
             Message message = call.getArgument(2);
+            assertThat(message.getMessageProperties().getHeaders().get("eventVersion")).isEqualTo(2);
             CorrelationData data = call.getArgument(3);
             assertThat(message.getMessageProperties().getMessageId()).isEqualTo(event.getId());
             assertThat(message.getMessageProperties().getDeliveryMode()).isEqualTo(MessageDeliveryMode.PERSISTENT);
@@ -98,6 +100,6 @@ class RecapEventPublisherTest {
     }
 
     private RecapOutboxMessage event() {
-        return new RecapOutboxMessage("stable-event-id", "{\"eventType\":\"RecapGenerated\"}", Instant.now());
+        return new RecapOutboxMessage("stable-event-id", "{\"eventType\":\"RecapGenerated\",\"eventVersion\":2}", Instant.now());
     }
 }

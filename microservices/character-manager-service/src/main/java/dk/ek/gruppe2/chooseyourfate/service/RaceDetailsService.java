@@ -1,5 +1,6 @@
 package dk.ek.gruppe2.chooseyourfate.service;
 
+import dk.ek.gruppe2.chooseyourfate.dto.RaceDefinitionPayload;
 import dk.ek.gruppe2.chooseyourfate.dto.RaceDetailsRequestDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.RaceDetailsResponseDTO;
 import dk.ek.gruppe2.chooseyourfate.exception.DuplicateResourceException;
@@ -9,6 +10,7 @@ import dk.ek.gruppe2.chooseyourfate.repository.CharacterAvatarRepository;
 import dk.ek.gruppe2.chooseyourfate.repository.RaceDetailsRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -31,6 +33,28 @@ public class RaceDetailsService {
                 .stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    @Transactional
+    public void updateRaceDefinition(RaceDefinitionPayload payload) {
+        RaceDetails raceDetails = raceDetailsRepository
+                .findById(payload.raceId())
+                .orElseGet(() -> {
+                    RaceDetails newRace = new RaceDetails();
+                    newRace.setId(payload.raceId());
+                    return newRace;
+                });
+
+        if (payload.raceVersion() <= raceDetails.getRaceVersion()) {
+            return;
+        }
+
+        raceDetails.setName(payload.name());
+        raceDetails.setStartingChapter(payload.startingChapterId());
+        raceDetails.setStartingScene(payload.startingSceneId());
+        raceDetails.setRaceVersion(payload.raceVersion());
+
+        raceDetailsRepository.save(raceDetails);
     }
 
     public RaceDetailsResponseDTO getRaceDetailsById(Integer id) {

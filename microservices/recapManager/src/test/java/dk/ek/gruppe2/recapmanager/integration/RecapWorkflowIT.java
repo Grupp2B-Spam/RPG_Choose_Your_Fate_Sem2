@@ -4,7 +4,7 @@ import dk.ek.gruppe2.recapmanager.ai.AiTools;
 import dk.ek.gruppe2.recapmanager.config.*;
 import dk.ek.gruppe2.recapmanager.controller.*;
 import dk.ek.gruppe2.recapmanager.enums.AiRequestType;
-import dk.ek.gruppe2.recapmanager.grpc.speech.v1.*;
+import dk.ek.gruppe2.recapmanager.speech.*;
 import dk.ek.gruppe2.recapmanager.model.SummarySnapshot;
 import dk.ek.gruppe2.recapmanager.repository.*;
 import dk.ek.gruppe2.recapmanager.security.*;
@@ -25,7 +25,7 @@ import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
@@ -37,7 +37,6 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -45,8 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Real HTTP -> services -> registered tools -> database/outbox; only external boundaries are substitutes. */
 @SpringJUnitWebConfig(RecapWorkflowIT.Config.class)
 @TestPropertySource(properties = {
-        "app.security.jwt.mode=keycloak", "app.security.jwt.issuer=https://issuer.test/realms/test",
-        "app.security.jwt.audience=recap-api", "app.security.public-docs=false"})
+        "app.security.internal-secret=test-internal-secret"})
 class RecapWorkflowIT {
     private static final String BODY = "{\"characterId\":1,\"requestType\":\"PATH_SUMMARY\",\"audio\":true}";
     @Autowired WebApplicationContext context;
@@ -57,7 +55,7 @@ class RecapWorkflowIT {
     @Autowired ObjectMapper mapper;
     @MockitoBean JourneyHistoryClient history;
     @MockitoBean SpeechClient speech;
-    @MockitoBean(name = "characterAccessChecker") CharacterAccessChecker ownership;
+    @Autowired CharacterOwnershipRepository ownership;
     private List<JourneyChoice> additions;
     private final List<SpeechRequest> speechRequests = new ArrayList<>();
     private MockMvc mvc;
@@ -69,16 +67,15 @@ class RecapWorkflowIT {
         model.histories.clear();
         speechRequests.clear();
         additions = List.of(choice(1));
-        when(ownership.canAccess(1, "player-1")).thenReturn(true);
+        ownership.deleteAll();
         when(history.fetchAfter(eq(1), anyLong())).thenAnswer(call -> {
             long cursor = call.getArgument(1);
-            return additions.stream().filter(choice -> choice.sequence() > cursor).toList();
+            return new JourneyHistory(1, "42", additions.stream().filter(choice -> choice.sequence() > cursor).toList());
         });
         when(speech.getOrCreate(any())).thenAnswer(call -> {
             SpeechRequest request = call.getArgument(0);
             speechRequests.add(request);
-            return SpeechResponse.newBuilder().setContentHash("c".repeat(64)).setStatus(SpeechStatus.READY)
-                    .setAudioUrl("https://audio.example.test/journey.mp3").build();
+            return new SpeechResponse("c".repeat(64), SpeechStatus.READY, "https://audio.example.test/journey.mp3");
         });
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
@@ -115,17 +112,24 @@ class RecapWorkflowIT {
         assertThat(speechRequests).extracting(SpeechRequest::getText).containsExactly(saved.summary(), saved.summary());
     }
 
-    @Test void ownershipLookupFailureStopsTheWholeWorkflowBeforeDataRetrieval() {
-        when(ownership.canAccess(1, "player-1")).thenThrow(new IllegalStateException("Ownership source unavailable"));
-        assertThatThrownBy(() -> request(200)).hasRootCauseInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(history, speech);
+    @Test void forgedAdminHeaderCannotReturnAnotherAccountsUnchangedSavedSummary() throws Exception {
+        storage.saveUpdatedSummary(SummarySnapshot.empty(1, AiRequestType.PATH_SUMMARY), "Private journey", 1);
+        outbox.deleteAll();
+        ownership.saveAndFlush(new dk.ek.gruppe2.recapmanager.model.CharacterOwnership(1,"42"));
+        when(history.fetchAfter(1,1)).thenReturn(new JourneyHistory(1,"43",List.of()));
+        mvc.perform(post("/choose-your-fate/ai/ask").header("X-API-VERSION", "2")
+                .header("X-Gateway-Secret", "test-internal-secret").header("X-Account-Manager-Id", "42")
+                .header("X-Account-Roles", "ADMIN").contentType("application/json").content(BODY))
+                .andExpect(status().isForbidden());
+        assertThat(ownership.findById(1).orElseThrow().getAccountId()).isEqualTo("42");
         assertThat(model.calls).isZero();
-        assertThat(paths.count()).isZero();
+        verifyNoInteractions(speech);
+        assertThat(storage.load(1,AiRequestType.PATH_SUMMARY).summary()).isEqualTo("Private journey");
         assertThat(outbox.count()).isZero();
     }
 
     @Test void speechTokenRejectionReachesHttpWithoutLosingTheCommittedSummary() throws Exception {
-        doThrow(new InvalidBearerTokenException("Speech token rejected")).when(speech).getOrCreate(any());
+        doThrow(new BadCredentialsException("Speech token rejected")).when(speech).getOrCreate(any());
         request(401);
         assertCommittedSummary();
     }
@@ -145,9 +149,9 @@ class RecapWorkflowIT {
 
     private void request(int status) throws Exception {
         var result = mvc.perform(post("/choose-your-fate/ai/ask").header("X-API-VERSION", "2")
+                .header("X-Account-Manager-Id", "42")
                 .contentType("application/json").content(BODY)
-                .with(jwt().jwt(token -> token.subject("player-1"))
-                        .authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                 .header("X-Gateway-Secret", "test-internal-secret"))
                 .andExpect(status().is(status));
         if (status == 200) result.andExpect(jsonPath("$.response").value("Updated journey"))
                 .andExpect(jsonPath("$.audioStatus").value("READY"))
@@ -182,8 +186,9 @@ class RecapWorkflowIT {
     @Import({RecapOutboxTransactionIT.Config.class, SecurityConfig.class, ApiVersionConfig.class, RecapExceptionHandler.class})
     static class Config {
         @Bean WorkflowModel model() { return new WorkflowModel(); }
-        @Bean CharacterAuthorizationService characterAuthorizationService(CharacterAccessChecker checker) {
-            return new CharacterAuthorizationService(checker);
+        @Bean CharacterAccessChecker characterAccessChecker(CharacterOwnershipRepository repository) { return new LocalCharacterAccessChecker(repository); }
+        @Bean CharacterAuthorizationService characterAuthorizationService(CharacterAccessChecker checker, CharacterOwnershipRepository repository) {
+            return new CharacterAuthorizationService(checker, repository);
         }
         @Bean AiTools tools(CharacterPathService storage, JourneyHistoryClient history, CharacterAuthorizationService access) {
             return new AiTools(storage, history, access);
