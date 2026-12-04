@@ -1,9 +1,11 @@
 services:
   account-manager:
+    mem_limit: 512m
     build: .
     ports:
       - "127.0.0.1:8092:8092"
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       OIDC_ISSUER_URI: "${OIDC_ISSUER_URI:-${OIDC_BASE_URL:-http://localhost:8082}/realms/choose-your-fate}"
       OIDC_BACKCHANNEL_ISSUER_URI: "${OIDC_BACKCHANNEL_ISSUER_URI:-http://keycloak:8080/realms/choose-your-fate}"
       ACCOUNT_WEB_ORIGIN: "${ACCOUNT_WEB_ORIGIN:-http://localhost:5173}"
@@ -18,6 +20,8 @@ services:
         condition: service_healthy
 
   account-vault:
+    mem_limit: 384m
+    command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     ports:
       - "127.0.0.1:3310:3306"
