@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/characters/all/view"
+method: GET
+headers:
+  X-API-VERSION: "1"
+body:
+  type: json
+  content: |-
+    {{legacy_account_id}}
+auth:
+  type: noauth
+order: 8000

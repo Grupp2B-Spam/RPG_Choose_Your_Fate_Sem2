@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{story_url}}/admin/npcs/{{npc_id}}"
+method: DELETE
+headers:
+  "X-API-VERSION": "1"
+order: 21000

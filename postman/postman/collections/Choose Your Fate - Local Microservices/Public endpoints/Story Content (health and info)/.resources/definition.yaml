@@ -1,0 +1,15 @@
+$kind: collection
+description: "Health is public; info requires a Keycloak bearer token."
+auth:
+  type: oauth2
+  credentials:
+    clientId: choose-your-fate-web
+    accessTokenUrl: "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/token"
+    authUrl: "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/auth"
+    tokenName: Choose Your Fate
+    addTokenTo: header
+    scope: openid
+    grant_type: authorization_code_with_pkce
+    redirect_uri: https://oauth.pstmn.io/v1/browser-callback
+    useBrowser: false
+order: 5000

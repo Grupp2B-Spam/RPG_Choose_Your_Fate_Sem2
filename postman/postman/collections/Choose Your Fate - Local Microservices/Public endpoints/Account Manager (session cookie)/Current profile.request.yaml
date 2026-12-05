@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{account_url}}/api/accounts/me"
+method: GET
+auth:
+  type: noauth
+order: 1000

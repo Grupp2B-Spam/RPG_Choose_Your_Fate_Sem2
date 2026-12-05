@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{character_url}}/api/character-details/{{character_id}}"
+method: GET
+auth:
+  type: noauth
+order: 4000

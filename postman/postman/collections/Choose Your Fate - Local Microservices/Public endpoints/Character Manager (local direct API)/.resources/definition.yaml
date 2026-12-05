@@ -1,0 +1,3 @@
+$kind: collection
+description: "Local direct service API; account IDs are not verified against the Keycloak session."
+order: 4000

@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/characters/{{character_id}}"
+method: DELETE
+auth:
+  type: noauth
+order: 9000

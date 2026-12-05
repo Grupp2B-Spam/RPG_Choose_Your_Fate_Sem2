@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{story_url}}/admin/chapters/{{chapter_id}}/starting-scene"
+method: PUT
+headers:
+  "X-API-VERSION": "1"
+body:
+  type: json
+  content: |-
+    {
+      "sceneId": 1
+    }
+order: 22000

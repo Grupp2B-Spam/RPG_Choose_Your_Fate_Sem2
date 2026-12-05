@@ -1,0 +1,3 @@
+$kind: collection
+description: Log in through the application in a browser and copy ACCOUNT_SESSION into Postman Cookies for localhost. These endpoints require the session, not a Keycloak bearer token. For writes, get CSRF first.
+order: 1000
