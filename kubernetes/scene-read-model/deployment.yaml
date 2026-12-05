@@ -69,14 +69,33 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 15
             failureThreshold: 30
-          # Unauthenticated on purpose: ping is allowed before authentication, and
-          # liveness only has to tell a live process from a dead one. Whether the
-          # credentials work is a readiness question, asked below.
+          # TCP, not mongosh. Liveness only has to tell a live process from a
+          # dead one, and a server that accepts a connection on 27017 is alive.
+          # An exec probe answers the same question by starting a Node runtime,
+          # which is the expensive part, and that cost is paid every 30 seconds
+          # forever rather than once.
+          #
+          # 15 seconds was not enough. On 5 December this pod reached 43
+          # restarts on a loaded laptop, every one of them
+          #   Liveness probe failed: command timed out ... after 15s
+          #   Container mongo failed liveness probe, will be restarted
+          # with exitCode 0 -- a clean shutdown of a database that was answering
+          # queries throughout. scene-manager reads from here, so /scenes/...
+          # stopped answering each time, which is how it was found.
+          #
+          # Raising the timeout again would only move the number. The probe has
+          # no business starting a runtime at all.
+          #
+          # The MySQL vaults keep their exec probes: mysqladmin is a small C
+          # binary, not a runtime, and measures in milliseconds. The startup and
+          # readiness probes below stay on mongosh because they ask a question
+          # TCP cannot answer -- whether the credentials work and the database
+          # responds -- and a slow answer there costs traffic, not a restart.
           livenessProbe:
-            exec:
-              command: ["sh", "-c", 'mongosh --quiet --eval "db.adminCommand({ping:1}).ok" | grep -q 1']
+            tcpSocket:
+              port: mongo
             periodSeconds: 30
-            timeoutSeconds: 15
+            timeoutSeconds: 5
             failureThreshold: 5
           readinessProbe:
             exec:
