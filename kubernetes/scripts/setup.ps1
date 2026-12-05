@@ -686,8 +686,21 @@ if (-not (Test-Path -LiteralPath $gatewaySource)) {
 Set-SqlConfigMap -Name 'recap-vault-init' -KeyName '01_schema_recap_vault.sql' `
     -SourcePath (Join-Path $RepoRoot 'microservices\recapManager\src\main\resources\01_schema_recap_vault.sql')
 
-Set-SqlConfigMap -Name 'character-vault-init' -KeyName '01_create_schema.sql' `
-    -SourcePath (Join-Path $RepoRoot 'microservices\character-manager-service\character-vault\01_create_schema.sql')
+# -- character-vault gets no init script, deliberately -----------------------
+# CharacterManager moved to Flyway and carries its own migrations in
+# src/main/resources/db/migration. An init script would beat Flyway to the
+# empty database; Flyway would then find a non-empty schema, baseline it at
+# version 1 and never apply V1. The service would run against whatever the
+# init script said, with the migrations skipped and nothing said about it.
+#
+# This block used to create character-vault-init from a file that no longer
+# exists. Set-SqlConfigMap skips a missing source, but skipping does not remove
+# a ConfigMap already in the cluster, so a nine-day-old copy of the schema kept
+# being mounted and kept winning -- the equipment table had no mainhand column
+# and /api/equipment answered 500. Hence the delete rather than simply dropping
+# the call: re-running setup on an existing cluster has to take it away.
+Invoke-Kubectl @('delete', 'configmap', 'character-vault-init',
+    '-n', $Namespace, '--ignore-not-found') 'removing character-vault-init'
 
 # -- story content, which is two files ---------------------------------------
 # db-init/ was empty while main carried only the skeleton. The merge on

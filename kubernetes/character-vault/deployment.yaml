@@ -1,8 +1,22 @@
 # The database CharacterManager owns.
 #
-# As with recap-vault, the schema file creates the database itself, so
-# MYSQL_DATABASE is left unset. scripts/setup.ps1 builds the ConfigMap from the
-# service's own schema file.
+# No init script is mounted here, deliberately. CharacterManager owns this
+# schema through Flyway and carries its migrations in
+# src/main/resources/db/migration. MYSQL_DATABASE is set instead, so the server
+# creates an empty database and Flyway finds nothing in it.
+#
+# That distinction matters more than it looks. The service sets
+# spring.flyway.baseline-version=1, so a schema that already has tables in it
+# gets baselined at version 1 and V1 is never applied. An init script creating
+# the tables first would therefore silently disable the service's own first
+# migration -- which is exactly what happened: a stale ConfigMap left over from
+# before the move to Flyway kept recreating a schema whose equipment table had
+# no mainhand column, and /api/equipment answered 500 with
+# "Unknown column 'e1_0.mainhand'".
+#
+# recap-vault can keep its init script because RecapManager baselines at
+# version 0 and its migrations are all CREATE TABLE IF NOT EXISTS, so they run
+# either way. This one cannot.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,6 +55,11 @@ spec:
                 secretKeyRef:
                   name: character-vault-credentials
                   key: root-password
+            # Creates the database empty. It used to be the init script's first
+            # statement; without it the service cannot connect at all and
+            # Flyway fails with "Unknown database 'character-vault'".
+            - name: MYSQL_DATABASE
+              value: character-vault
           # The server answers "mysqladmin ping" before it has finished recovery,
           # so the startupProbe absorbs the first start and the other two stay
           # strict. Readiness runs a real query; liveness only pings.
@@ -63,11 +82,9 @@ spec:
             timeoutSeconds: 10
             failureThreshold: 3
           volumeMounts:
+            # No /docker-entrypoint-initdb.d mount. See the note at the top.
             - name: data
               mountPath: /var/lib/mysql
-            - name: init
-              mountPath: /docker-entrypoint-initdb.d
-              readOnly: true
           resources:
             requests:
               cpu: 100m
@@ -78,6 +95,3 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: character-vault-data
-        - name: init
-          configMap:
-            name: character-vault-init
