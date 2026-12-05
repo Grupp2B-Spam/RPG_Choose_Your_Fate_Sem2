@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { loadAccountProfile, signOutOfAccount } from "../api/accountProfile";
-type AuthContextType = { authenticated: boolean; token: null; logout: () => Promise<void>; loading: boolean };
+type AuthContextType = { authenticated: boolean; logout: () => Promise<void>; loading: boolean };
 const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
@@ -11,7 +11,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
-  return <AuthContext.Provider value={{ authenticated, token: null, logout: signOutOfAccount, loading }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ authenticated, logout: signOutOfAccount, loading }}>{children}</AuthContext.Provider>;
 }
 export function useAuth() {
   const ctx = useContext(AuthContext);
