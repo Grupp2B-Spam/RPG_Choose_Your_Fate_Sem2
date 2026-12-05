@@ -120,6 +120,25 @@ to confirm that readiness drops while liveness holds. See
 It stops the broker for about a minute and puts it back. Pass `-SkipDisruptive`
 to leave it alone.
 
+### Getting a session to test with
+
+```powershell
+.\kubernetes\scripts\get-session.ps1
+```
+
+Signs in as a seeded user and prints the `ACCOUNT_SESSION` cookie, so a request
+through the front door can be made from a terminal or from Postman without
+clicking through DevTools to copy one out. `-Quiet` prints the value alone:
+
+```powershell
+$c = .\kubernetes\scripts\get-session.ps1 -Quiet
+curl.exe -H "X-API-VERSION: 1" -H "Cookie: ACCOUNT_SESSION=$c" http://localhost/admin/scenes/1
+```
+
+An API client cannot obtain one by itself. Postman's OAuth helper hands Postman
+a token, not AccountManager's session, and a bearer token is discarded at the
+front door by design -- see [Showing the flow](#showing-the-flow), step 4.
+
 ### Taking it down
 
 ```powershell
@@ -581,7 +600,7 @@ kubernetes/
   character-vault/       }  deployment, service, persistentvolume
   scene-read-model/      }
   ingress/               the two route groups
-  scripts/               setup, deploy, verify, teardown, set-registry
+  scripts/               setup, deploy, verify, get-session, loadtest, teardown, set-registry
 ```
 
 ### Adding a service
@@ -809,6 +828,153 @@ every service in this tree:
 with `terminationGracePeriodSeconds: 45` on the pod, which must be the larger of
 the two or Kubernetes kills the process in the middle of the work the setting
 gave it time to finish.
+
+---
+
+## Showing the flow
+
+Six steps that demonstrate the authentication path, in an order that builds an
+argument rather than just producing green ticks. Each was measured on
+5 December; the status codes below are what they actually returned.
+
+Nothing here can be shown from the logs. The BFF marks the session subrequest
+`access_log off`, and neither AccountManager nor StoryContentManager logs
+incoming requests, so the internal hop is invisible by design. Every step below
+therefore demonstrates it by consequence instead, which is the more convincing
+evidence anyway: a log line can be written by anything, but a route that stops
+working when you remove one pod proves what it depends on.
+
+`get-session.ps1` signs in and prints a session cookie, so the terminal steps
+need no browser:
+
+```powershell
+.\kubernetes\scripts\get-session.ps1
+```
+
+### 1. The browser holds nothing
+
+Sign in at <http://localhost/oauth2/authorization/keycloak> as
+`author` / `author-local-only`. The chain ends on a 404 at `/player-profile`:
+that is the missing frontend, not a failed login.
+
+In DevTools, **Application → Cookies → `http://localhost`**: there is one
+cookie, `ACCOUNT_SESSION`, with **HttpOnly** ticked. In the console:
+
+```js
+document.cookie   // ""
+```
+
+*The page cannot read its own credential. An XSS on this origin has nothing to
+steal.*
+
+### 2. The request carries no token
+
+In the console, with the Network tab open:
+
+```js
+await (await fetch("/admin/scenes/1", { headers: { "X-API-VERSION": "1" } })).text()
+```
+
+Returns `200` and the scene. Open that request in the Network tab: the request
+headers contain `Cookie: ACCOUNT_SESSION=...` and **no `Authorization`**.
+
+*The browser asked with a cookie and got authored content back. It never held a
+token at any point.*
+
+### 3. The token is real, and the service checks it
+
+The BFF grants nothing on its own. StoryContentManager does full OAuth2
+validation, and that is visible on the NodePort, which bypasses the front door
+entirely:
+
+```powershell
+$t = curl.exe -s -X POST http://localhost/auth/realms/choose-your-fate/protocol/openid-connect/token -d grant_type=password -d client_id=choose-your-fate-web -d username=author -d password=author-local-only | ConvertFrom-Json
+curl.exe -s -o NUL -w "%{http_code}`n" -H "Authorization: Bearer $($t.access_token)" -H "X-API-VERSION: 1" http://localhost:30081/admin/scenes/1
+```
+
+`200`. The same request with a `player` token gives `403`, and with no token at
+all `401`.
+
+*Signature, issuer, audience and role are all checked by the service. The 403 is
+the one worth pointing at: 401 only proves a lock exists, 403 proves the role
+inside the token was read and acted on.*
+
+### 4. The exchange cannot be bypassed
+
+Send that same valid author token to the **front door**:
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code}`n" -H "Authorization: Bearer $($t.access_token)" -H "X-API-VERSION: 1" http://localhost/admin/scenes/1
+```
+
+`401`.
+
+*This is the step worth dwelling on. The BFF answers `proxy_pass_request_headers
+off` and then puts back only the headers the service needs, so a client-supplied
+`Authorization` is discarded before it goes anywhere. That is what makes "the
+browser never sees a token" a guarantee rather than a decoration: if the gateway
+forwarded a header the caller chose, a stolen token would work through the front
+door and the whole design would be theatre.*
+
+*It also explains why an API client has to use the NodePort, or borrow a session
+cookie. It is not that Postman is blocked. It is that nobody can supply that
+header there, which is the point.*
+
+### 5. The exchange happens on every request
+
+```powershell
+kubectl -n choose-your-fate scale deployment/account-manager --replicas=0
+kubectl -n choose-your-fate wait --for=delete pod -l app.kubernetes.io/name=account-manager --timeout=90s
+```
+
+The same request now answers `503`, from the BFF's own `/_session_unavailable`
+handler. Bring it back:
+
+```powershell
+kubectl -n choose-your-fate scale deployment/account-manager --replicas=1
+```
+
+It returns to `401` on its own within about ten seconds -- the `resolver`
+directive has `valid=10s`, so the BFF re-resolves the new pod without being
+touched. The measured sequence is `401 -> 503 -> 401`.
+
+*Nothing was cached and no token was held anywhere. Every single request to
+`/admin` re-asks AccountManager whether the session is still good, which is also
+what makes a logout take effect immediately rather than when a token expires.*
+
+### 6. The cross-site write guard
+
+From the signed-in page:
+
+```js
+// without the header
+(await fetch("/admin/verify-csrf-probe", { method: "POST", headers: { "X-API-VERSION": "1" } })).status   // 403
+// with it
+(await fetch("/admin/verify-csrf-probe", { method: "POST", headers: { "X-API-VERSION": "1", "X-Requested-With": "XMLHttpRequest" } })).status   // 404
+```
+
+The 403 body is an nginx page; the 404 comes from the service. So the first
+request was stopped at the BFF and the second reached StoryContentManager.
+
+The same thing from a terminal, which gives the identical pair:
+
+```powershell
+$c = .\kubernetes\scripts\get-session.ps1 -Quiet
+curl.exe -s -o NUL -w "%{http_code}`n" -X POST -H "X-API-VERSION: 1" -H "Cookie: ACCOUNT_SESSION=$c" http://localhost/admin/verify-csrf-probe
+curl.exe -s -o NUL -w "%{http_code}`n" -X POST -H "X-API-VERSION: 1" -H "X-Requested-With: XMLHttpRequest" -H "Cookie: ACCOUNT_SESSION=$c" http://localhost/admin/verify-csrf-probe
+```
+
+*A cross-site form cannot set a custom header -- trying starts a CORS preflight
+that nothing here answers. That, with SameSite on the session cookie, is what
+stops a forged write arriving with the user's credentials. Reads are exempt
+because they change nothing.*
+
+### What to say about step 4 and step 5
+
+If there is time for only two, use those. The others show that it works;
+those two show **what it protects against**, and step 5 proves the architecture
+behaves the way the diagram claims rather than merely being configured to look
+that way.
 
 ---
 
@@ -1140,6 +1306,63 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
 
 ## Known gaps
 
+- **The public routes carry no identity at all, and routing cannot fix it.**
+  Everything under `choose-your-fate-public` goes from ingress-nginx straight to
+  the service. It does not pass the BFF, so no session is exchanged for a token
+  and nothing downstream is told who is asking. This is not a decision anybody
+  made about those routes: the Compose gateway published them directly and that
+  shape was carried over when the routing became Ingress objects.
+
+  The obvious repair -- point them at the BFF the way `/admin` is pointed at it
+  -- does not work, for a different reason per service. Measured anonymously
+  through the front door on 5 December:
+
+  | Route | Service | Answer with no session |
+  |---|---|---|
+  | `/choose-your-fate/ai` | recap-manager | 401 |
+  | `/choose-your-fate/{characters,inventories,items,loadout,quests,race-details}` | character-manager | 200 |
+  | `/api/character-details`, `/api/equipment` | character-manager | 200 |
+  | `/scenes/{id}` | scene-manager | 404 (no such scene) |
+
+  **character-manager has no authentication of any kind.** No
+  `spring-boot-starter-security`, no `oauth2-resource-server`, no
+  `SecurityConfig`. The writes are open too -- `DELETE
+  /choose-your-fate/characters/{id}`, `PUT /api/character-details/{characterId}`,
+  `POST /choose-your-fate/loadout/{characterId}/equip` -- and the controllers
+  take an id in the path and nothing else, so there is no owner check to fail.
+  `GET /choose-your-fate/characters` returns every character in the system.
+  Putting it behind the BFF would hand it a bearer token it has no code to read.
+  The gap is in the service.
+
+  **recap-manager is already built for exactly this pattern, and still cannot be
+  reached.** Its `GatewayIdentityFilter` wants `X-Gateway-Secret` and
+  `X-Account-Manager-Id` from the gateway and refuses everything else, which is
+  why it answers 401 rather than 200. But AccountManager's `gateway-session`
+  returns only `X-Access-Token`, and its own test asserts that
+  `X-Account-Manager-Id` does *not* exist, on the stated grounds that an
+  identity header would be an assertion the receiving service cannot check. The
+  two contracts disagree. A BFF location block cannot invent an account id it is
+  never given. Either recap-manager reads the account out of the JWT the way
+  StoryContentManager does, or AccountManager starts asserting one against its
+  own test.
+
+  **scene-manager** has no security either. For reads that is arguable --
+  scenes are shared story content, not player-owned data -- but `POST
+  /scenes/{id}/choices/{choiceId}` is a write.
+
+  So the order matters, and it is the opposite of the intuitive one: the service
+  has to validate a credential before the gateway has any reason to carry one.
+  `/admin` works today precisely because StoryContentManager is the only service
+  that validates a token. Routing the rest through the BFF first would produce
+  the appearance of a session-to-token exchange with nothing on the other end
+  checking it, which is worse than the honest gap, because it would read as
+  solved.
+
+  Nothing here is this directory's to fix. When the owning services validate
+  tokens, the change on this side is small: a `location` block per route group
+  in `microservices/gateway/gateway.conf.template` doing the same
+  `auth_request` subrequest `/admin/` does, and the public Ingress repointed at
+  `gateway` instead of at each service.
 - **No service exposes application metrics.** Missing Micrometer. So the
   autoscaler can see how much traffic a service receives, but nothing about what
   happens inside it. See above.
@@ -1334,6 +1557,54 @@ conforming client will not send them back, so the credential POST arrives
 without them. Browsers exempt `localhost`; .NET and curl do not. See check 7
 above for why this is documented rather than worked around.
 
+### A migration that never runs, and says nothing about it
+
+Symptom: a service answers 500 with `Unknown column '...'` for a column its
+entity clearly has, and its log says
+
+```
+Successfully baselined schema with version: 1
+Current version of schema `character-vault`: 1
+Migrating schema `character-vault` to version "2 - ..."
+```
+
+V2 ran. V1 did not, and nothing called that an error.
+
+This is `spring.flyway.baseline-on-migrate=true` meeting a database that is not
+empty. Flyway's rule is that a non-empty schema gets a baseline row at
+`baseline-version`, and migrations at or below that version are then considered
+already applied. CharacterManager sets `baseline-version=1`, so a schema that
+already had tables in it marked V1 as done without reading it.
+
+What made it non-empty was this repository, not the service. `setup.ps1` used to
+build a `character-vault-init` ConfigMap from the service's old
+`character-vault/01_create_schema.sql` and mount it at
+`/docker-entrypoint-initdb.d`. The service later moved its schema into Flyway
+and deleted that file. `Set-SqlConfigMap` skips a source that does not exist —
+but skipping does not remove a ConfigMap that is already in the cluster, so a
+nine-day-old copy of the schema kept being mounted, kept creating the tables
+first, and kept winning. Wiping the volume did not help: the init script simply
+recreated the same stale schema on the next start.
+
+The fix here was to stop mounting anything into that container and set
+`MYSQL_DATABASE` instead, so the server creates the database empty and Flyway
+finds nothing. `setup.ps1` now deletes `character-vault-init` rather than
+merely not creating it, because an existing cluster still has one.
+
+recap-vault keeps its init script and is fine, for a reason worth knowing:
+RecapManager sets `baseline-version=0` and writes every migration as
+`CREATE TABLE IF NOT EXISTS`, so V1 to V4 all execute either way. If you add an
+init script to a vault, check the owning service's `baseline-version` first.
+With `0` the two can coexist; with `1` one of them is silently disabled.
+
+Two commands tell you which happened:
+
+```powershell
+kubectl -n choose-your-fate exec deploy/character-vault -- sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" -e "SELECT version, description, type FROM `character-vault`.flyway_schema_history"'
+```
+
+A row of type `BASELINE` where you expected `SQL` is the whole diagnosis.
+
 ### Two that cost real time while this was built
 
 **A healthy container in a restart loop caused by its own probe.** Watch for
@@ -1348,9 +1619,28 @@ thing to do. RabbitMQ here logged `Time to start RabbitMQ: 129435 ms` on a lapto
 that was also building six images.
 
 The fix in this tree: RabbitMQ is probed over HTTP on the Prometheus endpoint at
-15692 and over TCP on 5672, and every remaining `exec` probe has an explicit,
-generous `timeoutSeconds`. If you add a service, prefer HTTP or TCP, and if you
-must exec something, measure what it costs before choosing a timeout.
+15692 and over TCP on 5672, and `scene-read-model`'s liveness is a TCP probe on
+27017.
+
+A generous timeout was tried first and was not enough. `scene-read-model` kept
+its `mongosh` liveness probe with `timeoutSeconds: 15`, and on 5 December it
+reached 43 restarts on a loaded laptop -- every one of them a clean `exitCode 0`
+shutdown of a MongoDB that was answering queries throughout, and every one of
+them taking `/scenes/...` down with it, because scene-manager reads from there.
+Raising the number again would only have moved it. The lesson is sharper than
+"set a timeout": **liveness should not start a runtime at all.** It has one
+question to answer -- is this process alive -- and a TCP connection answers it
+for the cost of a connection.
+
+Startup and readiness are different. They ask whether the credentials work and
+the database responds, which TCP cannot tell you, and a slow answer there costs
+traffic rather than a restart. Those stay on `mongosh`, with explicit timeouts.
+The MySQL vaults keep their `exec` probes too: `mysqladmin` is a small C binary,
+not a runtime.
+
+If you add a service, prefer HTTP or TCP for liveness. If you must exec
+something, measure what it costs before choosing a timeout -- and ask first
+whether liveness needs to know what the exec would tell it.
 
 **A jar containing classes from a branch you are not on.** `target/` is in
 `.gitignore`, so it survives `git checkout` and git shows nothing. `mvn package`
