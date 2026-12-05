@@ -601,6 +601,88 @@ if (Test-Path -LiteralPath $realmSource) {
     Write-Note "$realmSource does not exist, so keycloak-realm was skipped. Keycloak will start with no realm and every /admin request stays 401."
 }
 
+# -- the BFF's nginx config --------------------------------------------------
+# Built from the service owner's own template rather than from a copy kept
+# under kubernetes/, so a change to the BFF reaches the cluster without anyone
+# remembering to mirror it. Two things in that file are written for compose and
+# have to be adjusted on the way in:
+#
+#   resolver   compose resolves service names through Docker's embedded DNS at
+#              127.0.0.11. Nothing answers on that address inside a pod. nginx
+#              needs a resolver at all because the config proxies to variables,
+#              and that is deliberate on the owner's part: it makes a missing
+#              backend a 502 at request time instead of a container that
+#              refuses to start.
+#
+#   upstreams  the template addresses services on their container ports, which
+#              is what compose exposes. Here they sit behind Services, and the
+#              web-facing ones are on 80.
+#
+# The rewrite is a fixed table, and any address in the template that is not in
+# it stops this script. A silent miss would show up much later as a 502 on one
+# route, which is a poor way to find out.
+$gatewaySource = Join-Path $RepoRoot 'microservices\gateway\gateway.conf.template'
+if (-not (Test-Path -LiteralPath $gatewaySource)) {
+    Write-Note "$gatewaySource does not exist, so gateway-config was skipped. The gateway pod will not start without it, and /admin stays on a bearer token."
+} else {
+    $clusterDns = (kubectl get svc kube-dns -n kube-system -o json | ConvertFrom-Json).spec.clusterIP
+    if ($LASTEXITCODE -ne 0 -or -not $clusterDns) {
+        throw 'could not read the cluster DNS address from kube-system/kube-dns'
+    }
+
+    # Fully qualified, and that is the whole point of this table rather than a
+    # detail of it. nginx's resolver does not read the search list in
+    # /etc/resolv.conf -- it asks for the name exactly as written. A bare
+    # "account-manager" therefore goes to kube-dns as a top-level name, which
+    # answers SERVFAIL, and nginx logs
+    #
+    #   account-manager could not be resolved (2: Server failure)
+    #
+    # while the client sees 503 from the BFF's own session-unavailable page.
+    # Nothing in that chain mentions DNS. Compose hides this because Docker's
+    # embedded resolver does resolve bare container names.
+    $upstreams = @{
+        'account-manager:8092'      = "account-manager.$Namespace.svc.cluster.local:80"
+        'storycontent-manager:8081' = "storycontent-manager.$Namespace.svc.cluster.local:80"
+        # No Service by this name yet: the frontend is not deployed. Left in
+        # the table so the check below passes, and left pointing at a name that
+        # does not resolve on purpose -- that route answers 502 rather than
+        # silently going somewhere else.
+        'frontend:80'               = "frontend.$Namespace.svc.cluster.local:80"
+    }
+
+    $conf = Get-Content -LiteralPath $gatewaySource -Raw
+
+    $addressed = [regex]::Matches($conf, 'http://([a-z0-9.-]+:[0-9]+)') |
+        ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+    $unknown = @($addressed | Where-Object { -not $upstreams.ContainsKey($_) })
+    if ($unknown.Count -gt 0) {
+        throw "gateway.conf.template addresses $($unknown -join ', '), which this script has no cluster address for. Add it to the `$upstreams table in setup.ps1."
+    }
+
+    foreach ($from in @($upstreams.Keys)) {
+        $conf = $conf.Replace("http://$from", "http://$($upstreams[$from])")
+    }
+    $conf = [regex]::Replace($conf, 'resolver\s+\S+', "resolver $clusterDns")
+
+    # Written without a byte order mark. Set-Content -Encoding UTF8 adds one on
+    # Windows PowerShell, and nginx reads those three bytes as the start of a
+    # directive: "unknown directive" on line 1, for a file that looks correct
+    # in every editor.
+    $temp = Join-Path ([System.IO.Path]::GetTempPath()) 'choose-your-fate-gateway.conf.template'
+    [System.IO.File]::WriteAllText($temp, $conf, (New-Object System.Text.UTF8Encoding($false)))
+    try {
+        $rendered = kubectl create configmap gateway-config -n $Namespace `
+            "--from-file=default.conf.template=$temp" --dry-run=client -o yaml
+        if ($LASTEXITCODE -ne 0) { throw 'could not render ConfigMap gateway-config' }
+        $rendered | kubectl apply -f -
+        if ($LASTEXITCODE -ne 0) { throw 'could not apply ConfigMap gateway-config' }
+        Write-Ok "gateway-config (cluster DNS $clusterDns)"
+    } finally {
+        Remove-Item -LiteralPath $temp -ErrorAction SilentlyContinue
+    }
+}
+
 Set-SqlConfigMap -Name 'recap-vault-init' -KeyName '01_schema_recap_vault.sql' `
     -SourcePath (Join-Path $RepoRoot 'microservices\recapManager\src\main\resources\01_schema_recap_vault.sql')
 

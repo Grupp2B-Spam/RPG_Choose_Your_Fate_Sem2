@@ -202,7 +202,8 @@ kubectl delete namespace kubernetes-dashboard; kubectl delete clusterrolebinding
 
 | | Address |
 |---|---|
-| **Gateway** | <http://localhost/> -- and <https://localhost/> with a self-signed certificate |
+| **Front door** | <http://localhost/> -- and <https://localhost/> with a self-signed certificate |
+| Sign in | <http://localhost/oauth2/authorization/keycloak> |
 | Keycloak | <http://localhost/auth> -- admin console at <http://localhost/auth/admin> |
 | RabbitMQ management UI | <http://localhost:31672> |
 | Service NodePorts | 30081 storycontent, 30090 recap, 30080 scene, 30092 account, 30010 character |
@@ -272,6 +273,97 @@ when its data directory holds none, so editing
 `choose-your-fate-realm.json` does nothing to a Keycloak that has already
 started. Same shape as the database reset above: scale to zero, clear
 `/var/lib/choose-your-fate/keycloak`, scale back up.
+
+---
+
+### Getting in: the browser route
+
+Deployed 5 December. A browser has a session cookie, not a token, and the piece
+that turns one into the other is the nginx BFF the group already wrote, in
+`microservices/gateway/gateway.conf.template`. It ran under Compose from the
+start; it was missing here because when this cluster was built its routing was
+translated into Ingress objects and the container was dropped. The routing came
+across. The token exchange and the cross-site write guard did not, because the
+ingress controller cannot do either.
+
+It now runs as a pod *behind* the ingress controller:
+
+```
+browser -> ingress-nginx (routing) -> gateway (cookie -> token) -> service
+```
+
+Two nginx processes in a row, which reads like duplication and is not. The
+ingress controller belongs to the platform and knows where Services live; the
+BFF belongs to the application and knows how a session becomes a token.
+
+Sign in at <http://localhost/oauth2/authorization/keycloak> with either seeded
+user. The redirect chain ends at `/player-profile`, which belongs to a frontend
+that is not deployed, so the last hop is a 404 from the ingress controller --
+**the login still worked**. The session cookie is set one hop earlier, on the
+callback, and `/admin` works from that point on.
+
+**A first-time user needs an account profile before `/admin` works.** This one
+is worth knowing before it happens to you, because the symptom points the wrong
+way. AccountManager refuses to mint a token for a session with no account row
+behind it:
+
+```java
+profiles.find(identity.issuerBytes(), identity.subjectBytes())
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+```
+
+The BFF passes that 403 straight through, so a freshly seeded `author` who has
+signed in correctly still gets 403 from `/admin` -- which reads exactly like
+"the ADMIN role is missing" and is not. `/api/accounts/me` tells them apart: it
+answers 200 with `"profile": null`. Create one from the signed-in page:
+
+```js
+const c = await (await fetch("/api/accounts/csrf")).json();
+await fetch("/api/accounts/me", { method: "PUT", credentials: "same-origin",
+  headers: { "Content-Type": "application/json", [c.headerName]: c.token,
+             "X-Requested-With": "XMLHttpRequest" },
+  body: JSON.stringify({ displayName: "Author" }) });
+```
+
+A frontend would do this as part of onboarding. With none deployed, it is a
+manual step on a fresh `account-vault`.
+
+**The annotation route does not work, and it is worth knowing why.** Expressing
+the exchange as ingress annotations would avoid running a container, but it
+needs `configuration-snippet` to copy the token into an `Authorization` header,
+and the admission webhook refuses it outright:
+
+```
+admission webhook "validate.nginx.ingress.kubernetes.io" denied the request:
+nginx.ingress.kubernetes.io/configuration-snippet annotation cannot be used.
+Snippet directives are disabled by the Ingress administrator
+```
+
+`auth-response-headers` cannot stand in: it copies a header under the same
+name and cannot rename `X-Access-Token` to `Authorization`. Having
+AccountManager send both headers would not close it either, because
+`/api/accounts/gateway-session` requires `X-Gateway-Secret`, and the controller
+cannot put a header on an `auth-url` subrequest without `auth-snippet` -- the
+same webhook, the same refusal. Snippets have been off by default since
+ingress-nginx 1.9.
+
+**A bearer token no longer works through the front door, by design.** The BFF
+answers with `proxy_pass_request_headers off` and then puts back only what the
+service needs, which is what makes a smuggled `Authorization` header impossible
+rather than merely unlikely. A client presenting its own token to
+`http://localhost/admin` has it discarded and gets 401. That is the intended
+shape -- under Compose the BFF is the only front door -- but it does mean API
+clients have to reach the service directly. The NodePort on 30081 is there for
+that, and `verify.ps1` uses it to check the service's own authorization apart
+from this route.
+
+**`ACCOUNT_WEB_ORIGIN` is set in two places and they must agree.** The realm
+builds AccountManager's allowed redirect URI from it; AccountManager builds the
+redirect it asks for from its own copy. Disagreement fails the login with
+`Invalid parameter: redirect_uri` and names neither side. Both are
+`http://localhost` here. And because a realm is imported only into an empty
+data directory, changing it does not reach a Keycloak that has already started
+-- see the reset above.
 
 ---
 
@@ -346,7 +438,12 @@ to call.
 
 | Path | Service | Route group |
 |---|---|---|
-| `/admin/...` | storycontent-manager | admin, 5 rps |
+| `/admin/...` | **gateway** (BFF) -> storycontent-manager | admin, 5 rps |
+| `/oauth2/authorization/keycloak` | **gateway** -> account-manager | session |
+| `/login/oauth2/code/keycloak` | **gateway** -> account-manager | session |
+| `/auth/keycloak/logout` | **gateway** -> account-manager | session |
+| `/api/accounts/{me,csrf}` | **gateway** -> account-manager | session |
+| `/auth/...` | keycloak | auth |
 | `/scenes/...` | scene-manager | public, 50 rps |
 | `/choose-your-fate/ai/...` | recap-manager | public |
 | `/choose-your-fate/{characters,inventories,items,loadout,quests,race-details}` | character-manager | public |
@@ -356,6 +453,21 @@ to call.
 `/choose-your-fate` is listed prefix by prefix rather than as one catch-all:
 two services share that root, and a catch-all would hand one of them the other's
 traffic.
+
+The session routes are `Exact`, not `Prefix`, for a related reason: the BFF
+matches exactly those five paths and sends everything else to the frontend, so
+a prefix would route paths it has no rule for and collect a 502. They also go
+through the BFF rather than straight to account-manager on purpose. That
+service also serves `/api/accounts/gateway-session`, which hands a real access
+token to anyone holding the shared gateway secret; the BFF answers 404 for it,
+so it stays reachable only from inside the cluster. A `/api/accounts` prefix
+pointed at the service would publish it.
+
+`/auth/keycloak/logout` is the odd one out. `/auth` belongs to Keycloak, but
+Spring Security's logout URL sits under the same prefix. An `Exact` path wins
+over a `Prefix` path in nginx, so that one entry reaches the BFF while the rest
+of `/auth` still reaches Keycloak. It works; the collision is the
+application's, not the cluster's.
 
 To see the table as the cluster has it, with the pod addresses each route
 actually resolves to:
@@ -512,9 +624,20 @@ here rather than left implicit:
 | `character-manager-service` | `character-manager` | the `-service` suffix says nothing the rest of the name does not; its Maven artifact is still `choose-your-fate-backend`, left over from the monolith |
 | `Scenes/scene-manager` | `scene-manager` | matches |
 | `Scenes/scene-indexer` | `scene-indexer` | matches |
+| `gateway` | `gateway` | matches, and see the warning below |
 
 Renaming a folder or a Maven artifact is the owner's call, so the Kubernetes
 names were chosen to be right and the mismatches are recorded here instead.
+
+**"Gateway" means two things in this repository, and the older meaning is the
+looser one.** Most of the prose here, and `$Gateway` in `verify.ps1`, means the
+front door -- the ingress controller on `localhost:80`. Since 5 December there
+is also a pod, a Deployment and a Service literally called `gateway`: the BFF
+from `microservices/gateway/`, which sits behind the ingress controller and
+exchanges session cookies for tokens. Where it matters the text says "the BFF"
+or "the front door" instead. `kubectl -n choose-your-fate get deploy gateway`
+is always the BFF; the ingress controller lives in the `ingress-nginx`
+namespace.
 
 Databases are named after what they hold, following the names already in the
 compose files: `story-content-vault`, `recap-vault`, `character-vault`, and
@@ -691,16 +814,21 @@ gave it time to finish.
 
 ## What verification actually proves
 
-`verify.ps1` runs six checks, numbered 0 to 5, and currently makes thirteen
-assertions. What each one establishes:
+`verify.ps1` runs nine checks -- 0 to 7, with a 1b -- and currently makes
+twenty-four assertions, all of which pass on this cluster. What each one establishes:
 
 **1 — Gateway routing.** `GET /admin/scenes/<unknown>` through the ingress is
-answered by StoryContentManager rather than by nginx. One request confirms the
-ingress is listening on `localhost:80`, the route matches, the Service selector
-finds the pod and the container port is right. A second request to `/scenes/...`
-confirms a different route group reaches a different service. In both cases an
-error status is the pass, because the point is *which process* said it, and the
-check reads the body to tell the service apart from nginx.
+answered by the BFF with 401. That confirms the ingress is listening on
+`localhost:80`, the route matches, the Service selector finds the pod and the
+container port is right. A second request to `/scenes/...` confirms a different
+route group reaches a different service, and there the check reads the body to
+tell the service apart from nginx.
+
+This check used to demand that nginx *not* answer `/admin`, which was right
+while that path went straight to StoryContentManager. Once the BFF went in
+front of it on 5 December it was wrong -- the BFF is nginx, and refusing an
+anonymous request is its job -- and the old wording would have failed a working
+cluster. It now checks the first hop only; check 7 covers the rest.
 
 This check used to POST to a stub on the skeleton, which answered `202` and
 published an event for check 3 to find. The merge on 1 December replaced the
@@ -740,6 +868,65 @@ padding. Check 4 takes RabbitMQ down and brings it back, and the queue-based
 ScaledObject correctly goes not-ready while the broker is gone. Asserting
 immediately after check 4 failed a healthy cluster — which is the worst kind of
 check, because it teaches you to ignore the output.
+
+**6 — Authentication and authorization.** Takes a token from Keycloak for each
+seeded user and sends three requests to the service **on its NodePort**, not
+through the front door: no token, a player's token, an author's token. The
+answers have to be 401, 403 and 200. The 403 is the one worth having — 401 only
+proves a lock exists, while 403 proves the service reads the role inside the
+token and acts on it. It also asserts that the issuer Keycloak advertises is
+character-for-character what StoryContentManager was configured with, which is
+the single most common way the whole thing fails.
+
+It goes to the NodePort deliberately. Through the front door the BFF discards a
+client's `Authorization` header by design, so this check would fail on a
+healthy cluster if it used `localhost:80`.
+
+This check exists because of a gap the others left. Before Keycloak was
+deployed, `/admin` answered 401 to everything and this script still reported
+everything green: check 1 asks only whether the service or nginx answered, and
+a 401 answers that perfectly well. The route was unusable and nothing said so.
+
+**7 — The browser route.** Five assertions about the path a person takes:
+`/admin` with no session is refused by the BFF with 401 rather than 503, which
+also proves the BFF can reach AccountManager; `/api/accounts/me` is routed and
+refuses an anonymous caller; `/api/accounts/gateway-session` is not reachable
+from outside; AccountManager asks Keycloak for the redirect URI the front door
+actually answers on; and Keycloak accepts that URI and serves a login form
+rather than an error page.
+
+**It stops at the password, on purpose.** Three things block a script from
+completing the login over http, and all three are in the client:
+
+- Keycloak marks `AUTH_SESSION_ID`, `KC_AUTH_SESSION_HASH` and `KC_RESTART`
+  `Secure; SameSite=None`. A conforming client will not send a `Secure` cookie
+  over http, so the credential POST arrives without them and Keycloak answers
+  400. Browsers work because they treat `localhost` as a trustworthy origin and
+  exempt it. .NET and curl do not.
+- Running the Keycloak leg over https fixes that and breaks the next hop: .NET
+  refuses to follow a redirect from https down to http, which is exactly what
+  the callback to `ACCOUNT_WEB_ORIGIN` is.
+- Windows PowerShell 5.1 then fails the TLS handshake against the ingress
+  controller's self-signed certificate.
+
+What is left unasserted is the password itself, and check 6 already proves the
+realm accepts both seeded users. A check that fails on a working cluster is
+worse than one that admits its limits — check 1 used to be exactly that, and
+this is the same mistake one layer up.
+
+The full path **was** verified by hand in a browser on 5 December: signed in as
+`author`, then `/admin/scenes/1` returned 200 with scene content on nothing but
+the session cookie; as `player` the same request returned 403 from the service;
+a write without `X-Requested-With` was stopped by the BFF with 403 while the
+same write with it reached the service; and `document.cookie` showed nothing,
+so the token is never exposed to the page. The check prints the steps to repeat
+that.
+
+Checks 6 and 7 go through different code and both are needed. Check 6 reaches
+the service straight from the ingress controller. Check 7 goes through the BFF,
+which calls AccountManager to exchange the session for a token, strips every
+header the browser sent and puts the token back. Any of those three steps can
+break while check 6 stays green.
 
 ---
 
@@ -967,17 +1154,17 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
   points at a Service that does not exist, which turns a missing service into a
   call-time failure instead of a startup failure. Recap generation that needs
   story paths does not work here at all.
-- **A browser still cannot reach `/admin`.** This was the largest gap and it is
-  mostly closed: Keycloak was deployed on 4 December and `/admin` now works for
-  anything that can carry a bearer token -- Postman, curl, a test. What is left
-  is the browser case, because a browser has a session cookie and not a token.
-  The nginx BFF in `microservices/gateway/` is the piece that swaps one for the
-  other, and it is not deployed: its `location /` proxies to a `frontend` that
-  does not exist in this cluster, so it only becomes useful once there is a
-  front end to log in from. The alternative, an `auth-url` annotation, needs a
-  `configuration-snippet` to copy the token into the Authorization header, and
-  snippet annotations are disabled by default in recent ingress-nginx -- check
-  `allow-snippet-annotations` before counting on it.
+- **No frontend is deployed.** This is what is left of the largest gap, and
+  the gap itself is closed: Keycloak went in on 4 December and the nginx BFF on
+  5 December, so a browser can now sign in at
+  `/oauth2/authorization/keycloak` and reach `/admin` with nothing but its
+  session cookie. What it cannot do is land anywhere afterwards. The login
+  redirects to `/player-profile`, which belongs to `choose-your-fate-frontend`,
+  and that is not in this cluster -- so the last hop of a successful login is a
+  404 from the ingress controller. The BFF's own `location /` points at a
+  `frontend` Service that does not exist, which answers 502 rather than
+  silently going somewhere else. Everything behind the login works; there is
+  just no page to look at it with.
 
   The history below is kept because it explains the shape of what is deployed.
   It changed shape on 4 December. RecapManager and TextToSpeechManager no
@@ -1117,6 +1304,35 @@ which is the right way round, because the slow step is visible once instead of
 hidden on every pod start.
 
 ---
+
+### The BFF, and two ways nginx hides a DNS problem
+
+**`503` from `/admin` with the BFF running.** The pod is healthy, the route is
+admitted, and the log says:
+
+```
+account-manager could not be resolved (2: Server failure)
+```
+
+nginx's `resolver` does not use the search list in `/etc/resolv.conf`. It asks
+for the name exactly as written, so a bare `account-manager` reaches kube-dns
+as a top-level name and comes back SERVFAIL. Compose hides this completely,
+because Docker's embedded resolver does resolve bare container names. The
+upstreams in `gateway-config` must be fully qualified --
+`account-manager.choose-your-fate.svc.cluster.local` -- and `setup.ps1` writes
+them that way when it builds the ConfigMap from the owner's template.
+
+What makes it expensive is the shape of the failure. The BFF maps 5xx from the
+session subrequest onto its own `503 {"error":"Session check unavailable"}`,
+which is a good error for a human and says nothing about DNS. Check 7 now
+separates the two: 401 means the BFF reached AccountManager and was told there
+is no session, 503 means it could not reach it at all.
+
+**A scripted login gets 400 from Keycloak.** Not a credential problem. Keycloak
+marks its session cookies `Secure; SameSite=None`, and over plain http a
+conforming client will not send them back, so the credential POST arrives
+without them. Browsers exempt `localhost`; .NET and curl do not. See check 7
+above for why this is documented rather than worked around.
 
 ### Two that cost real time while this was built
 

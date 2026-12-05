@@ -297,8 +297,15 @@ if (-not $SkipBuild) {
 # progress rather than a list of things that are not ready.
 Write-Step 'Waiting for rollouts'
 
-$infrastructure = @('rabbitmq', 'story-content-vault', 'recap-vault', 'character-vault', 'scene-read-model')
-$applications   = @('storycontent-manager', 'recap-manager', 'account-manager', 'character-manager', 'scene-manager', 'scene-indexer')
+# keycloak counts as infrastructure here: nothing authenticates until it
+# answers, so waiting for it after the services would report success on a
+# cluster where every /admin request is still 401.
+#
+# gateway comes last because it fronts the others. It is stock nginx with a
+# ConfigMap, so it is not in the build table above -- there is no image to
+# make -- but it still has to be up before verify.ps1 tests the admin route.
+$infrastructure = @('rabbitmq', 'story-content-vault', 'recap-vault', 'character-vault', 'scene-read-model', 'keycloak')
+$applications   = @('storycontent-manager', 'recap-manager', 'account-manager', 'character-manager', 'scene-manager', 'scene-indexer', 'gateway')
 $failed = @()
 
 foreach ($deployment in ($infrastructure + $applications)) {
@@ -319,5 +326,6 @@ if ($failed.Count -eq 0) {
 }
 
 Write-Host ''
-Write-Host 'The gateway is on http://localhost/ (and https://localhost/ with a self-signed certificate).' -ForegroundColor Cyan
+Write-Host 'The front door is on http://localhost/ (and https://localhost/ with a self-signed certificate).' -ForegroundColor Cyan
+Write-Host 'Sign in at  http://localhost/oauth2/authorization/keycloak  -- it lands on a 404 because no frontend is deployed, but the session cookie is set and /admin works from there.' -ForegroundColor Cyan
 Write-Host 'Check it with:  .\kubernetes\scripts\verify.ps1' -ForegroundColor Cyan

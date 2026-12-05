@@ -1,0 +1,20 @@
+# Port 80, like the other web-facing services, so the Ingress backends all
+# read the same. The container listens on 8080 because that is what the
+# owner's config says; the Service hides the difference.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -118,6 +118,24 @@ spec:
               value: http://localhost/auth/realms/choose-your-fate
             - name: OIDC_BACKCHANNEL_ISSUER_URI
               value: http://keycloak:8080/auth/realms/choose-your-fate
+            # The one address the browser reaches this system on. Three things
+            # are built from it: the redirect URI asked of Keycloak, the page
+            # the browser lands on after a successful login, and the
+            # post-logout redirect. It must be byte-for-byte what the realm
+            # whitelisted, which is why Keycloak's deployment sets the same
+            # variable to the same value.
+            #
+            # Without it the service falls back to the Compose default of
+            # http://localhost:5173 and every login fails at Keycloak with
+            # "Invalid parameter: redirect_uri".
+            #
+            # The landing page after login is /player-profile, which belongs
+            # to the frontend. No frontend is deployed, so a browser login
+            # succeeds and then lands on a 404 from the ingress controller.
+            # The session cookie is set correctly on the way, so /admin works
+            # from that point on.
+            - name: ACCOUNT_WEB_ORIGIN
+              value: http://localhost
             - name: SERVER_SHUTDOWN
               value: graceful
             - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE

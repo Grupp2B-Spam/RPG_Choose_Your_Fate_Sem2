@@ -129,7 +129,16 @@ if ($notReady) {
 # One consequence, and it is why check 3 reads the way it does: nothing publishes
 # a message any more. Check 3 reports the topology rather than watching a message
 # travel through it.
-Write-Check '1. Gateway routing (ingress-nginx -> storycontent-manager)'
+# This check used to read "nginx answered, so the request never reached
+# StoryContentManager" as a failure, which was right while /admin went straight
+# to the service. Since the BFF was deployed on 5 December it is wrong: /admin
+# goes to the BFF first, the BFF is nginx, and an anonymous request is supposed
+# to stop there. The old wording would have failed on a working cluster.
+#
+# So what this proves is now the first hop only -- localhost:80 reaches the
+# ingress controller, which routes /admin to a ready BFF endpoint. Check 7
+# proves the hops beyond it, by logging in and getting content back.
+Write-Check '1. Gateway routing (ingress-nginx -> BFF)'
 $adminProbe = Invoke-Http -Uri "$Gateway/admin/scenes/00000000-0000-0000-0000-000000000000" -Method GET
 
 if (-not $adminProbe.Reached) {
@@ -137,16 +146,20 @@ if (-not $adminProbe.Reached) {
     Write-Info $adminProbe.Body
     Write-Info 'Is the ingress controller up?  kubectl -n ingress-nginx get svc'
 } elseif ($adminProbe.StatusCode -eq 503) {
-    Write-Fail '503 from the gateway: it routed, but no ready endpoint was behind the route'
-    Write-Info 'kubectl -n choose-your-fate get endpoints storycontent-manager'
-} elseif ($adminProbe.Body -match 'nginx') {
-    Write-Fail 'nginx answered, so the request never reached StoryContentManager'
-    Write-Info "body: $($adminProbe.Body)"
-} elseif ($adminProbe.StatusCode -in 200, 400, 401, 403, 404) {
-    Write-Pass "GET /admin/scenes/<unknown> -> $($adminProbe.StatusCode) from StoryContentManager, not from nginx"
-    Write-Info "body: $($adminProbe.Body)"
-    Write-Info 'This travelled localhost:80 -> ingress-nginx -> Service -> pod, so routing, the'
-    Write-Info 'Service selector and the container port are all confirmed in one request.'
+    Write-Fail '503: the ingress controller routed, but no ready endpoint was behind the route'
+    Write-Info 'kubectl -n choose-your-fate get endpoints gateway'
+} elseif ($adminProbe.StatusCode -eq 404) {
+    Write-Fail '404: nothing is routed for /admin at all'
+    Write-Info 'kubectl -n choose-your-fate get ingress choose-your-fate-admin'
+} elseif ($adminProbe.StatusCode -eq 401) {
+    Write-Pass 'GET /admin/... with no session -> 401 from the BFF'
+    Write-Info 'This travelled localhost:80 -> ingress-nginx -> Service -> BFF pod, so routing,'
+    Write-Info 'the Service selector and the container port are all confirmed in one request.'
+    Write-Info 'The BFF asked AccountManager whether there was a session, was told no, and'
+    Write-Info 'refused. Check 7 does the same thing with a session and expects content.'
+} elseif ($adminProbe.StatusCode -eq 502) {
+    Write-Fail '502: the BFF answered but could not reach AccountManager'
+    Write-Info 'kubectl -n choose-your-fate logs deploy/gateway --tail=30'
 } else {
     Write-Fail "unexpected status $($adminProbe.StatusCode)"
     Write-Info "body: $($adminProbe.Body)"
@@ -472,7 +485,18 @@ $tokenUrl = "$realmUrl/protocol/openid-connect/token"
 # The endpoint takes an integer id, and 1 is the first scene of the demo seed.
 # A header-versioned API: without X-API-VERSION the service answers 400 before
 # it looks at anything else.
-$adminUrl = "$Gateway/admin/scenes/1"
+#
+# Deliberately the NodePort and not $Gateway. Since the BFF went in front of
+# /admin on 5 December, a request through the front door has its Authorization
+# header stripped and replaced with whatever the session exchange produced --
+# that is the BFF's whole point. A bearer token sent to http://localhost/admin
+# is therefore discarded and answered 401, and this check would fail on a
+# perfectly healthy cluster.
+#
+# So this check reaches the service directly, which keeps it testing what it
+# was written to test: that StoryContentManager itself validates a token and
+# reads the role inside it. Check 7 covers the route through the BFF.
+$adminUrl = 'http://localhost:30081/admin/scenes/1'
 $versionHeader = @{ 'X-API-VERSION' = '1' }
 
 function Get-RealmToken {
@@ -580,6 +604,195 @@ if ($discovery -ne 200) {
         }
     }
 }
+
+
+# ===========================================================================
+# 7. The browser route: a session cookie becomes a bearer token
+# ===========================================================================
+# Check 6 proves the admin route works for a caller holding a token. This one
+# proves it works for a browser holding nothing but a cookie, which is the
+# path a person actually takes.
+#
+# It is worth checking separately because the two go through different code.
+# Check 6 reaches StoryContentManager straight from the ingress controller.
+# This one goes through the BFF, which calls AccountManager to exchange the
+# session for a token, strips every header the browser sent, and puts the
+# token back as an Authorization header. Any of those three steps can be
+# broken while check 6 stays green.
+#
+# Note on names: $Gateway below is the front door -- the ingress controller --
+# and has meant that since this script was written. The BFF deployed on
+# 5 December is a pod also called "gateway". Two different things, one word.
+Write-Check '7. The browser route through the BFF'
+
+# The BFF lets reads through on their own, but demands this header on writes.
+# A cross-site form cannot set it: trying starts a CORS preflight that nothing
+# answers. That, plus SameSite on the cookie, is the forgery defence.
+$browserHeaders = $versionHeader + @{ 'X-Requested-With' = 'XMLHttpRequest' }
+
+# The front door this time: ingress-nginx, then the BFF.
+$adminViaGateway = "$Gateway/admin/scenes/1"
+
+# -- what a headless client can prove -----------------------------------------
+# Not the credential exchange itself. Three things stop a script from logging
+# in over http, and all three are in the client, not in the cluster:
+#
+#   Keycloak sets AUTH_SESSION_ID, KC_AUTH_SESSION_HASH and KC_RESTART with
+#   Secure and SameSite=None. A conforming client will not send a Secure cookie
+#   over http, so the credential POST arrives without them and Keycloak answers
+#   400. Browsers work because they treat localhost as a trustworthy origin and
+#   exempt it; .NET and curl do not.
+#
+#   Running the Keycloak leg over https fixes that and breaks the next step:
+#   .NET will not follow a redirect from https down to http, which is what the
+#   callback to ACCOUNT_WEB_ORIGIN is.
+#
+#   Windows PowerShell 5.1 then fails the TLS handshake against the ingress
+#   controller self-signed certificate.
+#
+# So this check asserts everything up to the password, which is enough to catch
+# every configuration fault that has actually happened here, and tells you how
+# to do the last step by hand. A check that fails on a working cluster is worse
+# than one that admits its limits -- check 1 used to be exactly that.
+
+$noSession = Get-StatusCode -Url $adminViaGateway -Headers $browserHeaders
+if ($noSession -eq 401) {
+    Write-Pass 'a browser with no session is refused at the BFF (401)'
+    Write-Info 'A 401 also proves the BFF reached AccountManager and was told there is no'
+    Write-Info 'session. When it cannot reach it at all the answer is 503, not 401.'
+} elseif ($noSession -eq 503) {
+    Write-Fail '503: the BFF could not reach AccountManager'
+    Write-Info 'Most likely DNS. nginx does not use the search list in /etc/resolv.conf, so'
+    Write-Info 'the upstreams in gateway-config must be fully qualified. setup.ps1 writes'
+    Write-Info 'them that way; check what actually landed:'
+    Write-Info '  kubectl -n choose-your-fate get cm gateway-config -o yaml'
+    Write-Info '  kubectl -n choose-your-fate logs deploy/gateway --tail=30'
+} else {
+    Write-Fail "/admin answered $noSession with no session; expected 401"
+}
+
+# The session routes exist at all. 401 means routed and refused; 404 means the
+# Ingress rule is missing, which is a different problem with the same symptom
+# from a browser.
+$meAnonymous = Get-StatusCode -Url "$Gateway/api/accounts/me" -Headers @{}
+if ($meAnonymous -eq 401) {
+    Write-Pass '/api/accounts/me is routed and refuses an anonymous caller (401)'
+} else {
+    Write-Fail "/api/accounts/me answered $meAnonymous; expected 401"
+    if ($meAnonymous -eq 404) {
+        Write-Info 'Nothing is routed there:'
+        Write-Info '  kubectl -n choose-your-fate get ingress choose-your-fate-session'
+    }
+}
+
+# The token-minting endpoint must NOT be reachable from outside. Publishing it
+# would let anyone holding the shared gateway secret exchange a stolen cookie
+# for a real access token.
+#
+# Two things keep it in: the Ingress routes no rule for that path, and the BFF
+# returns 404 for it even if one were added. This assertion cannot tell which
+# of the two answered -- both are 404 -- and does not need to. What it catches
+# is someone later pointing a /api/accounts prefix at account-manager, which
+# would publish it through either gap.
+$gatewaySession = Get-StatusCode -Url "$Gateway/api/accounts/gateway-session" -Headers @{}
+if ($gatewaySession -eq 404) {
+    Write-Pass '/api/accounts/gateway-session is not reachable from outside (404)'
+} else {
+    Write-Fail "/api/accounts/gateway-session answered $gatewaySession; expected 404"
+    Write-Info 'That endpoint hands an access token to anyone presenting the gateway'
+    Write-Info 'secret. It has to stay inside the cluster.'
+}
+
+# -- the login, as far as a script can take it --------------------------------
+# This is where ACCOUNT_WEB_ORIGIN mismatches show up, and that has been the
+# most expensive misconfiguration in this cluster. Two assertions: the redirect
+# AccountManager asks for, and whether Keycloak accepts it.
+function Get-RedirectTarget {
+    <#
+        Reads a redirect without following it.
+
+        Not Invoke-WebRequest -MaximumRedirection 0: in Windows PowerShell 5.1
+        that throws an InvalidOperationException carrying no Response at all,
+        so the Location is simply unreachable from the catch block. The failure
+        looks identical to "the service did not redirect", which is the wrong
+        diagnosis and cost a round of debugging here. HttpWebRequest with
+        AllowAutoRedirect off behaves the way the name suggests.
+    #>
+    param([string]$Url)
+    $request = [System.Net.HttpWebRequest]::Create($Url)
+    $request.AllowAutoRedirect = $false
+    $request.Timeout = 20000
+    $request.UserAgent = 'choose-your-fate-verify'
+    try {
+        $response = $request.GetResponse()
+        $result = @{ Code = [int]$response.StatusCode; Location = $response.Headers['Location'] }
+        $response.Close()
+        return $result
+    } catch [System.Net.WebException] {
+        if ($_.Exception.Response) {
+            $response = $_.Exception.Response
+            $result = @{ Code = [int]$response.StatusCode; Location = $response.Headers['Location'] }
+            $response.Close()
+            return $result
+        }
+        return @{ Code = 0; Location = $null }
+    }
+}
+
+$authorizeUrl = (Get-RedirectTarget -Url "$Gateway/oauth2/authorization/keycloak").Location
+
+if (-not $authorizeUrl) {
+    Write-Fail 'GET /oauth2/authorization/keycloak did not redirect to Keycloak'
+    Write-Info '  kubectl -n choose-your-fate logs deploy/account-manager --tail=30'
+} else {
+    $redirectUri = $null
+    $m = [regex]::Match($authorizeUrl, 'redirect_uri=([^&]+)')
+    if ($m.Success) { $redirectUri = [System.Net.WebUtility]::UrlDecode($m.Groups[1].Value) }
+
+    if ($redirectUri -eq "$Gateway/login/oauth2/code/keycloak") {
+        Write-Pass "AccountManager asks Keycloak to redirect to $redirectUri"
+    } else {
+        Write-Fail "AccountManager asks for redirect_uri $redirectUri"
+        Write-Info "Expected $Gateway/login/oauth2/code/keycloak. It is built from"
+        Write-Info 'ACCOUNT_WEB_ORIGIN on the account-manager Deployment.'
+    }
+
+    # Does Keycloak accept it? An accepted request renders the login form; a
+    # rejected one renders an error page and never shows a form. This is the
+    # assertion that catches a realm imported with a different origin.
+    $page = $null
+    try { $page = Invoke-WebRequest -Uri $authorizeUrl -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop } catch { }
+
+    if ($page -and $page.Content -match 'login-actions/authenticate') {
+        Write-Pass 'Keycloak accepts that redirect URI and serves the login form'
+        Write-Info 'Everything up to the password is confirmed, and check 6 already proves'
+        Write-Info 'the realm accepts both seeded users.'
+    } elseif ($page -and $page.Content -match 'Invalid parameter') {
+        Write-Fail 'Keycloak rejects the redirect URI (Invalid parameter: redirect_uri)'
+        Write-Info 'The realm whitelisted a different address. It is built from'
+        Write-Info 'ACCOUNT_WEB_ORIGIN on the keycloak Deployment, and a realm is imported'
+        Write-Info 'only into an empty data directory -- changing that variable on a Keycloak'
+        Write-Info 'that has already started does nothing. The README says how to reset it.'
+    } else {
+        Write-Fail 'Keycloak did not serve a login form at the authorization URL'
+    }
+}
+
+Write-Info ''
+Write-Info 'The last step needs a browser:'
+Write-Info "  open $Gateway/oauth2/authorization/keycloak"
+Write-Info '  sign in as author / author-local-only'
+Write-Info '  the chain ends on a 404 at /player-profile. That is the missing frontend,'
+Write-Info '  not a failed login.'
+Write-Info 'A first-time user needs an account profile before /admin works. Without one'
+Write-Info 'the BFF answers 403, because AccountManager will not mint a token for a'
+Write-Info 'session with no account behind it -- which looks exactly like a role failure'
+Write-Info 'and is not. In that page console:'
+Write-Info '  const c = await (await fetch("/api/accounts/csrf")).json();'
+Write-Info '  await fetch("/api/accounts/me", {method:"PUT", credentials:"same-origin",'
+Write-Info '    headers:{"Content-Type":"application/json", [c.headerName]:c.token,'
+Write-Info '    "X-Requested-With":"XMLHttpRequest"}, body:JSON.stringify({displayName:"Author"})});'
+Write-Info '  await (await fetch("/admin/scenes/1", {headers:{"X-API-VERSION":"1"}})).text()'
 
 # ===========================================================================
 Write-Host ''
