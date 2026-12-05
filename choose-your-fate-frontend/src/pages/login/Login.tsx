@@ -1,60 +1,17 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate } from "react-router-dom";
+import { accountLoginPath } from "../../api/accountProfile";
 import { useAuth } from "../../context/AuthContext";
-import { login } from "../../api/authApi"
-import { accountLoginEnabled, accountLoginPath } from "../../api/accountProfile";
-import "./Login.css"
 
 export default function Login() {
-  const { updateToken } = useAuth();
-  const navigate = useNavigate();
+  const { authenticated, loading } = useAuth();
 
-  const [username, setUsername] = React.useState("");
-  const [password, setPassword] = React.useState("");
-
-  const handleLogin = async () => {
-    try {
-      const data = await login(username, password);
-
-      updateToken(data.token);
-
-      navigate("/account");
-    } catch (err) {
-      console.error(err);
-      alert("Login failed");
+  useEffect(() => {
+    if (!loading && !authenticated) {
+      window.location.replace(accountLoginPath);
     }
-  };
+  }, [authenticated, loading]);
 
-  return (
-    <div className="center-content">
-      <div className="login-container">
-        <h1>Login</h1>
-
-        <input
-          name="username"
-          type="text"
-          placeholder="Username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          autoFocus
-        />
-
-        <input
-          name="password"
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-
-        <div className="button-placement">
-          <button onClick={() => navigate("/register")}>
-            Go to Register
-          </button>
-          <button onClick={handleLogin}>Login</button>
-        </div>
-        {accountLoginEnabled && <p><a href={accountLoginPath}>Sign in with Keycloak</a></p>}
-      </div>
-    </div>
-  );
+  if (loading || !authenticated) return <p>Redirecting to sign in...</p>;
+  return <Navigate to="/account" replace />;
 }

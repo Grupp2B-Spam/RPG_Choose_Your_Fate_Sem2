@@ -53,6 +53,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      KEYCLOAK_ISSUER_URI: http://localhost:8082/realms/ci
+      KEYCLOAK_JWK_SET_URI: http://localhost:8082/realms/ci/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: test-api
       COMPOSE_PROJECT_NAME: recap-tts-ci
       # Explicitly no paid-provider repository secrets in this job.
       ELEVEN_LABS_API_KEY: ''
@@ -66,7 +69,7 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: 'microservices/**/pom.xml'
-      - name: Generate disposable infrastructure and internal-call credentials
+      - name: Generate disposable infrastructure and event-delivery credentials
         run: python3 microservices/textToSpeechManager/tools/ci/connection_environment.py prepare
       - name: Start real broker, vaults and MinIO using their owning Compose definitions
         run: docker compose up -d --wait --wait-timeout 180 rabbitmq recap-vault tts-metadata-vault tts-minio

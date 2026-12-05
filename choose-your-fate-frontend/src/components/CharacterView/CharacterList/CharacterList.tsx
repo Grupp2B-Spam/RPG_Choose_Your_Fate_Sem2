@@ -5,18 +5,16 @@ import CharacterWindow from "./CharacterWindow/CharacterWindow";
 import NewCharacterWindow from "./NewCharacterWindow/NewCharacterWindow";
 
 import "./CharacterList.css"
-import { useAuth } from "../../../context/AuthContext";
 
 export default function CharacterList({ onSelect, refreshKey }: CharacterListProps) {
   const [characters, setCharacters] = useState<CharacterView[]>([]);
   const [canCreateMoreCharacters, setCanCreateMoreCharacters] = useState(false);
   const [loading, setLoading] = useState(true);
-  const { token } = useAuth();
 
   useEffect(() => {
     async function fetchCharacters() {
       try {
-        const data: CharacterViewResponse = await apiGet(`characters/all/view`, {token: token});
+        const data: CharacterViewResponse = await apiGet(`characters/all/view`);
         
 
         setCharacters(data.views);
@@ -30,7 +28,7 @@ export default function CharacterList({ onSelect, refreshKey }: CharacterListPro
     }
 
     fetchCharacters();
-  }, [token, refreshKey]);
+  }, [refreshKey]);
 
   if (loading) {
     return <div>Loading...</div>;

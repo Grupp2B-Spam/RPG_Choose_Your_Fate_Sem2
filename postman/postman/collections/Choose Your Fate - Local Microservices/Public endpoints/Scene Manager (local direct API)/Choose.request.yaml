@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{scene_url}}/scenes/{{scene_id}}/choices/{{choice_id}}"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "characterId": "{{character_id}}"
+    }
+auth:
+  type: noauth
+order: 3000

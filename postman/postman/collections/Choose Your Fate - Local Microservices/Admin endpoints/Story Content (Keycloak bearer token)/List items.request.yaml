@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{story_url}}/admin/items"
+method: GET
+headers:
+  X-API-VERSION: "1"
+order: 5000

@@ -44,7 +44,10 @@ public final class WorkflowFixture {
             providerCalls.incrementAndGet(); return new byte[]{1, 2, 3};
         });
         lookup = new SpeechLookup(jobs, audio, publications::add);
-        security = new InternalSecurity("caller-token", "delivery-token");
+        security = new InternalSecurity(token -> {
+            if (!token.equals("caller-token")) throw new org.springframework.security.oauth2.jwt.BadJwtException("Invalid test token");
+            return KeycloakTestTokens.authentication("1", "USER").getToken();
+        }, new dk.ek.gruppe2.ttsmanager.config.KeycloakConfiguration().jwtAuthenticationConverter(new dk.ek.gruppe2.ttsmanager.config.KeycloakProperties()), "delivery-token");
         events = new SpeechEvents(processor, policy, security, JsonMapper.builder().build(), jdbc, jobs);
     }
 

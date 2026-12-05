@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{story_url}}/admin/scenes/{{scene_id}}/choices/{{choice_id}}"
+method: DELETE
+headers:
+  "X-API-VERSION": "1"
+order: 28000

@@ -53,10 +53,9 @@ public final class SpeechGraphQlController {
     @Post("/graphql") @Blocking
     public HttpResponse receive(AggregatedHttpRequest request) {
         try {
-            var secrets = request.headers().getAll("x-gateway-secret");
+            var secrets = request.headers().getAll("authorization");
             if (secrets.size() != 1) throw new InternalSecurity.Rejected(false);
-            var accounts = request.headers().getAll("x-account-manager-id");
-            security.requireCaller(secrets.getFirst(), accounts.size() == 1 ? accounts.getFirst() : null);
+            security.requireCaller(secrets.getFirst());
             if (!request.headers().get("content-type", "").split(";", 2)[0].strip().equalsIgnoreCase("application/json"))
                 return HttpResponse.of(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
             var body = json.readTree(request.contentUtf8());

@@ -21,7 +21,6 @@ class SpeechConnectionsLiveIT {
 
     @BeforeEach void connectToRealSpeech() throws Exception {
         live = new LiveSupport();
-        live.required("LIVE_TEST_ACCOUNT_ID");
         application = new LiveSpeechApplication(live::value, java.nio.file.Path.of("target"), "");
         // The real application's MySQL startup must use Flyway, not just create speech_job.
         try (var database = live.database(); var statement = database.createStatement();
@@ -110,8 +109,7 @@ class SpeechConnectionsLiveIT {
     private void verifyCachedGraphQlAndDownload(String text, Stored generated) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(application.url() + "/graphql")).timeout(live.timeout())
                 .header("Content-Type", "application/json")
-                .header("X-Gateway-Secret", live.required("INTERNAL_GATEWAY_SECRET"))
-                .header("X-Account-Manager-Id", live.required("LIVE_TEST_ACCOUNT_ID"))
+                .header("Authorization", "Bearer " + application.token())
                 .POST(HttpRequest.BodyPublishers.ofString(live.json.writeValueAsString(Map.of(
                         "query", "mutation($text:String!){getOrCreateSpeech(text:$text,waitMillis:0){contentHash status audioUrl}}",
                         "variables", Map.of("text", text))))).build();

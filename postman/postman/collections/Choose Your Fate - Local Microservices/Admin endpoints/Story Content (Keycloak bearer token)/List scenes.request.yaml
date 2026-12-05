@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{story_url}}/admin/scenes"
+method: GET
+headers:
+  X-API-VERSION: "1"
+order: 1000

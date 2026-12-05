@@ -17,13 +17,19 @@ class SpeechServerCT {
     private WorkflowFixture f;
     private Server server;
     private HttpClient http;
+    private dk.ek.gruppe2.ttsmanager.support.KeycloakTestTokens keys;
+    private String accessToken;
     private final JsonMapper json = JsonMapper.builder().build();
     @BeforeEach void start() {
         f = new WorkflowFixture();
-        server = SpeechServer.build(0, new SpeechGraphQlController(f.lookup, f.policy, f.security, json), f.events);
+        keys = new dk.ek.gruppe2.ttsmanager.support.KeycloakTestTokens();
+        accessToken = keys.token("42", "USER");
+        var security = new dk.ek.gruppe2.ttsmanager.security.InternalSecurity(keys.decoder(),
+                new dk.ek.gruppe2.ttsmanager.config.KeycloakConfiguration().jwtAuthenticationConverter(keys.properties()), "delivery-token");
+        server = SpeechServer.build(0, new SpeechGraphQlController(f.lookup, f.policy, security, json), f.events);
         server.start().join(); http = HttpClient.newHttpClient();
     }
-    @AfterEach void stop() { http.close(); server.stop().join(); }
+    @AfterEach void stop() { http.close(); server.stop().join(); keys.close(); }
     private HttpRequest.Builder request(String text, int wait) {
         return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.activeLocalPort() + "/graphql"))
                 .timeout(Duration.ofSeconds(5)).header("Content-Type", "application/json")
@@ -32,8 +38,7 @@ class SpeechServerCT {
                         "operationName", "GetOrCreateSpeech", "variables", Map.of("text", text, "waitMillis", wait)))));
     }
     private JsonNode lookup(String text, int wait) throws Exception {
-        var response = http.send(request(text, wait).header("X-Gateway-Secret", "caller-token")
-                .header("X-Account-Manager-Id", "1").build(), HttpResponse.BodyHandlers.ofString());
+        var response = http.send(request(text, wait).header("Authorization", "Bearer " + accessToken).build(), HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
         return json.readTree(response.body());
     }
@@ -58,19 +63,24 @@ class SpeechServerCT {
         }
         assertNoWork();
     }
-    @Test void missingOrRepeatedIdentityHeadersCannotPublishWork() throws Exception {
+    @Test void missingInvalidOrDuplicateBearerHeadersCannotPublishWork() throws Exception {
         for (var headers : List.of(new String[]{}, new String[]{"X-Gateway-Secret", "caller-token"},
-                new String[]{"X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "42", "X-Account-Manager-Id", "43"},
-                new String[]{"X-Gateway-Secret", "caller-token", "X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "42"})) {
+                new String[]{"Authorization", "Bearer wrong-token"},
+                new String[]{"Authorization", "Bearer " + accessToken, "Authorization", "Bearer " + accessToken})) {
             var builder = request(f.spec.text(), 0);
             for (int i=0; i<headers.length; i+=2) builder.header(headers[i], headers[i+1]);
-            var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(response.statusCode()).isEqualTo(headers.length == 2 || (headers.length == 6 && headers[2].equals("X-Account-Manager-Id")) ? 403 : 401);
+            assertThat(http.send(builder.build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
         }
         assertNoWork();
     }
+    @Test void signedTokenWithoutAnApplicationRoleCannotPublishWork() throws Exception {
+        var response = http.send(request(f.spec.text(), 0).header("Authorization", "Bearer " + keys.token("42", "OTHER")).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertNoWork();
+    }
     @Test void unsupportedGraphQlFieldsAreRejectedBeforeGeneration() throws Exception {
-        var builder = request(f.spec.text(), 0).header("X-Gateway-Secret", "caller-token").header("X-Account-Manager-Id", "1")
+        var builder = request(f.spec.text(), 0).header("Authorization", "Bearer " + accessToken)
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("query",
                         "mutation{getOrCreateSpeech(text:\"A journey\",waitMillis:0,voiceId:\"caller choice\"){status}}"))));
         var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());

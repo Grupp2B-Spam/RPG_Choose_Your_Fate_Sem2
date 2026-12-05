@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{story_url}}/admin/chapters"
+method: POST
+headers:
+  "X-API-VERSION": "1"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Example chapter"
+    }
+order: 8000

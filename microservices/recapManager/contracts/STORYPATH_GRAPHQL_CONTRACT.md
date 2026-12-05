@@ -13,7 +13,7 @@ journey reads and no StoryPath receiver is exposed by RecapManager.
 query GetChoicesAfter($characterId: Int!, $afterSequence: Long!, $pageSize: Int!, $snapshotSequence: Long!) {
   getChoicesAfter(characterId: $characterId, afterSequence: $afterSequence,
                   pageSize: $pageSize, snapshotSequence: $snapshotSequence) {
-    characterId accountId snapshotSequence hasMore
+    characterId ownerSubject snapshotSequence hasMore
     choices { sequence choiceId fromScene toScene description consequence storyWeight }
   }
 }
@@ -54,17 +54,17 @@ own saved summary.
 | `snapshotSequence` | `Long!` | Fixed high-water mark for this read, never below the request's checkpoint |
 | `choices` | `[JourneyChoice!]!` | At most `pageSize` choices, in strictly ascending sequence order |
 | `hasMore` | `Boolean!` | Whether another page is needed to reach the same high-water mark |
-| `accountId` | `String!` | Required owning AccountManager accountId on every page, including empty history; stable across the entire response set |
+| `ownerSubject` | `String!` | Required owning Keycloak ownerSubject on every page, including empty history; stable across the entire response set |
 
 
 The character/account association comes from **this same response**. RecapManager
-makes no CharacterManager lookup and has no separate ownership feed. `accountId`
-must be the exact AccountManager ID, never a legacy account ID or Keycloak subject.
+makes no CharacterManager lookup and has no separate ownership feed. `ownerSubject`
+must be the exact Keycloak `sub` for this realm, never a numeric AccountManager ID.
 The caller must match that ID. There is no ADMIN bypass. Missing,
 malformed or changing account IDs fail closed. Return the owner even when `choices`
 is empty, so an unchanged narrative is never returned using stale ownership.
 
-RecapManager stores only `characterId` and `accountId` as character business data
+RecapManager stores only `characterId` and `ownerSubject` as character business data
 in its local `character_ownership` table, plus a database concurrency version. It
 refreshes that association from each complete, validated journey response. It does
 not store character profiles, stats or an account entity, and local data never
@@ -122,7 +122,7 @@ data. A newly started read may capture a newer snapshot.
 The examples show query variables and response page values (inside `data.getChoicesAfter`).
 
 Character 1 already has choices through sequence 2 summarized. To demonstrate
-pagination, this example uses a page size of 1 and authenticated AccountManager ID
+pagination, this example uses a page size of 1 and authenticated Keycloak subject
 `42`. The current journey ends at 4.
 
 First request:
@@ -141,7 +141,7 @@ First response:
 ```json
 {
   "characterId": 1,
-  "accountId": "42",
+  "ownerSubject": "42",
   "snapshotSequence": "4",
   "choices": [
     {
@@ -174,7 +174,7 @@ Final response:
 ```json
 {
   "characterId": 1,
-  "accountId": "42",
+  "ownerSubject": "42",
   "snapshotSequence": "4",
   "choices": [
     {
@@ -200,7 +200,7 @@ If no sequence 5 exists, a new request after 4 instead receives:
 ```json
 {
   "characterId": 1,
-  "accountId": "42",
+  "ownerSubject": "42",
   "snapshotSequence": "4",
   "choices": [],
   "hasMore": false
@@ -209,17 +209,13 @@ If no sequence 5 exists, a new request after 4 instead receives:
 
 ## Internal identity, transport and failures
 
-RecapManager forwards `x-gateway-secret` (the separate internal credential) and
-`x-account-manager-id` (the verified AccountManager ID) on every GraphQL HTTP request.
-These are HTTP headers, never query arguments. The receiving team must agree to the
-[gateway identity contract](GATEWAY_IDENTITY_CONTRACT.md) before enabling real
-retrieval: authenticate the internal connection before trusting the asserted ID,
-then enforce character ownership using that ID. Do not infer ADMIN privileges,
-accept legacy IDs as AccountManager IDs, or use a Keycloak subject as the owner.
-Recap's own ownership check does not replace provider authorization.
+RecapManager forwards the current verified Keycloak access token as an
+`Authorization: Bearer` HTTP header on every page. StoryPath must validate it and
+authorize access before returning the journey. No identity/role headers are trusted.
+See the [security contract](GATEWAY_IDENTITY_CONTRACT.md), including the direct comparison between this owner subject and the token’s signed `sub`.
 
 HTTPS is the default; the local profile uses HTTP. Redirects are disabled so
-internal credentials cannot be forwarded to another location.
+bearer credentials cannot be forwarded to another location.
 
 HTTP 401 or GraphQL `extensions.code=UNAUTHENTICATED` propagates authentication
 failure. HTTP 403 or GraphQL `extensions.code=FORBIDDEN` propagates access denial.
@@ -254,8 +250,8 @@ do not prove a connection to the other team's running service.
 
 - Confirm the SDL and unchanged snapshot/checkpoint semantics, including recovery
   if journey history can be edited, removed or expire.
-- Confirm URL, TLS, internal credential and authorization behavior.
-- Return the owning AccountManager ID even when no new choices exist.
+- Confirm URL, TLS, bearer token and authorization behavior.
+- Return the owning Keycloak subject even when no new choices exist.
 - Verify pagination, concurrent additions, unchanged history, rejected credentials
   and GraphQL error envelopes against the consumer tests.
 - Set `STORYPATH_GRAPHQL_URL` to the agreed endpoint; no provider code or database
