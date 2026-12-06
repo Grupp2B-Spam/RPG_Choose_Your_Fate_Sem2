@@ -467,3 +467,16 @@ Full broker/MySQL/MinIO live tests still need their existing CI infrastructure.
 
 References: [Armeria GraphQL service](https://armeria.dev/docs/server/graphql/)
 and [GraphQL over HTTP guidance](https://graphql.org/learn/serving-over-http/).
+
+## 2026-12-06 Adapt GraphQL cleanup to the main-based branch
+
+The GraphQL cleanup was moved to a branch based directly on main. This base uses
+the shared internal secret and verified AccountManager-ID contract, rather than
+the separate Keycloak resource-server changes from the previous branch. Adapt
+the controller and connection tests to the existing `InternalSecurity` API:
+one `X-Gateway-Secret` and one `X-Account-Manager-Id`. Reject missing, invalid and
+duplicate identity headers before resolving GraphQL fields. Use the existing
+test-owned credential fixture; do not reference JWT test helpers or configuration
+classes absent from this branch. Retain the GraphQL transport, typed resolver and
+business workflow. The earlier Keycloak sections describe work on the other branch,
+not an authentication migration included in this main-based GraphQL cleanup.

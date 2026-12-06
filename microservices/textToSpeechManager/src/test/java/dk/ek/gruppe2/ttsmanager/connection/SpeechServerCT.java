@@ -21,16 +21,11 @@ class SpeechServerCT {
     private WorkflowFixture f;
     private Server server;
     private HttpClient http;
-    private dk.ek.gruppe2.ttsmanager.support.KeycloakTestTokens keys;
-    private String accessToken;
     private InternalSecurity security;
     private final JsonMapper json = JsonMapper.builder().build();
     @BeforeEach void start() {
         f = new WorkflowFixture();
-        keys = new dk.ek.gruppe2.ttsmanager.support.KeycloakTestTokens();
-        accessToken = keys.token("42", "USER");
-        security = new InternalSecurity(keys.decoder(),
-                new dk.ek.gruppe2.ttsmanager.config.KeycloakConfiguration().jwtAuthenticationConverter(keys.properties()), "delivery-token");
+        security = f.security;
         startServer(f.lookup);
         http = HttpClient.newHttpClient();
     }
@@ -39,7 +34,7 @@ class SpeechServerCT {
         server = SpeechServer.build(0, new SpeechGraphQlController(graphql, security), f.events);
         server.start().join();
     }
-    @AfterEach void stop() { http.close(); server.stop().join(); keys.close(); }
+    @AfterEach void stop() { http.close(); server.stop().join(); }
     private HttpRequest.Builder request(String text, int wait) {
         return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.activeLocalPort() + "/graphql"))
                 .timeout(Duration.ofSeconds(5)).header("Content-Type", "application/json")
@@ -75,15 +70,25 @@ class SpeechServerCT {
         assertNoWork();
     }
     @Test void missingOrRepeatedIdentityHeadersCannotPublishWork() throws Exception {
-        for (var headers : List.of(new String[]{}, new String[]{"X-Gateway-Secret", "caller-token"},
-                new String[]{"X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "42", "X-Account-Manager-Id", "43"},
-                new String[]{"X-Gateway-Secret", "caller-token", "X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "42"})) {
-            var builder = request(f.spec.text(), 0);
-            for (int i=0; i<headers.length; i+=2) builder.header(headers[i], headers[i+1]);
-            var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(response.statusCode()).isEqualTo(headers.length == 2 || (headers.length == 6 && headers[2].equals("X-Account-Manager-Id")) ? 403 : 401);
-        }
+        assertRejected(401);
+        assertRejected(401, "X-Gateway-Secret", "wrong-token", "X-Account-Manager-Id", "42");
+        assertRejected(401, "Authorization", "Bearer caller-token", "X-Account-Manager-Id", "42");
+        assertRejected(401, "X-Gateway-Secret", "caller-token", "X-Gateway-Secret", "caller-token",
+                "X-Account-Manager-Id", "42");
+        assertRejected(403, "X-Gateway-Secret", "caller-token");
+        assertRejected(403, "X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "0");
+        assertRejected(403, "X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "42",
+                "X-Account-Manager-Id", "43");
         assertNoWork();
+    }
+
+    private void assertRejected(int expectedStatus, String... headers) throws Exception {
+        var builder = request(f.spec.text(), 0);
+        if (headers.length != 0) {
+            builder.headers(headers);
+        }
+        var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(expectedStatus);
     }
     @Test void unsupportedGraphQlFieldsAreRejectedBeforeGeneration() throws Exception {
         var builder = request(f.spec.text(), 0).header("X-Gateway-Secret", "caller-token").header("X-Account-Manager-Id", "1")
@@ -169,7 +174,8 @@ class SpeechServerCT {
 
     private HttpResponse<String> sendGraphQl(String body) throws Exception {
         return http.send(request(f.spec.text(), 0)
-                        .header("Authorization", "Bearer " + accessToken)
+                        .header("X-Gateway-Secret", "caller-token")
+                        .header("X-Account-Manager-Id", "1")
                         .header("Accept", "application/graphql-response+json, application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }

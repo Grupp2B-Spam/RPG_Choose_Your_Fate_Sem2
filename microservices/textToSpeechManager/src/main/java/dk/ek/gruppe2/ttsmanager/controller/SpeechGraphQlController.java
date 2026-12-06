@@ -1,6 +1,5 @@
 package dk.ek.gruppe2.ttsmanager.controller;
 
-import com.linecorp.armeria.common.HttpHeaderNames;
 import com.linecorp.armeria.common.HttpRequest;
 import com.linecorp.armeria.common.HttpResponse;
 import com.linecorp.armeria.common.HttpStatus;
@@ -25,11 +24,15 @@ public final class SpeechGraphQlController {
     @Blocking
     public HttpResponse receive(ServiceRequestContext context, HttpRequest request) throws Exception {
         try {
-            var authorization = request.headers().getAll(HttpHeaderNames.AUTHORIZATION);
-            if (authorization.size() != 1) {
+            var credentials = request.headers().getAll("x-gateway-secret");
+            if (credentials.size() != 1) {
                 throw new InternalSecurity.Rejected(false);
             }
-            security.requireCaller(authorization.getFirst());
+            var accounts = request.headers().getAll("x-account-manager-id");
+            if (accounts.size() != 1) {
+                throw new InternalSecurity.Rejected(true);
+            }
+            security.requireCaller(credentials.getFirst(), accounts.getFirst());
         } catch (InternalSecurity.Rejected rejected) {
             return HttpResponse.of(rejected.authenticated() ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED);
         }
