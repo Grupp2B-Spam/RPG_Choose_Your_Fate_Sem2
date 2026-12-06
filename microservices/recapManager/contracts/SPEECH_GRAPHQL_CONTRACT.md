@@ -47,4 +47,5 @@ UNAVAILABLE on other audio failures. Its HTTP timeout is wait plus configured gr
 
 RabbitMQ `RecapGenerated` and `SpeechRequested` contracts are unchanged. The
 GraphQL mutation provides the same cache lookup and on-demand fallback as before.
-Deploy both services together: the previous GraphQL endpoint has been removed.
+The former gRPC endpoint has been removed; the GraphQL contract above is unchanged
+by the TTS transport cleanup. HTTP envelope handling uses Armeria's GraphQL module.

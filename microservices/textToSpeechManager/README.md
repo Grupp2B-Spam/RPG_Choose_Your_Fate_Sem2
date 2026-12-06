@@ -33,6 +33,15 @@ The application entry point stays in the root package. The GraphQL SDL lives in
 `src/main/resources/graphql`; no protobuf generation is needed. Tests retain `unit`, `integration`
 and `connection` packages; the shared workflow fixture is under test-only `support`.
 
+GraphQL HTTP parsing, operation selection, validation and response serialization
+use Armeria's `armeria-graphql` module. `SpeechGraphQlController` authenticates
+the JSON POST request before delegating to that transport. `SpeechMutationResolver`
+applies the TTS-owned policy and calls `SpeechLookup`, returning a typed payload.
+`SpeechGraphQlConfiguration` wires the SDL and maps resolver failures to safe
+`BAD_USER_INPUT`/`UNAVAILABLE` errors. Blocking database, broker and wait operations
+run on Armeria's blocking executor. GraphQL Java is aligned with Armeria's version
+requirement rather than relying on Spring Boot's older managed default.
+
 ## Database migrations
 
 Flyway applies versioned SQL from `src/main/resources/db/migration` before the
