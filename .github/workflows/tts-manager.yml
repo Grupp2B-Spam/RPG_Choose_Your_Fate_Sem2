@@ -1,0 +1,76 @@
+name: textToSpeechManager CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'microservices/textToSpeechManager/**'
+      - '.github/workflows/tts-manager.yml'
+
+  pull_request:
+    branches: [main]
+    paths:
+      - 'microservices/textToSpeechManager/**'
+      - '.github/workflows/tts-manager.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: tts-manager-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test-build:
+    name: Test, build and publish textToSpeechManager
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: microservices/textToSpeechManager
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: microservices/textToSpeechManager/pom.xml
+
+      - name: Build, test and package service
+        run: bash ./mvnw -B --no-transfer-progress clean verify
+
+      - name: Set image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/tts-manager" >> "$GITHUB_OUTPUT"
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t "${{ steps.image.outputs.name }}:main" \
+            -t "${{ steps.image.outputs.name }}:${{ github.sha }}" .
+
+      - name: Login to GHCR
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          docker push "${{ steps.image.outputs.name }}:main"
+          docker push "${{ steps.image.outputs.name }}:${{ github.sha }}"
