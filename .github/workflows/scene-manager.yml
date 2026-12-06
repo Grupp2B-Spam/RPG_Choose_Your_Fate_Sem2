@@ -15,15 +15,16 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   test-build:
-    name: Test, build and publish
+    name: Test and build SceneManager
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: microservices/Scenes/scene-manager
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,28 +40,34 @@ jobs:
       - name: Build and run unit tests
         run: mvn -B clean package
 
-      - name: Set image name
-        id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/scene-manager" >> "$GITHUB_OUTPUT"
-
       - name: Build Docker image
-        run: |
-          docker build \
-            -t "${{ steps.image.outputs.name }}:main" \
-            -t "${{ steps.image.outputs.name }}:${{ github.sha }}" .
+        run: docker build -t scene-manager:ci .
 
-      # Future: pull dependency images, start services and run integration tests here.
+      # Future integration tests go here.
 
-      - name: Login to GHCR
+      - name: Export Docker image
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        run: docker save scene-manager:ci -o image.tar
+
+      - name: Upload Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          name: scene-manager-image
+          path: microservices/Scenes/scene-manager/image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
 
-      - name: Publish Docker image
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          docker push "${{ steps.image.outputs.name }}:main"
-          docker push "${{ steps.image.outputs.name }}:${{ github.sha }}"
+  publish:
+    name: Tag and publish SceneManager
+    needs: test-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: write
+      packages: write
+
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      service-name: scene-manager
