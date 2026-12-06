@@ -1,3 +1,6 @@
+# Scene services and their MongoDB are included by the repository-root Compose file.
+# RabbitMQ is shared root infrastructure, so the services below depend on the root
+# `rabbitmq` service instead of declaring a second broker here.
 services:
   mongo:
     mem_limit: 512m
@@ -17,23 +20,6 @@ services:
       timeout: 10s
       retries: 20
 
-  rabbitmq:
-    mem_limit: 512m
-    image: rabbitmq:4-management
-    environment:
-      RABBITMQ_DEFAULT_USER: dev
-      RABBITMQ_DEFAULT_PASS: dev-local-only
-    ports:
-      - "127.0.0.1:15672:15672"
-      - "127.0.0.1:5672:5672"
-    volumes:
-      - rabbit_data:/var/lib/rabbitmq
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 5s
-      timeout: 10s
-      retries: 20
-
   scene-indexer:
     mem_limit: 512m
     build: ./scene-indexer
@@ -41,8 +27,8 @@ services:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://indexer:indexer-local-only@mongo:27017/scenes?authSource=scenes
       RABBIT_HOST: rabbitmq
-      RABBIT_USER: dev
-      RABBIT_PASS: dev-local-only
+      RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
+      RABBIT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq}
     depends_on:
       mongo: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -55,10 +41,10 @@ services:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://manager:manager-local-only@mongo:27017/scenes?authSource=scenes
       RABBIT_HOST: rabbitmq
-      RABBIT_USER: dev
-      RABBIT_PASS: dev-local-only
+      RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
+      RABBIT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq}
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8084:8080"
     depends_on:
       mongo: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -66,4 +52,3 @@ services:
 
 volumes:
   mongo_data:
-  rabbit_data:
