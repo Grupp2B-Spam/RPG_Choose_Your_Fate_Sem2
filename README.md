@@ -14,7 +14,7 @@ docker compose up -d
 
 ### Running multiple microservices
 
-The root Compose file includes the microservices and a local Keycloak instance on one network. Build the AccountManager JAR and configure the [local Keycloak setup](microservices/accountManager/README.md#run-locally), then run `docker compose up --build -d` from the repository root. To also start the frontend, StoryContentManager, and RecapManager, prepare their build artifacts and settings and run `docker compose --profile prod up --build -d`.
+The root Compose file includes the microservices and a local Keycloak instance on one network. Configure the [local Keycloak setup](microservices/accountManager/README.md#run-locally), then run `docker compose up --build -d` from the repository root. To also start the frontend, StoryContentManager, and RecapManager, configure their settings and run `docker compose --profile prod up --build -d`.
 
 Define shared services in the root Compose file. Define each microservice and its own dependencies in that microservice's Compose file.
 

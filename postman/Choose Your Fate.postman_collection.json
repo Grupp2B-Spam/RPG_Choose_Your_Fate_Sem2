@@ -1,0 +1,2224 @@
+{
+  "info": {
+    "_postman_id": "a7e20282-66a6-4b52-bf2a-cef6b0af6532",
+    "name": "Choose Your Fate - Local Microservices",
+    "description": "Local API requests. See postman/README.md for login setup and service limitations.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Public endpoints",
+      "description": "Player-facing and service health endpoints. Some require a user session or token; locally exposed Character and Scene services do not currently enforce roles.",
+      "item": [
+        {
+          "name": "Account Manager (session cookie)",
+          "description": "Log in through the application in a browser and copy ACCOUNT_SESSION into Postman Cookies for localhost. These endpoints require the session, not a Keycloak bearer token. For writes, get CSRF first.",
+          "item": [
+            {
+              "name": "Current profile",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{account_url}}/api/accounts/me",
+                  "host": [
+                    "{{account_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts",
+                    "me"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get CSRF token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{account_url}}/api/accounts/csrf",
+                  "host": [
+                    "{{account_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts",
+                    "csrf"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) {",
+                      "  const csrf = pm.response.json();",
+                      "  pm.collectionVariables.set(\"csrf_header\", csrf.headerName);",
+                      "  pm.collectionVariables.set(\"csrf_token\", csrf.token);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update profile",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "{{csrf_header}}",
+                    "value": "{{csrf_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{account_url}}/api/accounts/me",
+                  "host": [
+                    "{{account_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts",
+                    "me"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"displayName\": \"Adventurer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Sign out",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "{{csrf_header}}",
+                    "value": "{{csrf_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{account_url}}/auth/keycloak/logout"
+                },
+                "description": "Run Get CSRF token first. The response redirects to Keycloak; this signs out the session.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Scene Manager (local direct API)",
+          "description": "Direct service endpoints currently do not enforce user authentication. Select valid IDs from existing scene data. Choosing a scene publishes an event.",
+          "item": [
+            {
+              "name": "Get scene",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{scene_url}}/scenes/{{scene_id}}",
+                  "host": [
+                    "{{scene_url}}"
+                  ],
+                  "path": [
+                    "scenes",
+                    "{{scene_id}}"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get next scenes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{scene_url}}/scenes/{{scene_id}}/nextscenes",
+                  "host": [
+                    "{{scene_url}}"
+                  ],
+                  "path": [
+                    "scenes",
+                    "{{scene_id}}",
+                    "nextscenes"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Choose",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{scene_url}}/scenes/{{scene_id}}/choices/{{choice_id}}",
+                  "host": [
+                    "{{scene_url}}"
+                  ],
+                  "path": [
+                    "scenes",
+                    "{{scene_id}}",
+                    "choices",
+                    "{{choice_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"characterId\": \"{{character_id}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Character Manager (local direct API)",
+          "description": "Local direct service API. Character creation takes a numeric accountId query parameter; it does not use or verify the Keycloak login. Database stored procedures and race data are required.",
+          "item": [
+            {
+              "name": "Get character",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/characters/{{character_id}}",
+                  "host": [
+                    "{{character_url}}"
+                  ],
+                  "path": [
+                    "choose-your-fate",
+                    "characters",
+                    "{{character_id}}"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List races",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/race-details",
+                  "host": [
+                    "{{character_url}}"
+                  ],
+                  "path": [
+                    "choose-your-fate",
+                    "race-details"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get loadout",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/loadout/{{character_id}}",
+                  "host": [
+                    "{{character_url}}"
+                  ],
+                  "path": [
+                    "choose-your-fate",
+                    "loadout",
+                    "{{character_id}}"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get character details",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/api/character-details/{{character_id}}",
+                  "host": [
+                    "{{character_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "character-details",
+                    "{{character_id}}"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List all characters",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/characters"
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create character",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/characters?accountId={{legacy_account_id}}"
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Choose a valid raceDetailsId and set legacy_account_id to the intended numeric character account ID. The service does not check the logged-in user. The database must contain sp_create_character.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"raceDetailsId\": 1,\n  \"name\": \"New adventurer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List characters by account",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/characters/all"
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "This endpoint expects a JSON integer in the GET body; replace the variable with a valid numeric character account ID.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{legacy_account_id}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List character views by account",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/characters/all/view"
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "This endpoint expects a JSON integer in the GET body; replace the variable with a valid numeric character account ID.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{legacy_account_id}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete character",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/characters/{{character_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List character details",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/api/character-details"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update character details",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/api/character-details/{{character_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"intelligence\": 1,\n  \"charisma\": 1,\n  \"fashion\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List equipment",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/api/equipment"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get equipment",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/api/equipment/{{character_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get race",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/race-details/{{race_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create race",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/race-details"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example race\",\n  \"startingChapterId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete race",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/race-details/{{race_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List items",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/items"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get item",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/items/{{item_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create item",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/items"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example item\",\n  \"description\": \"Example\",\n  \"type\": \"CONSUMABLE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List quests",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/quests"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get quest",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/quests/{{quest_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create quest",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/quests"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sceneId\": 1,\n  \"description\": \"Example quest\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update quest",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/quests/{{quest_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sceneId\": 1,\n  \"description\": \"Example quest\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete quest",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/quests/{{quest_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get inventory",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/inventories/{{character_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Add inventory item",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/inventories/{{inventory_id}}/items/{{item_id}}"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Use inventory item",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/inventories/{{inventory_id}}/items/{{item_id}}/use"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Equip item",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/loadout/{{character_id}}/equip"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "1",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Unequip item",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{character_url}}/choose-your-fate/loadout/{{character_id}}/unequip"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "1",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Recap Manager (trusted local caller)",
+          "description": "Keycloak bearer token with USER role required. Character ownership and service dependencies also apply.",
+          "item": [
+            {
+              "name": "Generate recap v1",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{recap_url}}/choose-your-fate/ai/ask",
+                  "host": [
+                    "{{recap_url}}"
+                  ],
+                  "path": [
+                    "choose-your-fate",
+                    "ai",
+                    "ask"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"requestType\": \"CHARACTER_RECAP\",\n  \"characterId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Generate path summary v1",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{recap_url}}/choose-your-fate/ai/ask",
+                  "host": [
+                    "{{recap_url}}"
+                  ],
+                  "path": [
+                    "choose-your-fate",
+                    "ai",
+                    "ask"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"requestType\": \"PATH_SUMMARY\",\n  \"characterId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Generate recap with optional audio v2",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "2",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{recap_url}}/choose-your-fate/ai/ask",
+                  "host": [
+                    "{{recap_url}}"
+                  ],
+                  "path": [
+                    "choose-your-fate",
+                    "ai",
+                    "ask"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"requestType\": \"PATH_SUMMARY\",\n  \"characterId\": 1,\n  \"audio\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ],
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "choose-your-fate-web",
+                "type": "string"
+              },
+              {
+                "key": "callbackUrl",
+                "value": "https://oauth.pstmn.io/v1/browser-callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "codeChallengeMethod",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Choose Your Fate",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Text to Speech Manager (trusted local caller)",
+          "description": "GraphQL requires a Keycloak token with USER or ADMIN role; health endpoints need no authentication.",
+          "item": [
+            {
+              "name": "Service name",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{tts_url}}/graphql",
+                  "host": [
+                    "{{tts_url}}"
+                  ],
+                  "path": [
+                    "graphql"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"query\": \"query { serviceName }\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get or create speech",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{tts_url}}/graphql",
+                  "host": [
+                    "{{tts_url}}"
+                  ],
+                  "path": [
+                    "graphql"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"query\": \"mutation Speech($text: String!, $waitMillis: Int!) { getOrCreateSpeech(text: $text, waitMillis: $waitMillis) { contentHash status audioUrl } }\",\n  \"variables\": {\n    \"text\": \"Welcome to Choose Your Fate.\",\n    \"waitMillis\": 5000\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Liveness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{tts_url}}/health/live"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Readiness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{tts_url}}/health/ready"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ],
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "choose-your-fate-web",
+                "type": "string"
+              },
+              {
+                "key": "callbackUrl",
+                "value": "https://oauth.pstmn.io/v1/browser-callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "codeChallengeMethod",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Choose Your Fate",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Story Content (health and info)",
+          "description": "Health is public; info requires a Keycloak bearer token.",
+          "item": [
+            {
+              "name": "Service health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{story_url}}/actuator/health"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Service info",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{story_url}}/actuator/info"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Service liveness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{story_url}}/actuator/health/liveness"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Service readiness",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{story_url}}/actuator/health/readiness"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ],
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "choose-your-fate-web",
+                "type": "string"
+              },
+              {
+                "key": "callbackUrl",
+                "value": "https://oauth.pstmn.io/v1/browser-callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "codeChallengeMethod",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Choose Your Fate",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin endpoints",
+      "description": "Story Content authoring endpoints require the Keycloak ADMIN role.",
+      "item": [
+        {
+          "name": "Story Content (Keycloak bearer token)",
+          "description": "Use this folder Authorization tab to obtain a Keycloak token. Authoring endpoints require the ADMIN role and X-API-VERSION.",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloak_url}}/realms/choose-your-fate/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "choose-your-fate-web",
+                "type": "string"
+              },
+              {
+                "key": "callbackUrl",
+                "value": "https://oauth.pstmn.io/v1/browser-callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "codeChallengeMethod",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Choose Your Fate",
+                "type": "string"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "List scenes",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes",
+                  "host": [
+                    "{{story_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "scenes"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get scene",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}",
+                  "host": [
+                    "{{story_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "scenes",
+                    "{{scene_id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List races",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/races",
+                  "host": [
+                    "{{story_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "races"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List chapters",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/chapters",
+                  "host": [
+                    "{{story_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "chapters"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List items",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/items",
+                  "host": [
+                    "{{story_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "items"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List NPCs",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/npcs",
+                  "host": [
+                    "{{story_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "npcs"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Chapter",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/chapters/{{chapter_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create Chapter",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/chapters"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example chapter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update Chapter",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/chapters/{{chapter_id}}"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example chapter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Race",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/races/{{race_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create Race",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/races"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example race\",\n  \"startingChapterId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update Race",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/races/{{race_id}}"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example race\",\n  \"startingChapterId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Race",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/races/{{race_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Get Item",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/items/{{item_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create Item",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/items"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example item\",\n  \"description\": \"Example\",\n  \"type\": \"CONSUMABLE\",\n  \"requirements\": {},\n  \"modifiers\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update Item",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/items/{{item_id}}"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example item\",\n  \"description\": \"Example\",\n  \"type\": \"CONSUMABLE\",\n  \"requirements\": {},\n  \"modifiers\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Item",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/items/{{item_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Get NPC",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/npcs/{{npc_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create NPC",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/npcs"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example NPC\",\n  \"raceId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update NPC",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/npcs/{{npc_id}}"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example NPC\",\n  \"raceId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete NPC",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/npcs/{{npc_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Set chapter starting scene",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/chapters/{{chapter_id}}/starting-scene"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sceneId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create scene",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chapterId\": 1,\n  \"name\": \"Example scene\",\n  \"description\": \"A new scene\",\n  \"status\": \"PUBLISHED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update scene",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chapterId\": 1,\n  \"name\": \"Example scene\",\n  \"description\": \"A new scene\",\n  \"status\": \"PUBLISHED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete scene",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create scene choice",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}/choices"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"destinationSceneId\": 1,\n  \"label\": \"Continue\",\n  \"beat\": \"The adventurer continues.\",\n  \"requirements\": [],\n  \"effects\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update scene choice",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}/choices/{{choice_id}}"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"destinationSceneId\": 1,\n  \"label\": \"Continue\",\n  \"beat\": \"The adventurer continues.\",\n  \"requirements\": [],\n  \"effects\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete scene choice",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}/choices/{{choice_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Set scene NPCs",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}/npcs"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"npcIds\": [\n    1\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "List scene quests",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}/quests"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Create scene quest",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/scenes/{{scene_id}}/quests"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example quest\",\n  \"description\": \"An adventure\",\n  \"rewardItemIds\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get quest",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/quests/{{quest_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Update quest",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/quests/{{quest_id}}"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example quest\",\n  \"description\": \"An adventure\",\n  \"rewardItemIds\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete quest",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-API-VERSION",
+                    "value": "1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{story_url}}/admin/quests/{{quest_id}}"
+                },
+                "description": ""
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "keycloak_url",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "account_url",
+      "value": "http://localhost:5173",
+      "type": "string"
+    },
+    {
+      "key": "story_url",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "scene_url",
+      "value": "http://localhost:8084",
+      "type": "string"
+    },
+    {
+      "key": "character_url",
+      "value": "http://localhost:8010",
+      "type": "string"
+    },
+    {
+      "key": "scene_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "choice_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "character_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "csrf_header",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "csrf_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "recap_url",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "tts_url",
+      "value": "http://localhost:9093",
+      "type": "string"
+    },
+    {
+      "key": "internal_gateway_secret",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "internal_account_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "legacy_account_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "chapter_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "race_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "item_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "npc_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "quest_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "inventory_id",
+      "value": "1",
+      "type": "string"
+    }
+  ]
+}

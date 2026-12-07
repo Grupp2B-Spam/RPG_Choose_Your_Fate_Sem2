@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{account_url}}/api/accounts/me"
+method: PUT
+headers:
+  "{{csrf_header}}": "{{csrf_token}}"
+body:
+  type: json
+  content: |-
+    {
+      "displayName": "Adventurer"
+    }
+auth:
+  type: noauth
+order: 3000

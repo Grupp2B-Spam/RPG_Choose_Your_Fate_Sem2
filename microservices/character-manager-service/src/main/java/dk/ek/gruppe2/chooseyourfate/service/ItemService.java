@@ -37,11 +37,6 @@ public class ItemService {
         return response;
     }
 
-    public ResponseEntity<ItemResponseDTO> createItem(ItemRequestDTO requestDTO) {
-        Item item = toEntity(requestDTO);
-        Item savedItem = itemRepository.save(item);
-        return ResponseEntity.status(HttpStatus.CREATED).body(new ItemResponseDTO(savedItem));
-    }
 
     @Transactional
     public void updateItemDefinition(ItemDefinitionPayload payload) {
@@ -73,30 +68,6 @@ public class ItemService {
     public Item getItemEntity(Integer id) {
         return itemRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    }
-
-    public Item toEntity(ItemRequestDTO requestDTO) {
-        Item item = new Item();
-        applyRequest(item, requestDTO);
-        return item;
-    }
-
-    private void applyRequest(Item item, ItemRequestDTO requestDTO) {
-        ItemType type = requestDTO.getType();
-        if (type == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Item type is required");
-        }
-        if (type == ItemType.EQUIPMENT && requestDTO.getSlot() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Equipment requires a slot");
-        }
-        if (type != ItemType.EQUIPMENT && requestDTO.getSlot() != null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only equipment can have a slot");
-        }
-
-        item.setName(requestDTO.getName());
-        item.setDescription(requestDTO.getDescription());
-        item.setType(requestDTO.getType());
-        item.setSlot(requestDTO.getSlot());
     }
 
     public ItemResponseDTO toDto(Item item) {

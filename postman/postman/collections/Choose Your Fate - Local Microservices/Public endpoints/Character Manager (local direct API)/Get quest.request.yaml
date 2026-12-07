@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/quests/{{quest_id}}"
+method: GET
+auth:
+  type: noauth
+order: 21000

@@ -36,6 +36,28 @@ server {
         proxy_pass $storycontent;
     }
 
+    # Browser session becomes a verified bearer token for the recap service.
+    location = /choose-your-fate/ai/ask {
+        set $recap_manager http://recap-manager:8090;
+        if ($http_x_requested_with != "XMLHttpRequest") { return 403; }
+        auth_request /_account_session;
+        auth_request_set $access_token $upstream_http_x_access_token;
+        add_header Cache-Control no-store always;
+        proxy_pass_request_headers off;
+        proxy_set_header Authorization "Bearer $access_token";
+        proxy_set_header Content-Type $http_content_type;
+        proxy_set_header Accept $http_accept;
+        proxy_set_header X-API-VERSION $http_x_api_version;
+        proxy_pass $recap_manager;
+    }
+
+    # Gameplay routes stay closed until their services validate Keycloak identity
+    # and authorize character ownership. Do not proxy caller-selected account IDs.
+    location ^~ /choose-your-fate/ {
+        default_type application/json;
+        return 503 '{"error":"Gameplay service integration is not available"}';
+    }
+
     location = /_account_session {
         internal;
         access_log off;

@@ -6,20 +6,18 @@ import InventoryView from "./InventoryView/InventoryView";
 import EquipmentView from "./EquipmentView/EquipmentView";
 
 import "./CharacterDetailView.css";
-import { useAuth } from "../../../context/AuthContext";
 
 export default function CharacterDetailView({ character }: CharacterDetailViewProps) {
   const [inventory, setInventory] = useState<InventoryLoadoutItem[]>([]);
   const [equipment, setEquipment] = useState<(Item | null)[]>([]);
   const [loading, setLoading] = useState(true);
-  const { token } = useAuth();
 
   useEffect(() => {
     async function fetchData() {
       try {
         setLoading(true);
 
-        const loadoutData: Loadout = await apiGet(`loadout/${character.characterId}`, {token: token});
+        const loadoutData: Loadout = await apiGet(`loadout/${character.characterId}`);
 
         setInventory(loadoutData.itemsInInventory);
         setEquipment(loadoutData.equippedItems);
@@ -35,7 +33,7 @@ export default function CharacterDetailView({ character }: CharacterDetailViewPr
     if (character?.characterId) {
       fetchData();
     }
-  }, [character, token]);
+  }, [character]);
 
   if (loading) {
     return <div>Loading character details...</div>;

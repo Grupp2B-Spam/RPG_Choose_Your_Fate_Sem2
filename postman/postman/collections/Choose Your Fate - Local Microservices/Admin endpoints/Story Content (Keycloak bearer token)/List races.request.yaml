@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{story_url}}/admin/races"
+method: GET
+headers:
+  X-API-VERSION: "1"
+order: 3000

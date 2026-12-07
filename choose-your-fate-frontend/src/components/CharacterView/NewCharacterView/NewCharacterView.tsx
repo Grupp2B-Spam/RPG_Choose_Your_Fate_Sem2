@@ -3,7 +3,6 @@ import type { NewCharacterViewProps, Racedetails } from "../../../types/general"
 import { apiGet, apiPost } from "../../../api/authApi";
 
 import "./NewCharacterView.css";
-import { useAuth } from "../../../context/AuthContext";
 import React from "react";
 
 export default function NewCharacterView({ character, onCharacterCreated }: NewCharacterViewProps) {
@@ -12,7 +11,6 @@ export default function NewCharacterView({ character, onCharacterCreated }: NewC
   const [loading, setLoading] = useState(true);
   const [selectedRaceDetailsId, setSelectedRaceDetailsId] = React.useState("");
   const [creating, setCreating] = React.useState(false);
-  const { token } = useAuth();
 
   async function handleCreateCharacter() {
     if (!name.trim() || !selectedRaceDetailsId) {
@@ -28,8 +26,7 @@ export default function NewCharacterView({ character, onCharacterCreated }: NewC
         {
           raceDetailsId: Number(selectedRaceDetailsId),
           name: name.trim(),
-        },
-        { token: token }
+        }
       );
 
       setName("");
@@ -49,7 +46,7 @@ export default function NewCharacterView({ character, onCharacterCreated }: NewC
         setLoading(true);
 
         const [raceDetailsData] = await Promise.all([
-          apiGet(`race-details`, {token: token}),
+          apiGet(`race-details`),
         ]);
 
         setraceDetails(raceDetailsData);
@@ -65,7 +62,7 @@ export default function NewCharacterView({ character, onCharacterCreated }: NewC
     if (character?.id) {
       fetchData();
     }
-  }, [character, token]);
+  }, [character]);
 
   if (loading) {
     return <div>Loading character details...</div>;

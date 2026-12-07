@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/inventories/{{inventory_id}}/items/{{item_id}}/use"
+method: POST
+auth:
+  type: noauth
+order: 27000

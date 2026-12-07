@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{story_url}}/admin/scenes/{{scene_id}}/npcs"
+method: PUT
+headers:
+  "X-API-VERSION": "1"
+body:
+  type: json
+  content: |-
+    {
+      "npcIds": [
+        1
+      ]
+    }
+order: 29000

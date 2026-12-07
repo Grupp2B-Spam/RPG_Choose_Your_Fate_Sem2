@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{recap_url}}/choose-your-fate/ai/ask"
+method: POST
+headers:
+  X-API-VERSION: "1"
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "requestType": "CHARACTER_RECAP",
+      "characterId": 1
+    }
+order: 1000

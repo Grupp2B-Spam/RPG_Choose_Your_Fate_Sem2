@@ -23,7 +23,7 @@ class RecapMigrationsLiveIT {
         checkVault(false);
     }
 
-    @Test void existingVaultIsAdoptedWithoutLosingNarrativesOwnershipOrPendingEvents() throws Exception {
+    @Test void existingVaultPreservesNarrativesAndEventsWhileRetiringNumericOwnership() throws Exception {
         checkVault(true);
     }
 
@@ -51,7 +51,7 @@ class RecapMigrationsLiveIT {
                     assertThat(context).hasNotFailed().hasSingleBean(Flyway.class);
                     var flyway = context.getBean(Flyway.class);
                     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history "
-                            + "WHERE version IN ('1','2','3','4') AND success=1", Integer.class)).isEqualTo(4);
+                            + "WHERE version IN ('1','2','3','4','5') AND success=1", Integer.class)).isEqualTo(5);
                     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS "
                             + "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='character_path' "
                             + "AND COLUMN_NAME IN ('audio_blob','audioBlob','audio_blob_updated_at')", Integer.class)).isZero();
@@ -62,8 +62,8 @@ class RecapMigrationsLiveIT {
                                 .isEqualTo(3L);
                         assertThat(jdbc.queryForObject("SELECT version FROM character_path WHERE character_id=1", Long.class))
                                 .isEqualTo(7L);
-                        assertThat(jdbc.queryForObject("SELECT account_id FROM character_ownership WHERE character_id=1", String.class))
-                                .isEqualTo("42");
+                        assertThat(jdbc.queryForObject("SELECT owner_subject FROM character_ownership WHERE character_id=1", String.class))
+                                .isNull();
                         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recap_event_outbox WHERE id='pending-event'", Integer.class))
                                 .isEqualTo(1);
                     }

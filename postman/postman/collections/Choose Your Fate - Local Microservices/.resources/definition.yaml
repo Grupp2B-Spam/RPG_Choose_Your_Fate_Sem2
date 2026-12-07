@@ -1,0 +1,68 @@
+$kind: collection
+description: Local API requests. See postman/README.md for login setup and service limitations.
+variables:
+  - key: keycloak_url
+    value: http://localhost:8082
+    secret: false
+  - key: account_url
+    value: http://localhost:5173
+    secret: false
+  - key: story_url
+    value: http://localhost:8081
+    secret: false
+  - key: scene_url
+    value: http://localhost:8084
+    secret: false
+  - key: character_url
+    value: http://localhost:8010
+    secret: false
+  - key: scene_id
+    value: "1"
+    secret: false
+  - key: choice_id
+    value: "1"
+    secret: false
+  - key: character_id
+    value: "1"
+    secret: false
+  - key: csrf_header
+    value: ""
+    secret: false
+  - key: csrf_token
+    value: ""
+    secret: false
+  - key: auth_secret_0set
+    secret: true
+  - key: recap_url
+    value: "http://localhost:8090"
+    secret: false
+  - key: tts_url
+    value: "http://localhost:9093"
+    secret: false
+  - key: internal_gateway_secret
+    value: ""
+    secret: true
+  - key: internal_account_id
+    value: ""
+    secret: false
+  - key: legacy_account_id
+    value: ""
+    secret: false
+  - key: chapter_id
+    value: "1"
+    secret: false
+  - key: race_id
+    value: "1"
+    secret: false
+  - key: item_id
+    value: "1"
+    secret: false
+  - key: npc_id
+    value: "1"
+    secret: false
+  - key: quest_id
+    value: "1"
+    secret: false
+  - key: inventory_id
+    value: "1"
+    secret: false

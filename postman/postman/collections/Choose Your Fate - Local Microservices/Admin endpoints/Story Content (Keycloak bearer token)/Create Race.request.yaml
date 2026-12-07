@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{story_url}}/admin/races"
+method: POST
+headers:
+  "X-API-VERSION": "1"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Example race",
+      "startingChapterId": 1
+    }
+order: 11000

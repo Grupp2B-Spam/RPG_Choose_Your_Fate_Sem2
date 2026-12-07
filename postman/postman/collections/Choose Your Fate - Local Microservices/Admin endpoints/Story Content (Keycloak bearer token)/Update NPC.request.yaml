@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{story_url}}/admin/npcs/{{npc_id}}"
+method: PUT
+headers:
+  "X-API-VERSION": "1"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Example NPC",
+      "raceId": 1
+    }
+order: 20000

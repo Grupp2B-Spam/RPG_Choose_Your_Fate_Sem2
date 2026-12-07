@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{tts_url}}/graphql"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "query": "query { serviceName }"
+    }
+order: 1000

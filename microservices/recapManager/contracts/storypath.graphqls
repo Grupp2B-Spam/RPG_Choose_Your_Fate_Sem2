@@ -8,8 +8,8 @@ type Query {
 
 type JourneyPage {
   characterId: Int!
-  "Owning AccountManager ID, required even for an empty journey."
-  accountId: String!
+  "Owning Keycloak subject, required even for an empty journey."
+  ownerSubject: String!
   snapshotSequence: Long!
   hasMore: Boolean!
   choices: [JourneyChoice!]!

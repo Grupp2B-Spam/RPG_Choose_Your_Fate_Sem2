@@ -12,6 +12,7 @@ import dk.ek.gruppe2.chooseyourfate.model.Item;
 import dk.ek.gruppe2.chooseyourfate.repository.InventoryHasItemRepository;
 import dk.ek.gruppe2.chooseyourfate.repository.InventoryRepository;
 import dk.ek.gruppe2.chooseyourfate.repository.ProcessedOperationRepository;
+import dk.ek.gruppe2.chooseyourfate.security.GatewayIdentity;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -35,22 +36,26 @@ public class InventoryService {
     }
 
     public InventoryResponseDTO getInventoryByCharacterId(Integer characterId) {
-        Inventory inventory = inventoryRepository.findByCharacter_Id(characterId);
-        if(inventory == null) {
-            throw new ResourceNotFoundException("Inventory with character id " + characterId + " not found");
-        }
+        Inventory inventory = getInventoryEntityByCharacterId(characterId);
         return toInventoryResponseDTO(inventory);
     }
 
     public Inventory getInventoryEntityByCharacterId(Integer characterId) {
-        return inventoryRepository.findByCharacter_Id(characterId);
+        return inventoryRepository
+                .findByCharacter_IdAndCharacter_OwnerSubject(
+                        characterId, GatewayIdentity.subject())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Inventory not found with character id: " + characterId));
     }
 
     @Transactional
     public void removeItem(Integer inventoryId, Integer itemId) {
+        getOwnedInventoryEntity(inventoryId);
+
         InventoryHasItem existing = inventoryHasItemRepository
                 .findById(new InventoryHasItemId(itemId, inventoryId))
-                .orElseThrow(() -> new ResourceNotFoundException("Item not found in inventory"));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Item not found in inventory"));
 
         if (existing.getAmount() > 1) {
             existing.setAmount(existing.getAmount() - 1);
@@ -58,33 +63,45 @@ public class InventoryService {
         } else if (existing.getAmount() == 1) {
             inventoryHasItemRepository.delete(existing);
         } else {
-            throw new ResourceNotFoundException("Item exists in inventory but amount is less than 1");
+            throw new ResourceNotFoundException(
+                    "Item exists in inventory but amount is less than 1");
         }
     }
 
     @Transactional
-    public InventoryResponseDTO addItemToInventory(Integer inventoryId, Integer itemId, String operationId) {
-        Inventory inventory = inventoryRepository.findById(inventoryId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    public InventoryResponseDTO addItemToInventory(
+            Integer inventoryId, Integer itemId, String operationId) {
+
+        Inventory inventory = getOwnedInventoryEntity(inventoryId);
+
         if (processedOperationRepository.claimOperation(operationId) == 0) {
             return toInventoryResponseDTO(inventory);
         }
+
         Item item = itemService.getItemEntity(itemId);
+
         if (item.getStatus() == DefinitionStatus.RETIRED) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Retired items cannot be added to inventories"
             );
         }
-        if (inventoryHasItemRepository.existsByInventoryIdAndItemId(inventoryId, itemId)) {
+
+        if (inventoryHasItemRepository.existsByInventoryIdAndItemId(
+                inventoryId, itemId)) {
+
             InventoryHasItem existing = inventoryHasItemRepository
                     .findById(new InventoryHasItemId(itemId, inventoryId))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND));
+
             existing.setAmount(existing.getAmount() + 1);
             inventoryHasItemRepository.save(existing);
         } else {
-            inventoryHasItemRepository.save(new InventoryHasItem(item, inventory, 1));
+            inventoryHasItemRepository.save(
+                    new InventoryHasItem(item, inventory, 1));
         }
+
         return toInventoryResponseDTO(inventory);
     }
 
@@ -100,10 +117,22 @@ public class InventoryService {
         return response;
     }
 
+    public Inventory getOwnedInventoryEntity(Integer inventoryId) {
+        return inventoryRepository
+                .findByIdAndCharacter_OwnerSubject(
+                        inventoryId, GatewayIdentity.subject())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Inventory not found with id: " + inventoryId));
+    }
+
 
     public void validateItemInInventory(Integer inventoryId, Integer itemId) {
-        if (!inventoryHasItemRepository.existsByInventoryIdAndItemId(inventoryId, itemId)) {
-            throw new ResourceNotFoundException("Item not found in inventory");
+        getOwnedInventoryEntity(inventoryId);
+
+        if (!inventoryHasItemRepository.existsByInventoryIdAndItemId(
+                inventoryId, itemId)) {
+            throw new ResourceNotFoundException(
+                    "Item not found in inventory");
         }
     }
 }

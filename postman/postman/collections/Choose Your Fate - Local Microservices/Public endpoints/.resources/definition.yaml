@@ -1,0 +1,3 @@
+$kind: collection
+description: "Player-facing and health endpoints; authentication varies by service."
+order: 1000

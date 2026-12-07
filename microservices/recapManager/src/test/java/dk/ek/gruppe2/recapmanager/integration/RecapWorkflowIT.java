@@ -44,10 +44,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Real HTTP -> services -> registered tools -> database/outbox; only external boundaries are substitutes. */
 @SpringJUnitWebConfig(RecapWorkflowIT.Config.class)
 @TestPropertySource(properties = {
-        "app.security.internal-secret=test-internal-secret"})
+        "app.security.issuer=https://test.invalid"})
 class RecapWorkflowIT {
     private static final String BODY = "{\"characterId\":1,\"requestType\":\"PATH_SUMMARY\",\"audio\":true}";
     @Autowired WebApplicationContext context;
+    @MockitoBean org.springframework.security.oauth2.jwt.JwtDecoder decoder;
     @Autowired CharacterPathService storage;
     @Autowired CharacterPathRepository paths;
     @Autowired RecapOutboxRepository outbox;
@@ -61,6 +62,8 @@ class RecapWorkflowIT {
     private MockMvc mvc;
 
     @BeforeEach void setup() {
+        when(decoder.decode("test-token")).thenReturn(dk.ek.gruppe2.recapmanager.support.KeycloakTestTokens.authentication("42", "USER").getToken());
+
         outbox.deleteAll();
         paths.deleteAll();
         model.calls = 0;
@@ -118,10 +121,10 @@ class RecapWorkflowIT {
         ownership.saveAndFlush(new dk.ek.gruppe2.recapmanager.model.CharacterOwnership(1,"42"));
         when(history.fetchAfter(1,1)).thenReturn(new JourneyHistory(1,"43",List.of()));
         mvc.perform(post("/choose-your-fate/ai/ask").header("X-API-VERSION", "2")
-                .header("X-Gateway-Secret", "test-internal-secret").header("X-Account-Manager-Id", "42")
+                .header("Authorization", "Bearer test-token")
                 .header("X-Account-Roles", "ADMIN").contentType("application/json").content(BODY))
                 .andExpect(status().isForbidden());
-        assertThat(ownership.findById(1).orElseThrow().getAccountId()).isEqualTo("42");
+        assertThat(ownership.findById(1).orElseThrow().getOwnerSubject()).isEqualTo("42");
         assertThat(model.calls).isZero();
         verifyNoInteractions(speech);
         assertThat(storage.load(1,AiRequestType.PATH_SUMMARY).summary()).isEqualTo("Private journey");
@@ -149,9 +152,8 @@ class RecapWorkflowIT {
 
     private void request(int status) throws Exception {
         var result = mvc.perform(post("/choose-your-fate/ai/ask").header("X-API-VERSION", "2")
-                .header("X-Account-Manager-Id", "42")
-                .contentType("application/json").content(BODY)
-                 .header("X-Gateway-Secret", "test-internal-secret"))
+                .header("Authorization", "Bearer test-token")
+                .contentType("application/json").content(BODY))
                 .andExpect(status().is(status));
         if (status == 200) result.andExpect(jsonPath("$.response").value("Updated journey"))
                 .andExpect(jsonPath("$.audioStatus").value("READY"))
@@ -183,7 +185,7 @@ class RecapWorkflowIT {
     @Configuration
     @EnableWebMvc
     @EnableWebSecurity
-    @Import({RecapOutboxTransactionIT.Config.class, SecurityConfig.class, ApiVersionConfig.class, RecapExceptionHandler.class})
+    @Import({RecapOutboxTransactionIT.Config.class, SecurityConfig.class, KeycloakConfiguration.class, ApiVersionConfig.class, RecapExceptionHandler.class})
     static class Config {
         @Bean WorkflowModel model() { return new WorkflowModel(); }
         @Bean CharacterAccessChecker characterAccessChecker(CharacterOwnershipRepository repository) { return new LocalCharacterAccessChecker(repository); }
