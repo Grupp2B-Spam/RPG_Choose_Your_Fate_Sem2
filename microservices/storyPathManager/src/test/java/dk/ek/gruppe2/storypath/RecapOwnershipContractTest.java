@@ -84,7 +84,11 @@ class RecapOwnershipContractTest {
     @BeforeEach
     void prepareDatabase() {
         // Test dialect schema only. Production MySQL migrations remain unchanged.
-        db.sql("CREATE TABLE IF NOT EXISTS character_journey (character_id VARCHAR(255) PRIMARY KEY, last_sequence BIGINT DEFAULT 0)").update();
+        db.sql("""
+                CREATE TABLE IF NOT EXISTS character_journey (
+                    character_id VARCHAR(255) PRIMARY KEY, last_sequence BIGINT DEFAULT 0,
+                    deletion_state VARCHAR(16) DEFAULT 'ACTIVE' NOT NULL, deletion_saga_id VARCHAR(36))
+                """).update();
         db.sql("CREATE TABLE IF NOT EXISTS character_owner (character_id VARCHAR(255) PRIMARY KEY, issuer VARCHAR(1024), subject VARCHAR(255), account_id BIGINT)").update();
         db.sql("""
                 CREATE TABLE IF NOT EXISTS player_choice (
