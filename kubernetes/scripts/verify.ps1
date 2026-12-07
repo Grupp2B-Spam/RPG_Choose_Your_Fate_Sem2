@@ -916,7 +916,7 @@ if (-not $health.Reached) {
         }
     }
 
-    $wanted = @('cyf-gateway', 'cyf-messaging', 'cyf-logs')
+    $wanted = @('cyf-gateway', 'cyf-messaging', 'cyf-logs', 'cyf-timing')
     $found  = @()
     $search = Invoke-Http -Uri "$Grafana/api/search?type=dash-db" -Headers $auth
     if ($search.Reached -and $search.StatusCode -eq 200) {

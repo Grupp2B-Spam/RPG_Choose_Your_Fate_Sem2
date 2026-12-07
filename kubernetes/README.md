@@ -1641,10 +1641,11 @@ monitoring/grafana/
     gateway.json         what came in through ingress-nginx
     messaging.json       RabbitMQ per queue, and what the autoscaler acts on
     logs.json            pod logs, rates and the lines themselves
+    timing.json          how long one service takes to answer
 ```
 
-They land in a **Choose Your Fate** folder. Every panel on all three was
-checked against this cluster on 7 December: 26 of 26 returned data.
+They land in a **Choose Your Fate** folder. Every panel on all four was
+checked against this cluster on 7 December: 36 of 36 returned data.
 
 ### How Grafana reaches Prometheus
 
@@ -1672,6 +1673,30 @@ picture of the same number, not the number itself.
 
 **logs** — lines per second by app, stdout against stderr, an error count, and
 two log panels: errors and exceptions, and everything newest-first.
+
+**timing** — average, p50, p95 and p99 for one service, picked at the top of
+the page. Average is `rate(..._sum) / rate(..._count)`, which is an average
+rather than a percentile; both are there because they answer different
+questions. Measured under load on 7 December, `scene-manager` averaged 6.6ms
+with a p95 of 17.1ms at 45 requests a second.
+
+The service list is a fixed list rather than a query, on purpose: a query
+variable only offers services that have already been called, so the one you
+most want to look at -- because it is not answering -- would be missing.
+
+Two things worth knowing before quoting a number off it, both written on the
+dashboard itself. It measures at the gateway, so it cannot separate a service
+that is slow from one waiting on something else. And **recap-manager generates
+no recaps in this cluster**: `AI_ENABLED=false` because there is no Ollama, and
+`STORYPATH_GRAPHQL_URL` points at a service that is not deployed. The timing
+shown for it is the timing of a refusal. The **Answered 2xx** panel is next to
+the timing panels so that is visible rather than assumed.
+
+Timing inside a service needs the service to measure itself --
+`spring-boot-starter-actuator` plus `micrometer-registry-prometheus` and a
+timer around the work. One of six services has Actuator, none has Micrometer,
+and `recapManager` is mostly Sekionn's, so that is a change for its owner
+rather than one to make from here.
 
 ### The one change this needed in the cluster
 
