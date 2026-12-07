@@ -4,9 +4,10 @@
 # the environment without touching its source. The probes are the remaining gap
 # -- see the comment on them.
 #
-# StoryPathManager still does not exist. The mock the service used to ship was
-# removed in the merge on 4 December, so there is no longer a stand-in: recap
-# generation that needs story paths fails at call time in this cluster.
+# StoryPathManager exists now -- pull request #39 merged it to main on
+# 7 December -- and kubernetes/storypath-manager/ deploys it. The call still
+# does not succeed, for a reason that is no longer about a missing service:
+# see the comment on STORYPATH_GRAPHQL_URL.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -61,33 +62,29 @@ spec:
             - name: AI_ENABLED
               value: "false"
 
-            # Rewritten after the merge on 4 December. Everything this block used
-            # to hold -- JWT_PUBLIC_KEY_LOCATION, JWT_ISSUER, JWT_AUDIENCE,
-            # JWT_MODE=pem, APP_SECURITY_JWT_PUBLIC_KEY_LOCATION, KEYCLOAK_* --
-            # is gone from the service. main's application.properties now defines
-            # exactly one security property: app.security.internal-secret.
+            # The realignment this block used to predict has landed. The
+            # service's own decision record dates it 4 December -- "Keycloak
+            # resource-server authentication ... supersedes the shared internal
+            # credential/identity-header setup" -- and application.properties
+            # agrees: app.security.internal-secret is gone, and the service now
+            # reads KEYCLOAK_ISSUER_URI, KEYCLOAK_JWK_SET_URI and
+            # KEYCLOAK_AUDIENCE, exactly as storycontent-manager does.
             #
-            # The service no longer reads a bearer token at all. A caller is
-            # authenticated by two headers: X-Gateway-Secret, compared whole
-            # against this value, and X-Account-Manager-Id for who the caller is.
-            # An empty secret means nobody can authenticate, so this is required.
+            # So INTERNAL_GATEWAY_SECRET is set no longer: nothing in the
+            # service reads it. It was still here on 7 December because the
+            # image running in this cluster predates the change, which is the
+            # quiet kind of drift -- the cluster kept working, and the first
+            # rebuild would have started answering 401 to everything with a
+            # manifest that looked deliberate.
             #
-            # Temporary, and known to be. The service's owner is aligning it
-            # onto the same validation StoryContentManager does -- a Keycloak
-            # bearer token checked as an OAuth2 resource server -- which is the
-            # system's single identity model. This header pair is what the code
-            # on main reads today, so it is what the manifest sets.
-            #
-            # When that lands, this block is replaced by the KEYCLOAK_ISSUER_URI
-            # and KEYCLOAK_JWK_SET_URI pair that storycontent-manager already
-            # carries, and INTERNAL_GATEWAY_SECRET narrows to what it is for:
-            # service-to-service calls with no user behind them. Not a change
-            # to make from this tree.
-            - name: INTERNAL_GATEWAY_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: internal-gateway-credentials
-                  key: gateway-secret
+            # An empty issuer means no token can be validated, so all three are
+            # required rather than optional.
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate/protocol/openid-connect/certs
+            - name: KEYCLOAK_AUDIENCE
+              value: choose-your-fate-api
 
             # The speech client. SPEECH_MODE, SPEECH_GRPC_TARGET and
             # SPEECH_GRPC_PLAINTEXT are gone with the same merge: main deleted
@@ -97,13 +94,21 @@ spec:
             - name: SPEECH_GRAPHQL_URL
               value: http://text-to-speech-manager:9093/graphql
 
-            # Same change for StoryPath, and here it costs something:
-            # STORYPATH_MODE=mock went with it, and no StoryPathManager exists --
-            # not in this cluster and not in the repository. The property is
-            # @NotBlank, so it has to hold something; this name resolves to
-            # nothing, which turns a missing service into a call-time failure
-            # instead of a startup failure. Recap generation that needs story
-            # paths does not work in this cluster.
+            # StoryPathManager is deployed now, and this name resolves. The
+            # port is 9091 because this line already said so while the service
+            # was only a name; kubernetes/storypath-manager/service.yaml
+            # publishes it there and maps it onto the container's 8080.
+            #
+            # The call still fails, and the reason is a disagreement between
+            # two services rather than anything this manifest can set.
+            # RecapManager forwards the player's Keycloak token unchanged --
+            # its 4 December decision says so, and its connection test asserts
+            # that no X-Account-Manager-Id is sent. StoryPathManager's
+            # getChoicesAfter requires exactly that header together with
+            # X-Gateway-Secret, and refuses any request that also carries an
+            # Authorization header. Whichever side moves, both owners have to
+            # agree first, so nothing here is changed to paper over it. The
+            # README writes it up for the group.
             - name: STORYPATH_GRAPHQL_URL
               value: http://storypath-manager:9091/graphql
             # Added when main brought in the recap event publisher.

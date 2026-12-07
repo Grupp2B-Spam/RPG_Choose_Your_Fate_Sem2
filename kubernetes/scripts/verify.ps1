@@ -21,6 +21,7 @@
         9  Grafana              both datasources answer, the dashboards are
                                 provisioned, and the pod and queue metrics that
                                 feed them are actually there
+       10  StoryPathManager     it is running and refuses an anonymous caller
 
     Check 4 stops the broker for about a minute and then puts it back. It is the
     only one that proves the probes are wired to anything, which is why it is on
@@ -286,6 +287,20 @@ if (-not $exchanges) {
         Write-Info 'Harmless, but it makes the topology read as though two schemes were live.'
         Write-Info 'rabbitmqctl has no delete_exchange; the management CLI in the image does:'
         Write-Info '  kubectl exec -n choose-your-fate deploy/rabbitmq -- rabbitmqadmin -u <user> -p <pass> delete exchange name=game.events'
+    }
+
+    # StoryPathManager declares its own queue, its dead-letter companion and
+    # this binding at startup, so the binding existing is also evidence that the
+    # service got far enough to talk to the broker. Nothing in this repository
+    # creates it.
+    $storyPathBound = $bindings | Where-Object { $_ -match 'scenemanager\.events' -and $_ -match 'storypathmanager' }
+    if ($storyPathBound) {
+        Write-Pass 'storypathmanager.history is bound to scenemanager.events -- StoryPathManager is listening for choices'
+        Write-Info ($storyPathBound -join '; ')
+    } else {
+        Write-Fail 'storypathmanager.history is not bound to scenemanager.events'
+        Write-Info 'Either StoryPathManager is not running, or it never reached the broker.'
+        Write-Info "  kubectl -n $Namespace logs deploy/storypath-manager"
     }
 
     $sceneQueue = $queues | Where-Object { $_ -match 'scene' }
@@ -883,8 +898,22 @@ Write-Check '9. Grafana has its datasources and dashboards'
 $auth = @{ Authorization = 'Basic ' + [Convert]::ToBase64String(
               [Text.Encoding]::ASCII.GetBytes('admin:admin')) }
 
+# Something answering is not the same as Grafana answering. Port 3000 is popular
+# -- open-webui holds it on at least one machine in this group -- and the old
+# version of this check read "it answered" as "Grafana is up", then threw a wall
+# of ConvertFrom-Json errors when the body turned out to be a web page. Asking
+# /api/health for Grafana's own fields tells the two apart.
 $health = Invoke-Http "$Grafana/api/health"
-if (-not $health.Reached) {
+$isGrafana = $false
+if ($health.Reached) {
+    try { $isGrafana = [bool]((ConvertFrom-Json $health.Body).database) } catch { $isGrafana = $false }
+}
+if ($health.Reached -and -not $isGrafana) {
+    Write-Flag "Something is answering on $Grafana, but it is not Grafana, so this check is skipped"
+    Write-Info 'Whatever holds that port, Grafana is published somewhere else. Tell this'
+    Write-Info 'check where:'
+    Write-Info '  .\kubernetes\scripts\verify.ps1 -Grafana http://localhost:3001'
+} elseif (-not $health.Reached) {
     Write-Flag "Grafana is not answering on $Grafana, so this check is skipped"
     Write-Info 'It runs in docker compose, not in the cluster:'
     Write-Info '  docker compose -f monitoring/monitoring-compose.yml up -d'
@@ -964,6 +993,46 @@ if (-not $health.Reached) {
         }
     }
 }
+
+# ===========================================================================
+# 10. StoryPathManager
+# ===========================================================================
+# It joined the cluster on 7 December. Two things are worth asserting: that it
+# is running at all, and that it refuses an anonymous caller -- because every
+# query it serves is behind a credential, and a service that answered one
+# without a token would be the interesting failure.
+Write-Check '10. StoryPathManager answers, and only to a credential'
+
+$storyPathReady = kubectl get deployment storypath-manager -n $Namespace -o jsonpath='{.status.readyReplicas}' 2>$null
+if ($storyPathReady -and [int]$storyPathReady -ge 1) {
+    Write-Pass "storypath-manager has $storyPathReady ready replica(s)"
+} else {
+    Write-Fail 'storypath-manager is not ready'
+    Write-Info "  kubectl -n $Namespace describe deploy storypath-manager"
+}
+
+# Through the NodePort rather than the ClusterIP, so this runs from the machine
+# without a port-forward. The service is ClusterIP for real callers.
+$storyPath = Invoke-Http -Uri 'http://localhost:30091/graphql' -Method GET
+if (-not $storyPath.Reached) {
+    Write-Fail 'nothing answered on localhost:30091'
+    Write-Info 'That is storypath-manager-nodeport, a debugging door. Deleting it breaks'
+    Write-Info 'this check and nothing else.'
+} elseif ($storyPath.StatusCode -eq 401) {
+    Write-Pass 'an anonymous GraphQL request is refused with 401'
+} else {
+    Write-Fail "an anonymous GraphQL request got $($storyPath.StatusCode), expected 401"
+    Write-Info 'SecurityConfig ends in anyRequest().authenticated(). Anything other than'
+    Write-Info '401 means either the filter chain changed or STORYPATH_JWT_ISSUER is unset.'
+}
+
+# Not a failure of this cluster, and deliberately not written as one. Both
+# services are somebody else's; the manifests carry the same note.
+Write-Flag 'recap-manager cannot read story paths yet, and no setting here fixes it.'
+Write-Info 'RecapManager forwards the player Keycloak token (its 4 December decision, and'
+Write-Info 'its connection test asserts no X-Account-Manager-Id is sent). StoryPathManager'
+Write-Info 'getChoicesAfter requires X-Gateway-Secret plus X-Account-Manager-Id and refuses'
+Write-Info 'any request that also carries Authorization. The two owners have to agree.'
 
 # ===========================================================================
 Write-Host ''

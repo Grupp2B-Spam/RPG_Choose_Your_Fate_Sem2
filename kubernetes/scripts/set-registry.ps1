@@ -56,6 +56,7 @@ $Services = @(
     @{ Directory = 'character-manager';      ImageName = 'character-manager' },
     @{ Directory = 'scene-manager';          ImageName = 'scene-manager' },
     @{ Directory = 'scene-indexer';          ImageName = 'scene-indexer' },
+    @{ Directory = 'storypath-manager';      ImageName = 'storypath-manager' },
     @{ Directory = 'text-to-speech-manager'; ImageName = 'tts-manager' },
     @{ Directory = 'tts-audio-store';        ImageName = 'tts-audio-store' },
     @{ Directory = 'keycloak';               ImageName = 'keycloak' }

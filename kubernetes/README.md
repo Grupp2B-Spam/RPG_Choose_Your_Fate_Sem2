@@ -225,7 +225,7 @@ kubectl delete namespace kubernetes-dashboard; kubectl delete clusterrolebinding
 | Sign in | <http://localhost/oauth2/authorization/keycloak> |
 | Keycloak | <http://localhost/auth> -- admin console at <http://localhost/auth/admin> |
 | RabbitMQ management UI | <http://localhost:31672> |
-| Service NodePorts | 30081 storycontent, 30090 recap, 30080 scene, 30092 account, 30010 character |
+| Service NodePorts | 30081 storycontent, 30090 recap, 30091 storypath, 30080 scene, 30092 account, 30010 character |
 
 The NodePorts are **debugging doors, not the way in**. When a request through
 the gateway fails, hitting the service directly says whether the fault is in the
@@ -597,10 +597,12 @@ kubernetes/
   account-manager/       }  deployment.yaml, service.yaml, nodeport.yaml
   character-manager/     }
   scene-manager/         }
+  storypath-manager/     }
   scene-indexer/         deployment only -- nothing calls a projector
   story-content-vault/   }
   recap-vault/           }  one folder per database:
   character-vault/       }  deployment, service, persistentvolume
+  storypath-vault/       }
   scene-read-model/      }
   ingress/               the two route groups
   prometheus/            the autoscaler's metrics input, not group monitoring
@@ -1764,6 +1766,47 @@ that case, so the old entry is removed and rebuilt on the same startup.
 
 ---
 
+## StoryPathManager, and the two things it needed
+
+It arrived on main on 7 December and went into the cluster the same day. Most of
+it was ordinary -- a Deployment, a Service, a database, the same shapes as every
+other service here. Two things were not.
+
+**Its database is the first vault with no init ConfigMap.** Every other service
+here hands this cluster a schema file, which `setup.ps1` turns into a ConfigMap
+that MySQL runs once. StoryPathManager owns its schema through Flyway instead,
+in `src/main/resources/db/migration/`, so the vault only has to make an empty
+database and a user exist. Copying the tables into a ConfigMap would have given
+them two owners that drift apart on the first migration nobody copied.
+
+It also connects as `storypath` rather than as root, like AccountManager and
+TextToSpeechManager and unlike the older three, so `storypath-vault-credentials`
+holds two passwords.
+
+**Its audience default is wrong for this system, and silently so.** The service
+defaults `STORYPATH_JWT_AUDIENCE` to `storypathmanager`. No token in this
+cluster carries that: the realm issues `choose-your-fate-api`, which is what
+StoryContentManager and RecapManager both check. Left at the default, every
+valid bearer token is rejected as `invalid_token`, and nothing in the log says
+the word audience. The manifest sets it explicitly and says why.
+
+Nothing had to be done about RabbitMQ. The service declares its own queue, its
+dead-letter companion and the binding to `scenemanager.events` when it starts,
+so the broker's topology follows the service rather than this repository. Check
+3 asserts the binding exists, which doubles as evidence that the service got as
+far as the broker.
+
+### What it does not do yet
+
+`getChoicesAfter`, the query RecapManager calls, cannot be called by
+RecapManager -- see **Known gaps**. The player-facing `storyPath` query is
+reachable with a Keycloak token, but returns nothing until someone inserts a
+row binding the character to its owner, by hand, in `character_owner`. The
+service's own README has the SQL. That is the design, not an omission: the
+service will not infer who owns a character.
+
+---
+
 ## Known gaps
 
 - **The public routes carry no identity at all, and routing cannot fix it.**
@@ -1830,13 +1873,26 @@ that case, so the old entry is removed and rebuilt on the same startup.
   anywhere, including in Lens and the Dashboard. See above for why and how.
 - **`scene-indexer` has no probes.** No listening port to probe. See above.
 - **Four of five services have TCP probes only.** No Actuator. See above.
-- **StoryPathManager does not exist, and the mock that stood in for it is
-  gone.** `recap-manager` ran with `STORYPATH_MODE=mock` and produced
-  placeholder recaps. The merge on 4 December replaced the gRPC client with a
-  GraphQL one and dropped the mode switch, so there is now only a URL. It
-  points at a Service that does not exist, which turns a missing service into a
-  call-time failure instead of a startup failure. Recap generation that needs
-  story paths does not work here at all.
+- **RecapManager and StoryPathManager do not agree on how to authenticate each
+  other.** StoryPathManager exists now -- it merged to main on 7 December and
+  `storypath-manager/` deploys it -- so the old gap, a URL pointing at nothing,
+  is closed. What replaced it is narrower and not something this cluster can
+  configure away.
+
+  RecapManager forwards the player's Keycloak bearer token unchanged. That is a
+  decision its owner wrote down on 4 December, and its connection test asserts
+  it: the request carries `Authorization` and no `X-Account-Manager-Id`.
+  StoryPathManager's `getChoicesAfter` requires `X-Gateway-Secret` together with
+  `X-Account-Manager-Id`, and its filter returns 401 for any request that also
+  carries an `Authorization` header. Each side is internally consistent and the
+  two cannot talk.
+
+  Nothing here is set to paper over it, because no environment variable can:
+  one of the two services has to change, and both belong to someone else. Check
+  10 in `verify.ps1` states it on every run so it does not get forgotten.
+
+  Recap generation is still blocked for a second, separate reason as well:
+  `AI_ENABLED=false`, because there is no Ollama in this cluster.
 - **No frontend is deployed.** This is what is left of the largest gap, and
   the gap itself is closed: Keycloak went in on 4 December and the nginx BFF on
   5 December, so a browser can now sign in at

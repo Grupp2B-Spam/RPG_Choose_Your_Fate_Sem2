@@ -201,6 +201,10 @@ $Services = @(
     @{ Name = 'character-manager';    Path = 'microservices\character-manager-service'; NeedsJar = $true  },
     @{ Name = 'scene-manager';        Path = 'microservices\Scenes\scene-manager';      NeedsJar = $false },
     @{ Name = 'scene-indexer';        Path = 'microservices\Scenes\scene-indexer';      NeedsJar = $false },
+    # Directory name is camelCase where everything around it is not. That is
+    # what the service ships as on main, and renaming a classmate's directory
+    # to make a table tidier is not worth the merge conflict.
+    @{ Name = 'storypath-manager';    Path = 'microservices\storyPathManager';         NeedsJar = $false },
     # ImageName differs from Name here, and only here. The group's CI publishes
     # this service as "tts-manager" -- .github/workflows/tts-manager.yml passes
     # service-name: tts-manager to the shared publisher -- while the Deployment,
@@ -568,8 +572,8 @@ Write-Step 'Waiting for rollouts'
 # gateway comes last because it fronts the others. It is stock nginx with a
 # ConfigMap, so it is not in the build table above -- there is no image to
 # make -- but it still has to be up before verify.ps1 tests the admin route.
-$infrastructure = @('rabbitmq', 'story-content-vault', 'recap-vault', 'character-vault', 'scene-read-model', 'keycloak')
-$applications   = @('storycontent-manager', 'recap-manager', 'account-manager', 'character-manager', 'scene-manager', 'scene-indexer', 'gateway')
+$infrastructure = @('rabbitmq', 'story-content-vault', 'recap-vault', 'character-vault', 'storypath-vault', 'scene-read-model', 'keycloak')
+$applications   = @('storycontent-manager', 'recap-manager', 'account-manager', 'character-manager', 'scene-manager', 'scene-indexer', 'storypath-manager', 'gateway')
 $failed = @()
 
 foreach ($deployment in ($infrastructure + $applications)) {

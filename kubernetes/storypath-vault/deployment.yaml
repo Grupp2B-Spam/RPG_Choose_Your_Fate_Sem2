@@ -1,0 +1,101 @@
+# The database StoryPathManager owns.
+#
+# Unlike the other vaults there is no init ConfigMap. StoryPathManager runs
+# Flyway against its own migrations in src/main/resources/db/migration, so the
+# schema belongs to the service and copying it here would be a second owner for
+# the same tables. MYSQL_DATABASE only has to make the empty database exist.
+#
+# MYSQL_USER creates the account the service connects as. It is not root: the
+# service's application.yml defaults to a "storypath" user, its compose file
+# runs it that way, and a vault whose only account is root makes every service
+# that touches it an administrator of it.
+#
+# MySQL creates the database and the user only when the data directory is empty.
+# Changing either here does not rewrite an existing volume; the README says how
+# to reset one.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storypath-vault
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: storypath-vault
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  strategy:
+    # ReadWriteOnce storage: the old pod has to release the data directory before
+    # the new one can mount it, so a rolling update would wait for itself.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: storypath-vault
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: storypath-vault
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: mysql
+          image: mysql:9.5.0
+          args:
+            # The service's own compose file caps the buffer pool at 64M. Six
+            # databases on one laptop is the reason; the default would reserve
+            # 128M per server before a single row is read.
+            - --innodb-buffer-pool-size=64M
+          ports:
+            - name: mysql
+              containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: storypath
+            - name: MYSQL_USER
+              value: storypath
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: storypath-vault-credentials
+                  key: app-password
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: storypath-vault-credentials
+                  key: root-password
+          # The server answers "mysqladmin ping" before it has finished recovery,
+          # so the startupProbe absorbs the first start and the other two stay
+          # strict. Readiness runs a real query; liveness only pings.
+          startupProbe:
+            exec:
+              command: ["sh", "-c", 'mysqladmin ping -h 127.0.0.1 -u root -p"$MYSQL_ROOT_PASSWORD"']
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", 'mysqladmin ping -h 127.0.0.1 -u root -p"$MYSQL_ROOT_PASSWORD"']
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", 'mysql -h 127.0.0.1 -u root -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1" > /dev/null']
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              memory: 768Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: storypath-vault-data

@@ -390,6 +390,20 @@ if (Test-SecretExists 'account-vault-credentials') {
     Write-Ok 'account-vault-credentials'
 }
 
+# StoryPathManager arrived with main on 7 December and brought a database with
+# it. Like AccountManager it connects under its own name rather than as root --
+# "storypath", set in the service's application.yml -- so this vault needs an
+# application password as well as a root one.
+if (Test-SecretExists 'storypath-vault-credentials') {
+    Write-Kept 'storypath-vault-credentials already exists'
+} else {
+    Invoke-Kubectl @('create', 'secret', 'generic', 'storypath-vault-credentials',
+        '-n', $Namespace,
+        "--from-literal=root-password=$(New-RandomPassword)",
+        "--from-literal=app-password=$(New-RandomPassword)") 'creating storypath-vault-credentials'
+    Write-Ok 'storypath-vault-credentials'
+}
+
 # Keycloak's own administrator. This is the account that opens the admin
 # console at /auth/admin -- not a realm user, and not something any service
 # authenticates with. Generated rather than defaulted so there is no published

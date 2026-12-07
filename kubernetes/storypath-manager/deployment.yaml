@@ -1,0 +1,159 @@
+# StoryPathManager -- the record of what a player actually chose.
+#
+# It joins the cluster on 7 December, when pull request #39 merged it to main.
+# Until then recap-manager pointed at a name that resolved to nothing, on
+# purpose, so a missing service failed at call time rather than at startup.
+#
+# Two ways in, and they authenticate differently. The service's own README and
+# SecurityConfig are the source for both:
+#
+#   storyPath(...)        a player reading their own history. Keycloak bearer
+#                         token, validated here as a resource server.
+#   getChoicesAfter(...)  the recap path. Authenticated by a pair of headers,
+#                         X-Gateway-Secret and X-Account-Manager-Id, and
+#                         explicitly refused if an Authorization header is also
+#                         present. See the comment in recap-manager's manifest:
+#                         the two services do not agree about this yet.
+#
+# RabbitMQ needs nothing set up for it. The service declares its own queue, its
+# dead-letter companion and the binding to scene-manager's exchange at startup,
+# so the broker's state follows the service rather than this cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storypath-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: storypath-manager
+    app.kubernetes.io/component: service
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: storypath-manager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: storypath-manager
+        app.kubernetes.io/component: service
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        # Flyway runs before the application context finishes starting, and a
+        # failed migration is a crash loop rather than a retry. Waiting costs a
+        # few seconds; not waiting costs a pod that looks broken.
+        - name: wait-for-storypath-vault
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - until nc -z storypath-vault 3306; do echo "waiting for storypath-vault:3306"; sleep 2; done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+        - name: wait-for-rabbitmq
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - until nc -z rabbitmq 5672; do echo "waiting for rabbitmq:5672"; sleep 2; done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+      containers:
+        - name: storypath-manager
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/storypath-manager:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # The service's compose file caps the heap the same way. Without it
+            # the JVM sizes itself from the node's memory, not the container's
+            # limit, and the kubelet kills it for using what it was told it had.
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=75
+
+            - name: STORYPATH_DB_URL
+              value: jdbc:mysql://storypath-vault:3306/storypath
+            - name: STORYPATH_DB_USER
+              value: storypath
+            - name: STORYPATH_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: storypath-vault-credentials
+                  key: app-password
+
+            - name: STORYPATH_RABBIT_HOST
+              value: rabbitmq
+            - name: STORYPATH_RABBIT_PORT
+              value: "5672"
+            - name: STORYPATH_RABBIT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: username
+            - name: STORYPATH_RABBIT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: password
+            # Named here rather than left to its default so the queue this
+            # service owns is readable from the manifest. It matches the name in
+            # the service's README and in RabbitMQ's management UI.
+            - name: STORYPATH_CHOICE_QUEUE
+              value: storypathmanager.history
+
+            # Keycloak, set exactly as storycontent-manager and recap-manager
+            # set it. The issuer is the address in the token, which is the one
+            # the browser used; the JWKS address is the one a pod can reach.
+            # They differ on purpose and neither can be used for the other.
+            - name: STORYPATH_JWT_ISSUER
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: STORYPATH_JWK_SET_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate/protocol/openid-connect/certs
+            # The service defaults this to "storypathmanager". No token in this
+            # system carries that audience -- the realm issues
+            # choose-your-fate-api -- so left at the default every bearer token
+            # is rejected as invalid_token, with nothing in the log that points
+            # at the audience.
+            - name: STORYPATH_JWT_AUDIENCE
+              value: choose-your-fate-api
+
+            # The credential for the recap path. Same secret the gateway and
+            # recap-manager hold, because it is one shared value by design.
+            - name: INTERNAL_GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: internal-gateway-credentials
+                  key: gateway-secret
+
+            - name: SERVER_SHUTDOWN
+              value: graceful
+            - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+              value: 30s
+          # TCP probes, like every service here except storycontent-manager. The
+          # pom has no spring-boot-starter-actuator, so there is no health
+          # endpoint to ask, and SecurityConfig ends in anyRequest().authenticated(),
+          # so an unauthenticated probe against any path would get 401 and the
+          # pod would never go ready. The README writes this up for the group.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: { cpu: 200m, memory: 384Mi }
+            limits: { memory: 768Mi }
