@@ -26,6 +26,48 @@ is contacted by the migration checks. To run just these scenarios manually:
 
 ## Prepare a live run
 
+### Repeat the local StoryPath client connection check (PowerShell)
+
+Start the required containers from the repository root:
+
+```powershell
+docker compose up --build -d --wait --wait-timeout 180 storypath-manager recap-vault
+```
+
+Use a character already bound to the asserted account in StoryPathManager. The
+local run on 2026-12-07 created character `190007001`, owned by account `42`, with
+two choices. This fixture remains available in that local StoryPath database.
+The following commands reuse the running containers' credentials without printing
+or saving them. Run them from the repository root after startup completes:
+
+```powershell
+$storyContainer = docker compose ps -q storypath-manager
+$recapContainer = docker compose ps -q recap-vault
+$storyEnvironment = (docker inspect $storyContainer | ConvertFrom-Json).Config.Env
+$recapEnvironment = (docker inspect $recapContainer | ConvertFrom-Json).Config.Env
+$env:INTERNAL_GATEWAY_SECRET = ($storyEnvironment | Where-Object { $_ -like 'INTERNAL_GATEWAY_SECRET=*' }) -replace '^INTERNAL_GATEWAY_SECRET=', ''
+$env:MYSQL_PASSWORD = ($recapEnvironment | Where-Object { $_ -like 'MYSQL_ROOT_PASSWORD=*' }) -replace '^MYSQL_ROOT_PASSWORD=', ''
+$env:MYSQL_USERNAME = 'root'
+$env:MYSQL_URI = 'jdbc:mysql://localhost:3307/recap-vault'
+$env:STORYPATH_GRAPHQL_URL = 'http://localhost:8091/graphql'
+$env:LIVE_TEST_ACCOUNT_ID = '42'
+$env:LIVE_TEST_CHARACTER_ID = '190007001'
+
+Push-Location microservices/recapManager
+try {
+    .\mvnw.cmd -B -ntp -Plive-connections '-Dit.test=RecapConnectionsLiveIT#storyPathReturnsTheActualOwnerAndIncrementalHistory' verify
+} finally {
+    Pop-Location
+}
+```
+
+Expected result: `BUILD SUCCESS` and one live test with no failures or errors.
+This check reads the saved Recap checkpoint and calls the real StoryPath endpoint
+using RecapManager's production client. It does not generate a narrative or call
+TTS. Reports are written under `target/live-connection-reports` in RecapManager.
+
+### Full live suite prerequisites
+
 1. Create a private `.local/live-connections.properties` file if using file-based settings.
    This directory is ignored by Git. Fill in actual addresses, credentials and
    bearer credentials; never commit them. Environment variables with the same names
@@ -36,12 +78,15 @@ is contacted by the migration checks. To run just these scenarios manually:
    and `LIVE_TEST_EXPECTED_AUDIO` to that instance's connection settings and expected
    mock response. RecapManager neither builds nor launches TTS and imports none of
    its source files. No ElevenLabs credential is needed. The returned signed MinIO URL
-   must be reachable from the test process. StoryPath is needed only for the two
-   history-dependent scenarios below; it has not been implemented yet.
+    must be reachable from the test process. StoryPath is needed only for the two
+    history-dependent scenarios below; the dedicated StoryPath connection workflow
+    starts it with an isolated database and prepared choices.
 3. Use a dedicated test character and isolated Recap vault. Flyway applies the
    versioned migrations on startup, including the outbox/ownership tables.
-   Existing pre-Flyway vaults are adopted at baseline version 0. The outbox must be empty
-   before starting; no unrelated application instance should use this test vault.
+    Existing pre-Flyway vaults are adopted at baseline version 0. The outbox must be empty
+    before starting; no unrelated application instance should use this test vault. The
+    client-only StoryPath connection check reads its saved checkpoint from the Recap
+    vault, so that database and its initialized `character_path` table are required too.
 4. Put at least one real unprocessed choice in StoryPath for this character before
    **each** run. StoryPath must return its actual Keycloak owner subject on every
    page, including empty responses. Use that subject for `LIVE_TEST_SUBJECT`.
@@ -74,22 +119,17 @@ stores and attempt to remove only their own temporary broker resources. They do
 not purge application queues or roll back distributed work. Timeouts bound waits.
 Never point these tests at production.
 
-## GitHub Actions and the unfinished StoryPath connection
+## GitHub Actions StoryPath connection
 
-[The workflow](../../.github/workflows/recap-tts-connections.yml) runs ordinary
-verification for both services, then starts the real broker, vaults and MinIO from
-their owning Compose definitions. It generates temporary infrastructure and internal
-credentials, requiring no paid provider secrets or production identities. A separate workflow step starts TTS
-using the TTS-owned `SpeechTestHost` runner, then passes only network settings and
-the expected mock response to RecapManager. Recap's tests start their own application.
-Both paid integrations remain mocked.
+[The StoryPath connection workflow](../../.github/workflows/storypath-recap-connection.yml)
+starts StoryPathManager with its real MySQL and RabbitMQ dependencies, seeds an isolated
+character owned by AccountManager `42`, verifies the real GraphQL response, and then runs
+RecapManager's production `GraphQlJourneyHistoryClient` against that service. It uses no
+paid provider or production identity.
 
-As agreed, StoryPathManager is **not launched or replaced**. CI explicitly runs
-only `recapProductionGraphQlClientReceivesCompletedSpeechFromTheRealTtsService` from
-Recap's live class, using the application-wired GraphQL client against the real TTS
-process. It also runs all TTS live scenarios. The StoryPath client/proto remains
-ready for integration. The two history-dependent live tests are not claimed as
-passing; the full profile requires that future real service and prepared choices.
+[The Recap/TTS workflow](../../.github/workflows/recap-tts-connections.yml) remains
+focused on RecapManager's migrations and TTS connection. It does not launch a replacement
+StoryPath service or claim StoryPath-dependent tests as part of that workflow.
 
 To run the same available Recap scenario locally:
 
@@ -101,9 +141,11 @@ To run the same available Recap scenario locally:
 
 `RecapConnectionsLiveIT` covers:
 
-- Real HTTP/GraphQL receivers validate Keycloak bearer signatures, issuer/audience/lifetime and roles. Browser login/session checks are outside these services.
-- The production StoryPath GraphQL client sends authenticated incremental requests
-  and receives the actual character, account and choice data.
+- Real HTTP/GraphQL receivers authenticate internal credentials and the asserted
+  AccountManager ID. Browser login/session checks are outside these services.
+- The dedicated StoryPath connection workflow starts the real provider, sends authenticated
+  incremental requests through RecapManager's production GraphQL client, and receives the
+  actual character, account and choice data.
 - A real HTTP v2 request enters RecapManager, uses mocked Ollama through real
   Spring AI/AiTools, commits the narrative/checkpoint to real MySQL and publishes
   its real persistent `RecapGenerated` event to RabbitMQ.
@@ -129,8 +171,8 @@ RecapManager and TTS.
 
 | Connection touching these services | Coverage or limit |
 | --- | --- |
-| Gateway/frontend -> Recap HTTP | Real Recap HTTP listener, Keycloak token validation and forwarding are exercised. The test acts as the gateway; this checkout has no actual gateway sender to execute. |
-| Recap -> StoryPath GraphQL | Real production client against a required running StoryPath. No StoryPath service implementation exists in this checkout; its owning team must supply it. |
+| Gateway/frontend -> Recap HTTP | Real Recap HTTP listener, internal credential validation and trusted headers are exercised. The test acts as the gateway; this checkout has no actual gateway sender to execute. |
+| Recap -> StoryPath GraphQL | Dedicated workflow starts StoryPathManager, seeds an isolated character, verifies the real GraphQL response, and runs RecapManager's production client against it. |
 | Recap -> TTS GraphQL | Real client/server request and response, cache miss and subsequent reuse. |
 | Recap -> RabbitMQ -> TTS | Actual Recap publication and actual TTS completion observed independently of GraphQL fallback. |
 | Event delivery component -> TTS HTTP | TTS live suite sends authenticated CloudEvents. It proves TTS handling, not that Knative's RabbitMQ source is installed/configured. |

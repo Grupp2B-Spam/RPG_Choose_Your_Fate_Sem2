@@ -8,10 +8,13 @@
 # resolve against that file's directory.
 include:
   - microservices/storycontent-manager/compose.yaml
-  - microservices/recapManager/docker-compose-recap-manager.yml
+  # Use the root network endpoint while keeping Recap Manager's standalone defaults.
+  - path: microservices/recapManager/docker-compose-recap-manager.yml
+    env_file: microservices/storyPathManager/recap-root.defaults.env
   - microservices/textToSpeechManager/compose.yaml
   - microservices/accountManager/compose.yaml
   - microservices/character-manager-service/docker-compose-character-manager.yml
+  - microservices/storyPathManager/compose.yaml
   - microservices/Scenes/compose.yaml
 
 services:
@@ -91,7 +94,8 @@ services:
       - rabbitmq-data:/var/lib/rabbitmq
     hostname: rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # On a fresh volume the probe and broker must use the same cookie owner.
+      test: ["CMD", "su-exec", "rabbitmq", "env", "HOME=/var/lib/rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10

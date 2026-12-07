@@ -1,0 +1,80 @@
+name: storypath-manager CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'microservices/storyPathManager/**'
+      - 'microservices/contracts/storypath-manager.graphqls'
+      - '.github/workflows/storypath-manager.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'microservices/storyPathManager/**'
+      - 'microservices/contracts/storypath-manager.graphqls'
+      - '.github/workflows/storypath-manager.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    name: Test and build StoryPathManager
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: microservices/storyPathManager
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: microservices/storyPathManager/pom.xml
+
+      - name: Verify canonical GraphQL schema
+        shell: bash
+        run: |
+          diff -u \
+            <(grep -v '^#' ../contracts/storypath-manager.graphqls) \
+            <(grep -v '^#' src/main/resources/graphql/story-path.graphqls)
+
+      - name: Build and run tests
+        run: mvn -B clean package
+
+      - name: Build Docker image
+        run: docker build -t storypath-manager:ci .
+
+      - name: Export Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save storypath-manager:ci -o image.tar
+
+      - name: Upload Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: storypath-manager-image
+          path: microservices/storyPathManager/image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Tag and publish StoryPathManager
+    needs: test-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: write
+      packages: write
+
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      service-name: storypath-manager
