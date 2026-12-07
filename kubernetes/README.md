@@ -697,7 +697,7 @@ ever asks GHCR. Kubernetes cannot use local images on kind or minikube, but it
 **can** on Docker Desktop, which is the runtime this group chose:
 
 ```
-Normal  Pulled  kubelet  Container image "ghcr.io/.../storycontent-manager:0.1.0"
+Normal  Pulled  kubelet  Container image "ghcr.io/.../storycontent-manager:1.0.3"
                          already present on machine and can be accessed by the pod
 ```
 
@@ -903,13 +903,46 @@ surface as `ImagePullBackOff`:
    and `set-registry.ps1` both carry the pair explicitly rather than assuming
    the two names are the same. Renaming either side is the group's call.
 
-2. **The manifests pin `:0.1.0` and CI publishes `:1.0.0`.** The shared
-   publisher derives a version from git tags named `<service>/v<version>`,
-   starting at `1.0.0` and bumping the patch on each release, so the pinned tag
-   has never existed in the registry. It does not break anything today --
-   `Local` builds under that name and `Registry` pins a digest instead -- but a
-   manifest naming a tag nobody published is misleading to read. Agreeing a
-   number with the group is the fix.
+2. **Every service is on a different version, and the manifests say which.**
+   Until 7 December all nine pinned `:0.1.0`, a tag nobody had ever published.
+   Nothing broke -- `Local` builds under whatever name the manifest gives, and
+   `Registry` substitutes a digest -- but a plain `kubectl apply -R -f
+   kubernetes` could not pull anything, and the file read as though a version
+   had been chosen.
+
+   The shared publisher derives a version from git tags named
+   `<service>/v<version>`, starting at `1.0.0` and bumping the patch on every
+   release that touches the service. They therefore drift apart, and the tempting
+   assumption -- that they are all on the same number -- is wrong. As of
+   7 December:
+
+   | Image | Version |
+   |---|---|
+   | `recap-manager` | 1.0.6 |
+   | `account-manager` | 1.0.4 |
+   | `tts-manager` | 1.0.4 |
+   | `storycontent-manager` | 1.0.3 |
+   | `character-manager` | 1.0.3 |
+   | `scene-manager` | 1.0.1 |
+   | `scene-indexer` | 1.0.1 |
+   | `storypath-manager` | 1.0.1 |
+
+   `1.0.3` does not exist for `scene-manager`, `scene-indexer` or
+   `storypath-manager`, so pinning one number across the board would be
+   `ImagePullBackOff` on three of them.
+
+   These numbers go stale as soon as somebody merges, and that is tolerable:
+   `deploy.ps1` resolves `:main` to a digest and substitutes it, so the tag in
+   the file is what a bare `kubectl apply` would pull, not what a normal deploy
+   uses. Re-reading them is one command:
+
+   ```powershell
+   git fetch --tags; git tag --list "*/v*" --sort=-version:refname
+   ```
+
+   `tts-audio-store` and `keycloak` keep the tags they have -- `0.1.0` and
+   `26.8.2` -- because neither is published. The second is Keycloak's own
+   version, which is worth keeping as it is.
 
 `deploy.ps1 -Push` still exists for pushing a locally built image up, which
 needs `docker login ghcr.io` first.
