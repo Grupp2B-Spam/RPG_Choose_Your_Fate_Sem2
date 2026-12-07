@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: storypath-manager
+  flyway:
+    sql-migration-prefix: migration_
+  datasource:
+    url: ${STORYPATH_DB_URL:jdbc:mysql://localhost:3311/storypath}
+    username: ${STORYPATH_DB_USER:storypath}
+    password: ${STORYPATH_DB_PASSWORD}
+  rabbitmq:
+    host: ${STORYPATH_RABBIT_HOST:localhost}
+    port: ${STORYPATH_RABBIT_PORT:5672}
+    virtual-host: ${STORYPATH_RABBIT_VHOST:/}
+    username: ${STORYPATH_RABBIT_USER:rabbitmq}
+    password: ${STORYPATH_RABBIT_PASSWORD}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        prefetch: 1
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: 3
+          initial-interval: 500ms
+          multiplier: 2
+          max-interval: 4s
+
+storypath:
+  rabbit:
+    queue: ${STORYPATH_CHOICE_QUEUE:storypathmanager.history}
+  security:
+    gateway-secret: ${INTERNAL_GATEWAY_SECRET:}
+    issuer: ${STORYPATH_JWT_ISSUER:}
+    audience: ${STORYPATH_JWT_AUDIENCE:storypathmanager}
+    jwk-set-uri: ${STORYPATH_JWK_SET_URI:}

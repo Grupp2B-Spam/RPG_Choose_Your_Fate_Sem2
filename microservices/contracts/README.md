@@ -1,4 +1,8 @@
-# Messaging contracts
+# Service contracts
+
+This directory contains the canonical contracts owned by the services. RabbitMQ
+event contracts use AsyncAPI; the StoryPathManager APIs use GraphQL SDL plus the
+behavior document beside it.
 
 Conventions that apply to every service in the system, and the place where each
 service's published events are documented.
@@ -11,6 +15,7 @@ one artifact.
 |---|---|
 | `storycontent-manager.asyncapi.yaml` | StoryContentManager |
 | `scene-manager.asyncapi.yaml` | SceneManager |
+| `storypath-manager.graphqls` | StoryPathManager |
 | *(to be added)* | RecapManager, AccountManager |
 
 ---
