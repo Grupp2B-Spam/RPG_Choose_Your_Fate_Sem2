@@ -1,6 +1,7 @@
 package dk.ek.gruppe2.accountmanager.deletion;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
@@ -69,11 +70,12 @@ class GraphQlParticipant implements DeletionParticipant {
 
         Map<?, ?> response;
         try {
-            response = http.post().uri(endpoint)
+            response = Json.toMap(http.post().uri(endpoint)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.bearer())
+                    .accept(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
-                    .body(Map.class);
+                    .body(String.class));
         } catch (RuntimeException failure) {
             throw new ParticipantException(name + " could not run " + mutation + ": " + failure.getMessage(), failure);
         }

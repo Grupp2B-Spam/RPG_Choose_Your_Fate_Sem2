@@ -43,6 +43,8 @@ class ParticipantAdaptersTest {
     private final List<Call> calls = new ArrayList<>();
     private volatile int status = 200;
     private volatile String reply = "{}";
+    /** Null means the answer arrives with no content type at all, which has happened. */
+    private volatile String contentType = "application/json";
 
     private record Call(String method, String path, String authorization, String body) {}
 
@@ -74,14 +76,20 @@ class ParticipantAdaptersTest {
         String answer;
         int code;
         if (path.endsWith("/protocol/openid-connect/token")) {
-            answer = "{\"access_token\":\"service-token\",\"expires_in\":300}";
+            // Two credentials, told apart by the scope asked for: the admin API needs its
+            // own audience, and the participants must not be handed a token that carries it.
+            String issued = body.contains("scope=" + ServiceTokenSource.ADMIN_API_SCOPE)
+                    ? "admin-token" : "service-token";
+            answer = "{\"access_token\":\"" + issued + "\",\"expires_in\":300}";
             code = 200;
         } else {
             answer = reply;
             code = status;
         }
         byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        if (contentType != null) {
+            exchange.getResponseHeaders().add("Content-Type", contentType);
+        }
         exchange.sendResponseHeaders(code, bytes.length);
         exchange.getResponseBody().write(bytes);
         exchange.close();
@@ -112,6 +120,8 @@ class ParticipantAdaptersTest {
                 .contains("\"characterIds\":[7,9]");
         assertThat(result.characterIds()).containsExactly(7, 9);
         assertThat(result.affectedRows()).isEqualTo(4);
+        // A participant has no use for the admin API, so its token does not reach for it.
+        assertThat(calls.getFirst().body()).doesNotContain("scope=");
     }
 
     @Test
@@ -168,6 +178,23 @@ class ParticipantAdaptersTest {
     }
 
     @Test
+    void ananswerWithNoContentTypeIsStillRead() {
+        // Seen twice in one end-to-end run: the participant did the work and answered JSON,
+        // and the client would not read it because the header did not say so. The step was
+        // recorded as failed while the rows stayed marked.
+        contentType = null;
+        reply = "{\"sagaId\":\"" + SAGA + "\",\"characterIds\":[7],\"affectedRows\":1}";
+        var rest = new RestParticipant(Participant.CHARACTER_MANAGER, http, tokens, baseUri);
+
+        assertThat(rest.mark(command()).characterIds()).containsExactly(7);
+
+        calls.clear();
+        reply = "{\"data\":{\"purgeDeleted\":{\"sagaId\":\"" + SAGA + "\",\"affectedRows\":5,\"characterIds\":[]}}}";
+        var graphQl = new GraphQlParticipant(Participant.STORY_PATH_MANAGER, http, tokens, baseUri);
+        assertThat(graphQl.purge(command()).affectedRows()).isEqualTo(5);
+    }
+
+    @Test
     void theIdentityAdminAddressesTheUserByTheSubjectItAlreadyHas() {
         reply = "";
         var identities = new KeycloakIdentityAdmin(http, tokens, baseUri + "/realms/choose-your-fate");
@@ -177,6 +204,10 @@ class ParticipantAdaptersTest {
         assertThat(disable.method()).isEqualTo("PUT");
         assertThat(disable.path()).isEqualTo("/admin/realms/choose-your-fate/users/" + OWNER);
         assertThat(disable.body()).contains("\"enabled\":false");
+        // Keycloak 26.8 refuses an admin call whose token lacks this scope, with a 401 that
+        // says nothing about scopes and looks like a missing role.
+        assertThat(disable.authorization()).isEqualTo("Bearer admin-token");
+        assertThat(calls.getFirst().body()).contains("scope=" + ServiceTokenSource.ADMIN_API_SCOPE);
 
         calls.clear();
         identities.delete(OWNER);

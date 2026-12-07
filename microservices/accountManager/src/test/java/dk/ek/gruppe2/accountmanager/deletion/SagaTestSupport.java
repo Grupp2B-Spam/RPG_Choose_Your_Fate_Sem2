@@ -146,6 +146,8 @@ class SagaTestSupport {
         final Map<Integer, UUID> locks = new ConcurrentHashMap<>();
         final Set<Integer> rows = new LinkedHashSet<>();
         volatile boolean failMark;
+        /** Marks the rows and then fails: a participant whose answer was lost in transit. */
+        volatile boolean loseMarkResponse;
         volatile boolean failUnmark;
         volatile boolean failPurge;
 
@@ -167,6 +169,9 @@ class SagaTestSupport {
             var targets = targets(command);
             for (Integer row : targets) {
                 locks.putIfAbsent(row, command.sagaId());
+            }
+            if (loseMarkResponse) {
+                throw new ParticipantException(name + " stub marked its rows and then lost the answer");
             }
             return new MarkResult(List.copyOf(targets), targets.size());
         }
@@ -221,6 +226,7 @@ class SagaTestSupport {
             locks.clear();
             rows.clear();
             failMark = false;
+            loseMarkResponse = false;
             failUnmark = false;
             failPurge = false;
         }

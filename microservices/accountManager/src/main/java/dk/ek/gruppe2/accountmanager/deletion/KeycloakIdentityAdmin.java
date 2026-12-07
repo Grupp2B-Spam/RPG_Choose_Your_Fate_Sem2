@@ -48,7 +48,7 @@ class KeycloakIdentityAdmin implements IdentityAdmin {
     private void setEnabled(String subject, boolean enabled) {
         try {
             http.put().uri(usersUri + subject)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.bearer())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.bearer(ServiceTokenSource.ADMIN_API_SCOPE))
                     .body(Map.of("enabled", enabled))
                     .retrieve()
                     .toBodilessEntity();
@@ -68,7 +68,7 @@ class KeycloakIdentityAdmin implements IdentityAdmin {
     public void delete(String subject) {
         try {
             http.delete().uri(usersUri + subject)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.bearer())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.bearer(ServiceTokenSource.ADMIN_API_SCOPE))
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientResponseException refused) {

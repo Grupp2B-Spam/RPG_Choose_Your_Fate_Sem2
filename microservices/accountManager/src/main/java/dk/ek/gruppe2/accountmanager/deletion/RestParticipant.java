@@ -1,6 +1,7 @@
 package dk.ek.gruppe2.accountmanager.deletion;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
@@ -55,11 +56,13 @@ class RestParticipant implements DeletionParticipant {
         payload.put("legacyAccountId", command.legacyAccountId());
         payload.put("characterIds", command.characterIds());
         try {
-            return http.post().uri(baseUri + step)
+            String body = http.post().uri(baseUri + step)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.bearer())
+                    .accept(MediaType.APPLICATION_JSON)
                     .body(payload)
                     .retrieve()
-                    .body(Map.class);
+                    .body(String.class);
+            return Json.toMap(body);
         } catch (RuntimeException failure) {
             // Refusal, timeout and unreachable are the same thing to the saga: this step
             // did not happen, so the ones before it have to be undone.

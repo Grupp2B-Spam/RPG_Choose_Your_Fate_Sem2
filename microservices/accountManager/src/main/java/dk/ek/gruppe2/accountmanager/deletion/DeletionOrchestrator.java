@@ -173,10 +173,18 @@ class DeletionOrchestrator {
     /**
      * Walk phase 1 backwards.
      *
-     * <p>Only steps the orchestrator recorded as MARKED are unmarked, and in the reverse
-     * of the order they ran. A step that never happened is never undone, which matters
-     * because unmarking is not free: it releases a lock, and releasing one that belongs to
-     * someone else is worse than leaving it held.
+     * <p>Steps the orchestrator recorded as MARKED are unmarked, in the reverse of the
+     * order they ran, and so is the step that FAILED. A step that was never attempted is
+     * never undone.
+     *
+     * <p>Undoing the failed step is the part that is easy to get wrong. A participant that
+     * answers with an error may still have committed: the work succeeds and the answer is
+     * lost to a timeout, a dropped connection or a response the caller cannot read. Leaving
+     * that one alone is how rows stay flagged for a saga that has already given up, with
+     * nothing left that knows to release them — the silent half-deleted state the whole
+     * state machine exists to prevent. Unmarking is safe to do anyway, because every
+     * participant's unmark is scoped to this saga's id: it cannot release a lock that
+     * belongs to someone else, and releasing nothing costs one call.
      *
      * <p>A compensation that itself fails does not stop the others. The account should end
      * up as usable as it can be, and what could not be released is recorded per participant
@@ -185,7 +193,8 @@ class DeletionOrchestrator {
     private void compensate(DeletionSaga saga, DeletionSaga.State terminal, String reason) {
         sagas.changeState(saga.sagaId(), DeletionSaga.State.COMPENSATING, clock.instant(), reason);
         var marked = sagas.steps(saga.sagaId()).stream()
-                .filter(step -> step.state() == Participant.StepState.MARKED)
+                .filter(step -> step.state() == Participant.StepState.MARKED
+                        || step.state() == Participant.StepState.FAILED)
                 .map(DeletionRepository.Step::participant)
                 .sorted(Comparator.comparing(Participant::ordinal).reversed())
                 .toList();

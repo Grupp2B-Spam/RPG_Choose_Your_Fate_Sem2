@@ -249,13 +249,33 @@ class AccountDeletionSagaTest {
         assertThat(saga.failureReason()).contains("RECAP_MANAGER");
 
         // Everything that was marked is released, the identity is back, and no data is gone.
+        // The participant that refused is unmarked as well: from here its answer and a lost
+        // answer look the same, and unmarking what it never marked costs one call.
         assertThat(characters.calls).containsExactly("mark", "unmark");
         assertThat(paths.calls).containsExactly("mark", "unmark");
-        assertThat(recaps.calls).containsExactly("mark");
+        assertThat(recaps.calls).containsExactly("mark", "unmark");
         assertThat(characters.visibleRows()).containsExactly(101, 102);
         assertThat(paths.visibleRows()).containsExactly(101, 102);
         assertThat(keycloak.isDisabled(SUBJECT)).isFalse();
         assertThat(profileRows()).isOne();
+    }
+
+    @Test
+    void aParticipantThatCommitsAndThenLosesTheAnswerIsStillRolledBack() {
+        // The failure that is easy to miss: the mark went through and the orchestrator
+        // never found out. Seen for real when a participant answered with a content type
+        // the client could not read, which left its rows flagged for a saga that had
+        // already given up.
+        recaps.loseMarkResponse = true;
+
+        assertThatThrownBy(() -> orchestrator.requestAccountDeletion(ISSUER, SUBJECT))
+                .isInstanceOf(DeletionOrchestrator.DeletionFailedException.class);
+
+        assertThat(recaps.calls).containsExactly("mark", "unmark");
+        assertThat(recaps.visibleRows()).containsExactly(101, 102);
+        assertThat(characters.visibleRows()).containsExactly(101, 102);
+        assertThat(paths.visibleRows()).containsExactly(101, 102);
+        assertThat(keycloak.isDisabled(SUBJECT)).isFalse();
     }
 
     @Test
@@ -265,11 +285,12 @@ class AccountDeletionSagaTest {
         assertThatThrownBy(() -> orchestrator.requestAccountDeletion(ISSUER, SUBJECT))
                 .isInstanceOf(DeletionOrchestrator.DeletionFailedException.class);
 
-        // Nothing was marked anywhere, so nothing is unmarked: a step that did not happen
-        // is not compensated, because releasing a lock nobody took is not harmless.
+        // The two participants after it were never asked, so they are never unmarked: a
+        // step that did not happen is not compensated. The one that failed is unmarked,
+        // because its refusal and a lost answer are the same thing from here.
         assertThat(paths.calls).isEmpty();
         assertThat(recaps.calls).isEmpty();
-        assertThat(characters.calls).containsExactly("mark");
+        assertThat(characters.calls).containsExactly("mark", "unmark");
         assertThat(keycloak.isDisabled(SUBJECT)).isFalse();
     }
 
