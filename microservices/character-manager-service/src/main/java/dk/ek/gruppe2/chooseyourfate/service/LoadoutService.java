@@ -44,9 +44,9 @@ public class LoadoutService {
 
     @Transactional
     public LoadoutResponseDTO equipItem(Integer characterId, Integer itemId, String operationId) {
-        Item item = itemService.getItemEntity(itemId);
         Inventory inventory = inventoryService.getInventoryEntityByCharacterId(characterId);
         Equipment equipment = equipmentService.getEquipmentEntity(characterId);
+        Item item = itemService.getItemEntity(itemId);
         InventoryResponseDTO updatedInventory;
         inventoryService.validateItemInInventory(inventory.getId(), itemId);
         EquipmentSlot slot = equipmentService.requireEquipmentSlot(item);

@@ -28,10 +28,5 @@ public class ItemController {
         return itemService.findById(id);
     }
 
-    @PostMapping
-    public ResponseEntity<ItemResponseDTO> createItem(@RequestBody ItemRequestDTO requestDTO) {
-        return itemService.createItem(requestDTO);
-    }
-
 }
 
