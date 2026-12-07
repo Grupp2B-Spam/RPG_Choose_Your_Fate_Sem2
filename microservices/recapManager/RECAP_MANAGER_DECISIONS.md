@@ -454,3 +454,12 @@ StoryPath's consumer contract returns ownerSubject rather than an AccountManager
 Recap migration V5 retires numeric ownership associations; fresh authorized StoryPath
 responses repopulate subjects. Existing narratives/checkpoints/outbox are preserved.
 No custom account-ID claim, numeric identity mapping or header fallback is needed.
+
+## 2026-12-07 Use the explicit base Compose file for connection CI
+
+Recap/TTS connection CI starts only RabbitMQ, recap vault, TTS metadata vault and
+MinIO before launching the test-owned applications. Select `-f docker-compose.yml`
+for both startup and cleanup so the local staged override does not start unrelated
+applications. Correct that override's obsolete `scenes-mongo` reference to the
+Scenes-owned `mongo` service. Validate both Compose models before CI container
+startup; actual connection tests and paid-provider mocks remain unchanged.

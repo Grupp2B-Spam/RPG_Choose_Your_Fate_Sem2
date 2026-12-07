@@ -442,3 +442,17 @@ monitoring, now has an explicit memory cap. These are maximums, not reservations
 Follow-up: Account vault exited with code 137 at 448 MiB. Restore that vault
 to the previously working 512 MiB setting; Character and TTS vaults retain their
 448 MiB trial limits until their own runtime results justify a change.
+
+## 2026-12-07 Keep connection CI independent of local startup ordering
+
+The Scenes-owned Compose definition calls its database `mongo`; the root startup
+override still used the former `scenes-mongo` name and introduced an incomplete
+service. Correct only the override's reference, preserving Scenes' service and
+volume definitions. Compose validates the whole model before starting selected
+services, so the stale name also prevented Recap/TTS's four dependencies starting.
+
+Use explicit `-f docker-compose.yml` in the connection workflow's startup and cleanup
+commands. CI must use the service-owned stores and shared broker without inheriting
+the low-memory development startup chain. Validate base and staged configurations
+before container startup and trigger the workflow for override/Scenes Compose changes.
+Keep provider mocks and all live-test scenarios unchanged.

@@ -6,6 +6,8 @@ on:
       - 'microservices/recapManager/**'
       - 'microservices/textToSpeechManager/**'
       - 'docker-compose.yml'
+      - 'docker-compose.override.yml'
+      - 'microservices/Scenes/compose.yaml'
       - '.github/workflows/recap-tts-connections.yml'
   push:
     branches: [main]
@@ -13,6 +15,8 @@ on:
       - 'microservices/recapManager/**'
       - 'microservices/textToSpeechManager/**'
       - 'docker-compose.yml'
+      - 'docker-compose.override.yml'
+      - 'microservices/Scenes/compose.yaml'
       - '.github/workflows/recap-tts-connections.yml'
   workflow_dispatch:
 
@@ -71,8 +75,13 @@ jobs:
           cache-dependency-path: 'microservices/**/pom.xml'
       - name: Generate disposable infrastructure and event-delivery credentials
         run: python3 microservices/textToSpeechManager/tools/ci/connection_environment.py prepare
+      - name: Validate base and staged Compose configurations
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          docker compose --profile prod --profile gateway config --quiet
       - name: Start real broker, vaults and MinIO using their owning Compose definitions
-        run: docker compose up -d --wait --wait-timeout 180 rabbitmq recap-vault tts-metadata-vault tts-minio
+        # CI needs only these stores and broker, without the local startup chain.
+        run: docker compose -f docker-compose.yml up -d --wait --wait-timeout 180 rabbitmq recap-vault tts-metadata-vault tts-minio
       - name: Package the real TTS service for the test-owned application lifecycle
         working-directory: microservices/textToSpeechManager
         run: bash ./mvnw -B -ntp -DskipTests package
@@ -135,4 +144,4 @@ jobs:
               sleep 1
             done
           fi
-          docker compose down --volumes --remove-orphans
+          docker compose -f docker-compose.yml down --volumes --remove-orphans
