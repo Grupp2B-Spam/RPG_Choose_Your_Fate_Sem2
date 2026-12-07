@@ -2,12 +2,15 @@
 """Publish contract-shaped scene-content.updated events via the RabbitMQ management API."""
 import base64
 import json
+import os
 import time
 import urllib.error
 import urllib.request
 
 URL = "http://localhost:15672/api/exchanges/%2F/storycontent.events/publish"
-CREDS = base64.b64encode(b"dev:dev-local-only").decode("ascii")
+RABBIT_USER = os.getenv("RABBITMQ_USERNAME") or os.getenv("RABBITMQ_USER", "rabbitmq")
+RABBIT_PASSWORD = os.getenv("RABBITMQ_PASSWORD", "rabbitmq")
+CREDS = base64.b64encode(f"{RABBIT_USER}:{RABBIT_PASSWORD}".encode()).decode("ascii")
 EVENTS = [
     {"eventId": "00000000-0000-4000-8000-000000000001", "eventType": "scene-content.updated",
      "occurredAt": "2026-11-27T12:00:00Z", "schemaVersion": 1,

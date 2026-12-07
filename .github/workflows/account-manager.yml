@@ -1,0 +1,73 @@
+name: account-manager CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'microservices/accountManager/**'
+      - '.github/workflows/account-manager.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'microservices/accountManager/**'
+      - '.github/workflows/account-manager.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    name: Test and build AccountManager
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: microservices/accountManager
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: microservices/accountManager/pom.xml
+
+      - name: Build and run unit tests
+        run: mvn -B clean package
+
+      - name: Build Docker image
+        run: docker build -t account-manager:ci .
+
+      # Future integration tests go here.
+
+      - name: Export Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save account-manager:ci -o image.tar
+
+      - name: Upload Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: account-manager-image
+          path: microservices/accountManager/image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Tag and publish AccountManager
+    needs: test-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: write
+      packages: write
+
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      service-name: account-manager
