@@ -4,16 +4,15 @@
 # Until then recap-manager pointed at a name that resolved to nothing, on
 # purpose, so a missing service failed at call time rather than at startup.
 #
-# Two ways in, and they authenticate differently. The service's own README and
-# SecurityConfig are the source for both:
+# Both queries it serves -- storyPath for a player reading their own history,
+# getChoicesAfter for RecapManager -- authenticate the same way: a Keycloak
+# bearer token, validated here as a resource server, with ownership taken from
+# the token's issuer and subject.
 #
-#   storyPath(...)        a player reading their own history. Keycloak bearer
-#                         token, validated here as a resource server.
-#   getChoicesAfter(...)  the recap path. Authenticated by a pair of headers,
-#                         X-Gateway-Secret and X-Account-Manager-Id, and
-#                         explicitly refused if an Authorization header is also
-#                         present. See the comment in recap-manager's manifest:
-#                         the two services do not agree about this yet.
+# That is new as of 7 December. The service shipped with a second scheme for the
+# recap path, a pair of headers that RecapManager never sent, and the two could
+# not talk. GatewayAccountFilter is gone and so is INTERNAL_GATEWAY_SECRET; this
+# manifest set both until the fix landed.
 #
 # RabbitMQ needs nothing set up for it. The service declares its own queue, its
 # dead-letter companion and the binding to scene-manager's exchange at startup,
@@ -106,29 +105,29 @@ spec:
             - name: STORYPATH_CHOICE_QUEUE
               value: storypathmanager.history
 
-            # Keycloak, set exactly as storycontent-manager and recap-manager
-            # set it. The issuer is the address in the token, which is the one
-            # the browser used; the JWKS address is the one a pod can reach.
-            # They differ on purpose and neither can be used for the other.
-            - name: STORYPATH_JWT_ISSUER
+            # Keycloak, under exactly the names storycontent-manager and
+            # recap-manager use. The service read STORYPATH_JWT_ISSUER and a
+            # pair like it until 7 December; the fix that aligned its security
+            # on the other two renamed them as well.
+            #
+            # The issuer is the address inside the token, which is the one the
+            # browser used; the JWKS address is the one a pod can reach. They
+            # differ on purpose and neither works in the other's place.
+            #
+            # An empty issuer or audience now stops the service at startup --
+            # Assert.hasText in SecurityConfig -- rather than letting it run and
+            # refuse every request. A crash loop naming the variable is the
+            # better failure of the two.
+            - name: KEYCLOAK_ISSUER_URI
               value: http://localhost/auth/realms/choose-your-fate
-            - name: STORYPATH_JWK_SET_URI
+            - name: KEYCLOAK_JWK_SET_URI
               value: http://keycloak:8080/auth/realms/choose-your-fate/protocol/openid-connect/certs
-            # The service defaults this to "storypathmanager". No token in this
-            # system carries that audience -- the realm issues
-            # choose-your-fate-api -- so left at the default every bearer token
-            # is rejected as invalid_token, with nothing in the log that points
-            # at the audience.
-            - name: STORYPATH_JWT_AUDIENCE
+            # The service has no default for this any more. It used to default
+            # to "storypathmanager", which no token in this system carries, so
+            # every valid token was rejected as invalid_token with nothing in
+            # the log naming the audience. The realm issues choose-your-fate-api.
+            - name: KEYCLOAK_AUDIENCE
               value: choose-your-fate-api
-
-            # The credential for the recap path. Same secret the gateway and
-            # recap-manager hold, because it is one shared value by design.
-            - name: INTERNAL_GATEWAY_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: internal-gateway-credentials
-                  key: gateway-secret
 
             - name: SERVER_SHUTDOWN
               value: graceful
@@ -136,9 +135,10 @@ spec:
               value: 30s
           # TCP probes, like every service here except storycontent-manager. The
           # pom has no spring-boot-starter-actuator, so there is no health
-          # endpoint to ask, and SecurityConfig ends in anyRequest().authenticated(),
-          # so an unauthenticated probe against any path would get 401 and the
-          # pod would never go ready. The README writes this up for the group.
+          # endpoint to ask, and SecurityConfig now ends in
+          # anyRequest().hasAnyRole("USER", "ADMIN"), so an unauthenticated probe
+          # against any path would get 401 and the pod would never go ready. The
+          # README writes this up for the group.
           livenessProbe:
             tcpSocket:
               port: http

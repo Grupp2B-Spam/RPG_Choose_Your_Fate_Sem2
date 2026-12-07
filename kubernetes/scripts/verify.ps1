@@ -21,7 +21,8 @@
         9  Grafana              both datasources answer, the dashboards are
                                 provisioned, and the pod and queue metrics that
                                 feed them are actually there
-       10  StoryPathManager     it is running and refuses an anonymous caller
+       10  StoryPathManager     it is running, refuses an anonymous caller, and
+                                accepts the credential RecapManager sends
 
     Check 4 stops the broker for about a minute and then puts it back. It is the
     only one that proves the probes are wired to anything, which is why it is on
@@ -1001,7 +1002,7 @@ if ($health.Reached -and -not $isGrafana) {
 # is running at all, and that it refuses an anonymous caller -- because every
 # query it serves is behind a credential, and a service that answered one
 # without a token would be the interesting failure.
-Write-Check '10. StoryPathManager answers, and only to a credential'
+Write-Check '10. StoryPathManager answers, and RecapManager can reach it'
 
 $storyPathReady = kubectl get deployment storypath-manager -n $Namespace -o jsonpath='{.status.readyReplicas}' 2>$null
 if ($storyPathReady -and [int]$storyPathReady -ge 1) {
@@ -1026,13 +1027,49 @@ if (-not $storyPath.Reached) {
     Write-Info '401 means either the filter chain changed or STORYPATH_JWT_ISSUER is unset.'
 }
 
-# Not a failure of this cluster, and deliberately not written as one. Both
-# services are somebody else's; the manifests carry the same note.
-Write-Flag 'recap-manager cannot read story paths yet, and no setting here fixes it.'
-Write-Info 'RecapManager forwards the player Keycloak token (its 4 December decision, and'
-Write-Info 'its connection test asserts no X-Account-Manager-Id is sent). StoryPathManager'
-Write-Info 'getChoicesAfter requires X-Gateway-Secret plus X-Account-Manager-Id and refuses'
-Write-Info 'any request that also carries Authorization. The two owners have to agree.'
+# The query RecapManager calls, asked with the credential RecapManager sends.
+#
+# Until 7 December this could not work: getChoicesAfter wanted a pair of headers
+# that RecapManager had decided never to send, and refused any request carrying
+# Authorization. The fix dropped that scheme, so both queries now take a
+# Keycloak token and read ownership from its issuer and subject.
+#
+# A 200 with a FORBIDDEN error in the body is the pass. The token is accepted
+# and the caller is identified; the refusal is about owning character 1, which
+# nobody does until a row is inserted by hand. A 401 would mean the credential
+# itself was rejected, which is the regression worth catching.
+$playerForStoryPath = Get-RealmToken -Username 'player' -Password 'player-local-only'
+if (-not $playerForStoryPath) {
+    Write-Flag 'no player token from the realm, so the credential check is skipped'
+} else {
+    $query = '{"query":"query($c:Int!,$a:Long!,$p:Int!,$s:Long!){getChoicesAfter(characterId:$c,afterSequence:$a,pageSize:$p,snapshotSequence:$s){characterId ownerSubject hasMore}}","variables":{"c":1,"a":"0","p":10,"s":"0"}}'
+    try {
+        $answer = Invoke-WebRequest -Uri 'http://localhost:30091/graphql' -Method POST `
+            -Headers @{ Authorization = "Bearer $playerForStoryPath" } `
+            -ContentType 'application/json' -Body $query -TimeoutSec 20 -UseBasicParsing -ErrorAction Stop
+        $status = [int]$answer.StatusCode
+        $body = $answer.Content
+    } catch {
+        $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+        $body = $_.Exception.Message
+    }
+
+    if ($status -eq 200) {
+        Write-Pass 'getChoicesAfter accepts a Keycloak bearer token -- the recap path is wired'
+        if ($body -match 'FORBIDDEN') {
+            Write-Info 'It answered FORBIDDEN, which is correct: nobody owns character 1 yet.'
+            Write-Info 'Ownership is a row a trusted operator inserts into character_owner;'
+            Write-Info "the service's own README has the SQL."
+        }
+    } elseif ($status -eq 401) {
+        Write-Fail 'getChoicesAfter refused a valid Keycloak token (401)'
+        Write-Info 'This is the contract that was broken until 7 December. Check that'
+        Write-Info 'KEYCLOAK_ISSUER_URI, KEYCLOAK_JWK_SET_URI and KEYCLOAK_AUDIENCE are set on'
+        Write-Info 'storypath-manager, and that the running image is new enough to read them.'
+    } else {
+        Write-Fail "getChoicesAfter answered $status, expected 200"
+    }
+}
 
 # ===========================================================================
 Write-Host ''

@@ -1783,12 +1783,19 @@ It also connects as `storypath` rather than as root, like AccountManager and
 TextToSpeechManager and unlike the older three, so `storypath-vault-credentials`
 holds two passwords.
 
-**Its audience default is wrong for this system, and silently so.** The service
-defaults `STORYPATH_JWT_AUDIENCE` to `storypathmanager`. No token in this
-cluster carries that: the realm issues `choose-your-fate-api`, which is what
-StoryContentManager and RecapManager both check. Left at the default, every
-valid bearer token is rejected as `invalid_token`, and nothing in the log says
-the word audience. The manifest sets it explicitly and says why.
+**Its security settings moved while it was being deployed.** The service shipped
+on 7 December reading `STORYPATH_JWT_ISSUER`, `STORYPATH_JWK_SET_URI` and
+`STORYPATH_JWT_AUDIENCE`, the last defaulting to `storypathmanager` -- an
+audience no token in this cluster carries, so left alone it rejected every valid
+token as `invalid_token` without the log ever saying the word audience. Later the
+same day the service was realigned onto the same names and the same validation
+StoryContentManager and RecapManager use: `KEYCLOAK_ISSUER_URI`,
+`KEYCLOAK_JWK_SET_URI`, `KEYCLOAK_AUDIENCE`, and roles from the realm.
+
+The manifest sets all three explicitly. There is no default for the audience any
+more, and a blank issuer or audience now stops the service at startup rather than
+letting it run and refuse everything -- a crash loop that names the variable is
+the better of the two failures.
 
 Nothing had to be done about RabbitMQ. The service declares its own queue, its
 dead-letter companion and the binding to `scenemanager.events` when it starts,
@@ -1796,14 +1803,30 @@ so the broker's topology follows the service rather than this repository. Check
 3 asserts the binding exists, which doubles as evidence that the service got as
 far as the broker.
 
-### What it does not do yet
+**Both queries take the same credential now, and that is new.** The service
+originally authenticated `getChoicesAfter`, the query RecapManager calls, with a
+pair of headers -- `X-Gateway-Secret` and `X-Account-Manager-Id` -- and refused
+any request that also carried `Authorization`. RecapManager had decided the
+opposite: forward the player's token unchanged, send no account header, and its
+connection test asserted exactly that. Both sides were internally consistent and
+the two could not talk. The fix on 7 December removed the header scheme
+altogether, so ownership now comes from the token's issuer and subject on both
+queries. Check 10 in `verify.ps1` asks `getChoicesAfter` with a real player
+token and asserts it is not refused.
 
-`getChoicesAfter`, the query RecapManager calls, cannot be called by
-RecapManager -- see **Known gaps**. The player-facing `storyPath` query is
-reachable with a Keycloak token, but returns nothing until someone inserts a
-row binding the character to its owner, by hand, in `character_owner`. The
-service's own README has the SQL. That is the design, not an omission: the
-service will not infer who owns a character.
+### What it returns
+
+Nothing, until someone binds a character to an owner by hand:
+
+```sql
+INSERT INTO character_owner (character_id, issuer, subject)
+VALUES ('1', 'http://localhost/auth/realms/choose-your-fate', '<the keycloak sub>');
+```
+
+That is the design, not an omission -- the service will not infer who owns a
+character -- but it means a demo needs this row first. Without it both queries
+answer `FORBIDDEN`, which is a 200 with an error in the body, not a 401. The
+service's own README has the variants.
 
 ---
 
@@ -1873,26 +1896,17 @@ service will not infer who owns a character.
   anywhere, including in Lens and the Dashboard. See above for why and how.
 - **`scene-indexer` has no probes.** No listening port to probe. See above.
 - **Four of five services have TCP probes only.** No Actuator. See above.
-- **RecapManager and StoryPathManager do not agree on how to authenticate each
-  other.** StoryPathManager exists now -- it merged to main on 7 December and
-  `storypath-manager/` deploys it -- so the old gap, a URL pointing at nothing,
-  is closed. What replaced it is narrower and not something this cluster can
-  configure away.
+- **Recap generation still produces nothing, but only because there is no
+  Ollama.** `AI_ENABLED=false` on `recap-manager`, because nothing in this
+  cluster serves a model, so `AiService` refuses as soon as there is anything to
+  summarise. The rest of the path is in place now: StoryPathManager is deployed,
+  its queue is bound, and the query RecapManager calls accepts the credential
+  RecapManager sends.
 
-  RecapManager forwards the player's Keycloak bearer token unchanged. That is a
-  decision its owner wrote down on 4 December, and its connection test asserts
-  it: the request carries `Authorization` and no `X-Account-Manager-Id`.
-  StoryPathManager's `getChoicesAfter` requires `X-Gateway-Secret` together with
-  `X-Account-Manager-Id`, and its filter returns 401 for any request that also
-  carries an `Authorization` header. Each side is internally consistent and the
-  two cannot talk.
-
-  Nothing here is set to paper over it, because no environment variable can:
-  one of the two services has to change, and both belong to someone else. Check
-  10 in `verify.ps1` states it on every run so it does not get forgotten.
-
-  Recap generation is still blocked for a second, separate reason as well:
-  `AI_ENABLED=false`, because there is no Ollama in this cluster.
+  It also returns nothing until someone inserts an ownership row by hand. That
+  is the design rather than a gap -- the service will not infer who owns a
+  character -- but it means a demo needs one SQL statement first. See the
+  section above.
 - **No frontend is deployed.** This is what is left of the largest gap, and
   the gap itself is closed: Keycloak went in on 4 December and the nginx BFF on
   5 December, so a browser can now sign in at
