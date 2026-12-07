@@ -31,6 +31,10 @@
         "description": "Authors story content. Required by StoryContentManager's /admin API."
       },
       {
+        "name": "SAGA",
+        "description": "The account deletion orchestrator. Held only by AccountManager's service account, and required by every participant's internal deletion endpoint. Never granted to a person: it marks and hard-deletes other players' data without an owner check."
+      },
+      {
         "name": "default-roles-choose-your-fate",
         "description": "${role_default-roles}",
         "composite": true,
@@ -62,7 +66,7 @@
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
+      "serviceAccountsEnabled": true,
       "fullScopeAllowed": true,
       "redirectUris": [
         "${ACCOUNT_WEB_ORIGIN}/login/oauth2/code/keycloak"
@@ -124,6 +128,19 @@
     }
   ],
   "users": [
+    {
+      "username": "service-account-account-manager",
+      "enabled": true,
+      "serviceAccountClientId": "account-manager",
+      "realmRoles": [
+        "SAGA"
+      ],
+      "clientRoles": {
+        "realm-management": [
+          "manage-users"
+        ]
+      }
+    },
     {
       "username": "author",
       "enabled": true,
