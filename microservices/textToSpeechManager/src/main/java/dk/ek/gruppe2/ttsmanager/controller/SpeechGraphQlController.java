@@ -24,15 +24,11 @@ public final class SpeechGraphQlController {
     @Blocking
     public HttpResponse receive(ServiceRequestContext context, HttpRequest request) throws Exception {
         try {
-            var credentials = request.headers().getAll("x-gateway-secret");
-            if (credentials.size() != 1) {
+            var authorization = request.headers().getAll("authorization");
+            if (authorization.size() != 1) {
                 throw new InternalSecurity.Rejected(false);
             }
-            var accounts = request.headers().getAll("x-account-manager-id");
-            if (accounts.size() != 1) {
-                throw new InternalSecurity.Rejected(true);
-            }
-            security.requireCaller(credentials.getFirst(), accounts.getFirst());
+            security.requireCaller(authorization.getFirst());
         } catch (InternalSecurity.Rejected rejected) {
             return HttpResponse.of(rejected.authenticated() ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED);
         }

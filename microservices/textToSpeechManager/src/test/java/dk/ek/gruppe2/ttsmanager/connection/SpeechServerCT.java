@@ -2,11 +2,13 @@ package dk.ek.gruppe2.ttsmanager.connection;
 
 import dk.ek.gruppe2.ttsmanager.config.SpeechServer;
 import dk.ek.gruppe2.ttsmanager.config.SpeechGraphQlConfiguration;
+import dk.ek.gruppe2.ttsmanager.config.KeycloakConfiguration;
 import dk.ek.gruppe2.ttsmanager.controller.SpeechGraphQlController;
 import dk.ek.gruppe2.ttsmanager.controller.SpeechMutationResolver;
 import dk.ek.gruppe2.ttsmanager.security.InternalSecurity;
 import dk.ek.gruppe2.ttsmanager.service.SpeechLookup;
 import dk.ek.gruppe2.ttsmanager.support.WorkflowFixture;
+import dk.ek.gruppe2.ttsmanager.support.KeycloakTestTokens;
 import com.linecorp.armeria.server.Server;
 import java.net.URI;
 import java.net.http.*;
@@ -22,10 +24,15 @@ class SpeechServerCT {
     private Server server;
     private HttpClient http;
     private InternalSecurity security;
+    private KeycloakTestTokens keys;
+    private String accessToken;
     private final JsonMapper json = JsonMapper.builder().build();
     @BeforeEach void start() {
         f = new WorkflowFixture();
-        security = f.security;
+        keys = new KeycloakTestTokens();
+        accessToken = keys.token("42", "USER");
+        security = new InternalSecurity(keys.decoder(),
+                new KeycloakConfiguration().jwtAuthenticationConverter(keys.properties()), "delivery-token");
         startServer(f.lookup);
         http = HttpClient.newHttpClient();
     }
@@ -34,7 +41,7 @@ class SpeechServerCT {
         server = SpeechServer.build(0, new SpeechGraphQlController(graphql, security), f.events);
         server.start().join();
     }
-    @AfterEach void stop() { http.close(); server.stop().join(); }
+    @AfterEach void stop() { http.close(); server.stop().join(); keys.close(); }
     private HttpRequest.Builder request(String text, int wait) {
         return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.activeLocalPort() + "/graphql"))
                 .timeout(Duration.ofSeconds(5)).header("Content-Type", "application/json")
@@ -68,16 +75,17 @@ class SpeechServerCT {
         }
         assertNoWork();
     }
-    @Test void missingOrRepeatedIdentityHeadersCannotPublishWork() throws Exception {
+    @Test void missingInvalidOrDuplicateBearerHeadersCannotPublishWork() throws Exception {
         assertRejected(401);
-        assertRejected(401, "X-Gateway-Secret", "wrong-token", "X-Account-Manager-Id", "42");
+        assertRejected(401, "X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "42");
         assertRejected(401, "Authorization", "Bearer caller-token", "X-Account-Manager-Id", "42");
-        assertRejected(401, "X-Gateway-Secret", "caller-token", "X-Gateway-Secret", "caller-token",
-                "X-Account-Manager-Id", "42");
-        assertRejected(403, "X-Gateway-Secret", "caller-token");
-        assertRejected(403, "X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "0");
-        assertRejected(403, "X-Gateway-Secret", "caller-token", "X-Account-Manager-Id", "42",
-                "X-Account-Manager-Id", "43");
+        assertRejected(401, "Authorization", "Bearer " + accessToken,
+                "Authorization", "Bearer " + accessToken);
+        assertNoWork();
+    }
+
+    @Test void signedTokenWithoutAnApplicationRoleCannotPublishWork() throws Exception {
+        assertRejected(403, "Authorization", "Bearer " + keys.token("42", "OTHER"));
         assertNoWork();
     }
 
@@ -173,8 +181,7 @@ class SpeechServerCT {
 
     private HttpResponse<String> sendGraphQl(String body) throws Exception {
         return http.send(request(f.spec.text(), 0)
-                        .header("X-Gateway-Secret", "caller-token")
-                        .header("X-Account-Manager-Id", "1")
+                        .header("Authorization", "Bearer " + accessToken)
                         .header("Accept", "application/graphql-response+json, application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }

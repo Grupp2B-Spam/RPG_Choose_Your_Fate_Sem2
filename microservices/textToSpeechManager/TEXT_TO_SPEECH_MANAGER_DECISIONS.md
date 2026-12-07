@@ -480,3 +480,17 @@ test-owned credential fixture; do not reference JWT test helpers or configuratio
 classes absent from this branch. Retain the GraphQL transport, typed resolver and
 business workflow. The earlier Keycloak sections describe work on the other branch,
 not an authentication migration included in this main-based GraphQL cleanup.
+
+## 2026-12-07 Reconcile GraphQL transport with the merged Keycloak implementation
+
+This branch now includes the Keycloak resource-server code. Its single-argument
+`InternalSecurity.requireCaller` validates an Authorization bearer token; the
+controller still passed the shared secret and account ID from the previous branch
+base, causing compilation to fail. Supersede the branch-only adaptation above:
+authenticate exactly one Authorization header, and keep the existing JWT validator
+and USER/ADMIN authorization. Do not add a legacy shared-secret overload or fallback.
+
+Restore the connection test's access-token setup using its existing ephemeral RSA
+key/JWKS helper. Verify invalid/duplicate bearer credentials, rejection of the old
+identity headers, and signed tokens without an application role before work can be
+published. Keep all GraphQL, queue, storage and generation behavior unchanged.
