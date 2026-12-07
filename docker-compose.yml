@@ -8,7 +8,7 @@ include:
   - microservices/storycontent-manager/compose.yaml
   # Use the root network endpoint while keeping Recap Manager's standalone defaults.
   - path: microservices/recapManager/docker-compose-recap-manager.yml
-    env_file: microservices/storypathManager/recap-root.defaults.env
+    env_file: microservices/storyPathManager/recap-root.defaults.env
   - microservices/textToSpeechManager/compose.yaml
   - microservices/accountManager/compose.yaml
   - microservices/character-manager-service/docker-compose-character-manager.yml
