@@ -76,12 +76,23 @@ p {
 }
 
 .choice {
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
   overflow: hidden;
   letter-spacing: .15em;
   margin: 1px;
   padding: 2px;
   border: 2px solid black;
   /* white-space: pre-wrap; */
+}
+
+.choice:disabled {
+  opacity: .6;
+  cursor: wait;
 }
 
 .choice:hover {

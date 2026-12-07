@@ -1,12 +1,14 @@
 # StoryPathManager GraphQL contract for RecapManager
 
-Status: implemented consumer requirements; provider agreement is pending.
-StoryPathManager is not implemented or launched by this project. Share the
-[schema](storypath.graphqls) and this document with its team.
+Status: implemented consumer and provider, aligned on Keycloak bearer ownership.
+The provider implementation is in `microservices/storyPathManager`; its
+[provider contract](../../storyPathManager/CONTRACT_DECISIONS.md) and
+[canonical SDL](../../contracts/storypath-manager.graphqls) match this consumer.
+The [consumer schema](storypath.graphqls) contains the recap subset.
 
 RecapManager initiates an authenticated GraphQL query using `POST /graphql`.
-Configure the full HTTP(S) URL with `STORYPATH_GRAPHQL_URL`. The assumed local port
-is 9091; the provider team must confirm the URL. No RabbitMQ message is used for
+Configure the full HTTP(S) URL with `STORYPATH_GRAPHQL_URL`. Host-side default:
+`http://localhost:8091/graphql`; Compose: `http://storypath-manager:8080/graphql`. No RabbitMQ message is used for
 journey reads and no StoryPath receiver is exposed by RecapManager.
 
 ```graphql
@@ -24,7 +26,7 @@ above, and `variables` containing its arguments. Successful responses wrap the
 page below in `data.getChoicesAfter`. Set `Content-Type: application/json` and
 accept `application/graphql-response+json` or `application/json`.
 
-`Int` is signed 32-bit. The proposed custom `Long` scalar accepts and emits
+`Int` is signed 32-bit. The custom `Long` scalar accepts and emits
 nonnegative signed 64-bit values as canonical decimal strings, so cursors retain
 precision in JavaScript. Recap sends strings and also accepts exact integral JSON
 numbers in responses. No generated classes or shared Java project are required.
@@ -54,14 +56,14 @@ own saved summary.
 | `snapshotSequence` | `Long!` | Fixed high-water mark for this read, never below the request's checkpoint |
 | `choices` | `[JourneyChoice!]!` | At most `pageSize` choices, in strictly ascending sequence order |
 | `hasMore` | `Boolean!` | Whether another page is needed to reach the same high-water mark |
-| `ownerSubject` | `String!` | Required owning Keycloak ownerSubject on every page, including empty history; stable across the entire response set |
+| `ownerSubject` | `String!` | Required owning Keycloak subject on every page, including empty history; stable across the entire response set |
 
 
 The character/account association comes from **this same response**. RecapManager
 makes no CharacterManager lookup and has no separate ownership feed. `ownerSubject`
 must be the exact Keycloak `sub` for this realm, never a numeric AccountManager ID.
-The caller must match that ID. There is no ADMIN bypass. Missing,
-malformed or changing account IDs fail closed. Return the owner even when `choices`
+StoryPath authorizes the token's exact issuer and subject before reading; Recap's verified caller must match the returned subject. There is no ADMIN bypass.
+Missing, malformed or changing subjects fail closed. Return the owner even when `choices`
 is empty, so an unchanged narrative is never returned using stale ownership.
 
 RecapManager stores only `characterId` and `ownerSubject` as character business data
@@ -141,7 +143,7 @@ First response:
 ```json
 {
   "characterId": 1,
-  "ownerSubject": "42",
+  "ownerSubject": "8c91237f-a039-40cf-8233-4488542f0ae7",
   "snapshotSequence": "4",
   "choices": [
     {
@@ -174,7 +176,7 @@ Final response:
 ```json
 {
   "characterId": 1,
-  "ownerSubject": "42",
+  "ownerSubject": "8c91237f-a039-40cf-8233-4488542f0ae7",
   "snapshotSequence": "4",
   "choices": [
     {
@@ -200,7 +202,7 @@ If no sequence 5 exists, a new request after 4 instead receives:
 ```json
 {
   "characterId": 1,
-  "ownerSubject": "42",
+  "ownerSubject": "8c91237f-a039-40cf-8233-4488542f0ae7",
   "snapshotSequence": "4",
   "choices": [],
   "hasMore": false
@@ -243,16 +245,19 @@ the saved narrative without a model call, summary update or new publication.
 See [the client](../src/main/java/dk/ek/gruppe2/recapmanager/storypath/GraphQlJourneyHistoryClient.java)
 for the actual validation and internal identity forwarding, and
 [existing connection tests](../src/test/java/dk/ek/gruppe2/recapmanager/connection/GraphQlClientsCT.java)
-for executable examples. Those tests use an test-only loopback HTTP provider; they
-do not prove a connection to the other team's running service.
+for executable examples. Those consumer tests use a test-only loopback HTTP provider.
+StoryPath's `RecapOwnershipContractTest` separately exercises the actual GraphQL
+endpoint, JWT/JWKS and ownership SQL. Neither substitutes for a deployed two-service
+check; the live connection test described in `LIVE_CONNECTION_TESTS.md` performs that.
 
-## Handoff checklist for the StoryPathManager team
+## Integration checklist
 
 - Confirm the SDL and unchanged snapshot/checkpoint semantics, including recovery
   if journey history can be edited, removed or expire.
-- Confirm URL, TLS, bearer token and authorization behavior.
+- Use the same Keycloak issuer/API audience in both services and reachable JWKS URLs.
 - Return the owning Keycloak subject even when no new choices exist.
 - Verify pagination, concurrent additions, unchanged history, rejected credentials
   and GraphQL error envelopes against the consumer tests.
-- Set `STORYPATH_GRAPHQL_URL` to the agreed endpoint; no provider code or database
-  is created by this handoff. Live StoryPath tests remain pending that service.
+- Set `STORYPATH_GRAPHQL_URL` to the host or Compose endpoint above. Provide a trusted
+  issuer/subject ownership binding before running the live test; a numeric-only
+  legacy binding is deliberately insufficient.

@@ -12,19 +12,25 @@ docker compose up --build -d storypath-manager
 
 Run `docker compose up --build -d` for the default stack, or `docker compose --profile prod up --build -d` to include Recap Manager. On the Compose network, Recap Manager defaults to `http://storypath-manager:8080/graphql`. From the host, Story Path Manager is available at `http://localhost:8091/graphql`.
 
-The root stack uses the same `INTERNAL_GATEWAY_SECRET` setting for both services. Configure a shared value for deployment. Before requesting a recap, bind the character to its verified AccountManager ID in the Story Path database.
+StoryPath and Recap use the same configured Keycloak realm and API audience. Recap forwards the verified bearer token; StoryPath validates it independently and authorizes the character using its issuer/subject ownership binding. Numeric AccountManager IDs and internal identity headers are not used.
 
-### Enable the JWT history query
+### Keycloak configuration for both history queries
 
-Set the issuer exactly as it appears in the access token and configure a JWKS address the container can reach. For example, start Keycloak through the root stack's internal address:
+Configure `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` and
+`KEYCLOAK_AUDIENCE` in the same private root `.env` used by RecapManager.
+The issuer must exactly match `iss` in the token; the JWKS endpoint must be
+reachable from the service. Compose passes these settings to both services.
+`KEYCLOAK_ROLE_SOURCE` defaults to `realm`; `client` and `both` use
+`KEYCLOAK_ROLE_CLIENT_ID` in the same way as Recap/StoryContent.
 
-```powershell
-$env:STORYPATH_JWT_ISSUER = "http://localhost:8082/realms/choose-your-fate"
-$env:STORYPATH_JWK_SET_URI = "http://keycloak:8080/realms/choose-your-fate/protocol/openid-connect/certs"
-docker compose up --build -d keycloak storypath-manager
-```
+Both queries require a signed, unexpired token with USER or ADMIN permission.
+Neither role bypasses character ownership. The JWT is not sent through RabbitMQ.
+Missing required issuer/audience configuration fails startup rather than enabling
+a shared-secret fallback. For IDE runs, use a host-reachable JWKS URL rather than
+Docker DNS. No local signing keys or runtime identity mocks are installed.
 
-The JWT query expects an RS256 access token with `typ=Bearer` and the configured audience, which defaults to `storypathmanager`. MySQL is available locally on port `3311`, and Flyway initializes and updates its schema. The shared RabbitMQ broker uses port `5672` and its management UI uses port `15672`. See [runtime configuration](src/main/resources/application.yml) for environment variables when running the Maven-built JAR with an existing broker or database.
+MySQL is available locally on port `3311`, and Flyway initializes and updates
+its schema. RabbitMQ uses port `5672`, with management on `15672`.
 
 ### Bind a character to its owner
 
@@ -92,25 +98,31 @@ query History($character: ID!, $after: ID!, $snapshot: ID) {
 
 ## Recap Manager GraphQL contract
 
-The `getChoicesAfter` query accepts Recap Manager's `Int` character ID, positive page size up to 1000, and `Long` cursors. Send cursors as decimal strings and use `snapshotSequence: "0"` for the first page. Carry the returned snapshot across later pages. Every successful page includes the verified owner's AccountManager ID, including empty pages.
+The `getChoicesAfter` query accepts Recap Manager's `Int` character ID, positive
+page size up to 1000, and `Long` cursors. Send cursors as decimal strings and use
+`snapshotSequence: "0"` for the first page. Carry the returned snapshot across
+later pages. Every successful page returns `ownerSubject`, the verified owner's
+exact Keycloak subject, including empty pages.
 
-Set `INTERNAL_GATEWAY_SECRET` on Story Path Manager to the same privately configured value used by the trusted caller. Send exactly one `X-Gateway-Secret` and one `X-Account-Manager-Id` header. The latter must be a canonical positive decimal AccountManager ID in signed BIGINT range. The query checks it against the service's trusted binding before reading any choices. Full local URLs depend on where the caller runs. A host-based caller can use `STORYPATH_GRAPHQL_URL=http://localhost:8091/graphql`. Containers need a URL reachable from their network.
+Send `Authorization: Bearer <access-token>` on every page. Recap forwards the
+same token its resource server validated; StoryPath validates signature, issuer,
+expiration and API audience again. Ownership is checked using both `iss` and
+`sub`. Old `X-Gateway-Secret` and `X-Account-Manager-Id` headers cannot authenticate
+or select another owner. An owner mismatch returns GraphQL `FORBIDDEN` rather
+than an empty successful history.
 
-Bind a verified AccountManager ID to the character that appears in the events. For a character with no existing ownership binding, a trusted operator can insert an account-only row:
+Use the issuer/subject binding shown above. Existing numeric-only legacy rows
+are deliberately denied until a trusted operator adds verified Keycloak identity
+values. Existing migrations and journey data are preserved; no automatic identity
+conversion or database reset is required.
 
-```sql
-INSERT INTO character_owner (character_id, account_id) VALUES ('7', 42);
-```
-
-For a character with an existing JWT binding, first verify that the AccountManager ID and the existing issuer and subject identify the same owner. Add the account to that row:
-
-```sql
-UPDATE character_owner SET account_id = 42 WHERE character_id = '7' AND account_id IS NULL;
-```
+Host-based Recap defaults to `http://localhost:8091/graphql`; Compose uses
+`http://storypath-manager:8080/graphql`. `STORYPATH_GRAPHQL_URL` can override either.
+Deployed connections should use the deployment's HTTPS endpoint.
 
 Recap Manager's character and choice IDs are positive GraphQL `Int` values. A character is looked up by the decimal string of that integer, so publish that same ID in RabbitMQ. Recap descriptions use `beat`, falling back to `choiceLabel`. Scene labels and consequences are empty strings, and story weight is zero, because the stored event has no corresponding fields. If a choice ID cannot be represented as a positive `Int` without changing its identity, or a choice has no description, the recap query returns `FAILED_PRECONDITION`. The original entry remains available through the JWT history query.
 
-[Canonical StoryPathManager contract](../contracts/STORYPATH_MANAGER_GRAPHQL_CONTRACT.md)
+[StoryPathManager provider contract](CONTRACT_DECISIONS.md)
 
 The service-local GraphQL SDL mirrors the canonical schema in
 `microservices/contracts/storypath-manager.graphqls`.
@@ -119,4 +131,9 @@ The service-local GraphQL SDL mirrors the canonical schema in
 
 Name new Flyway SQL migrations `migration_<number>__<description>.sql`, using the next migration number.
 
-Run `mvn verify` with Java 21 and Docker available. The integration tests use temporary RabbitMQ and MySQL containers and a local test signing key. They exercise event ingestion, deduplication, dead-lettering, JWT and ownership checks, concurrent writes, and paging while new events arrive.
+Run `mvn verify` with Java 21 and Docker available. The self-contained
+`mvn -Dtest=RecapOwnershipContractTest test` runs actual GraphQL HTTP, local JWT/JWKS
+validation and H2 ownership SQL without Docker or external providers. The existing
+MySQL/RabbitMQ flow tests now use the same bearer/subject contract.
+
+The integration tests use temporary RabbitMQ and MySQL containers and a local test signing key. They exercise event ingestion, deduplication, dead-lettering, JWT and ownership checks, concurrent writes, and paging while new events arrive.

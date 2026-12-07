@@ -38,7 +38,7 @@ jobs:
           cache-dependency-path: microservices/storycontent-manager/pom.xml
 
       - name: Build and run unit tests
-        run: mvn -B clean package
+        run: mvn -B clean verify
 
       - name: Build Docker image
         run: docker build -t storycontent-manager:ci .

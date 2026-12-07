@@ -14,7 +14,9 @@ Enable Java containers and frontend using the existing Compose `prod` profile:
 docker compose --profile prod up -d
 ```
 
-Add `--profile gateway` for the gateway and `--build` when rebuilding images.
+The `prod` profile also starts the gateway used by the frontend. The `gateway`
+profile remains available for explicitly selecting the gateway and frontend.
+Add `--build` when rebuilding images.
 Compose profiles select containers, independently of Spring profiles.
 
 ## 2026-12-04 MongoDB health-check overhead

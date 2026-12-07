@@ -37,19 +37,21 @@ class StoryPathQuery {
     }
 
     @QueryMapping
-    JourneyPage getChoicesAfter(@AuthenticationPrincipal GatewayAccountFilter.Account caller,
+    JourneyPage getChoicesAfter(@AuthenticationPrincipal Jwt caller,
                                 @Argument int characterId, @Argument long afterSequence,
                                 @Argument int pageSize, @Argument long snapshotSequence) {
         if (caller == null) {
-            throw new AuthenticationCredentialsNotFoundException("Internal account credential required");
+            throw new AuthenticationCredentialsNotFoundException("Verified Keycloak token required");
         }
         if (characterId <= 0) {
             throw new IllegalArgumentException("Expected a positive characterId");
         }
         checkPageSize(pageSize);
-        var page = history.readForRecap(characterId, caller.id(), afterSequence, snapshotSequence, pageSize);
+        // Reuse the same issuer/subject ownership check as the raw history query.
+        var page = history.read(Integer.toString(characterId), caller.getClaimAsString("iss"), caller.getSubject(),
+                afterSequence, snapshotSequence == 0 ? null : snapshotSequence, pageSize);
         var choices = page.choices().stream().map(StoryPathQuery::recapChoice).toList();
-        return new JourneyPage(characterId, Long.toString(caller.id()), page.snapshotSequence(), page.hasMore(), choices);
+        return new JourneyPage(characterId, caller.getSubject(), page.snapshotSequence(), page.hasMore(), choices);
     }
 
     private static JourneyChoice recapChoice(ChoiceHistory.PlayerChoice choice) {
@@ -109,7 +111,7 @@ class StoryPathQuery {
                 .extensions(Map.of("code", "FAILED_PRECONDITION")).build();
     }
 
-    record JourneyPage(int characterId, String accountId, long snapshotSequence, boolean hasMore,
+    record JourneyPage(int characterId, String ownerSubject, long snapshotSequence, boolean hasMore,
                        List<JourneyChoice> choices) {}
 
     record JourneyChoice(long sequence, int choiceId, String fromScene, String toScene, String description,

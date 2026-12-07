@@ -3,7 +3,7 @@ import "./NewCharacterWindow.css"
 
 export default function NewCharacterWindow({ onSelect }: NewCharacterWindowProps) {
   const handleOpenCharacterView = async () => {
-      onSelect({accountId: "", chapterId: "", flag: "", id: "new-char", name: "", raceDetailsId: "", sceneId: ""});
+      onSelect({chapterId: "", flag: "", id: "new-char", name: "", raceDetailsId: "", sceneId: ""});
   };
 
   return (

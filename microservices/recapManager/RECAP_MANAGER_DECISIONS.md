@@ -463,3 +463,16 @@ for both startup and cleanup so the local staged override does not start unrelat
 applications. Correct that override's obsolete `scenes-mongo` reference to the
 Scenes-owned `mongo` service. Validate both Compose models before CI container
 startup; actual connection tests and paid-provider mocks remain unchanged.
+
+
+## 2026-12-07 Align the real StoryPath provider with verified Keycloak ownership
+
+StoryPath's recap query now accepts the same Keycloak bearer token Recap already
+validates and forwards. Its response returns `ownerSubject`, not a numeric
+AccountManager ID. StoryPath authorizes the exact issuer/subject binding before
+returning history; Recap retains its own subject comparison and local association.
+No ADMIN ownership bypass, shared-secret fallback or runtime identity mock is added.
+The existing incremental history, atomic summary/checkpoint save and audio flow
+are unchanged. Host and Compose endpoint defaults now match StoryPath's actual
+8091/8080 ports. Legacy account-only ownership must be bound to a verified
+Keycloak identity by a trusted operator; existing migrations are preserved.

@@ -2,7 +2,7 @@ package dk.ek.gruppe2.storypath;
 
 /**
  * Response values required by the canonical
- * {@code microservices/contracts/STORYPATH_MANAGER_GRAPHQL_CONTRACT.md}.
+ * {@code microservices/storyPathManager/CONTRACT_DECISIONS.md}.
  *
  * The current player-choice event has IDs but no scene labels, consequence, or
  * narrative weight, so these values are part of the provider contract rather

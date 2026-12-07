@@ -68,8 +68,8 @@ as a redirect URI for the `account-manager` client. The realm file already does.
 
 ## Checking it
 
-Sign in at [localhost:8083](http://localhost:8083) and save a display name — a session
-without a profile is not yet a user of this system. Then:
+Sign in through Keycloak at [localhost:8083](http://localhost:8083). AccountManager
+redirects to `/account`; no separate display-name profile is required. Then:
 
 | Request | `author` | `player` | no session |
 |---|---|---|---|
