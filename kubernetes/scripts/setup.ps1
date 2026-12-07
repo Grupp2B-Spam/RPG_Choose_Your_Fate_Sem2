@@ -27,6 +27,8 @@ param(
     [switch]$WithDashboard
 )
 
+. (Join-Path $PSScriptRoot 'lib\env-file.ps1')
+
 $ErrorActionPreference = 'Stop'
 
 $Namespace         = 'choose-your-fate'
@@ -297,49 +299,13 @@ $ghcrUser = $env:GHCR_USER
 $ghcrToken = $env:GHCR_PAT
 # Both .local directories, nearest first.
 #
-# A git worktree is its own working directory, and .local/ is gitignored, so it
-# is not shared: a checkout and each of its worktrees get a separate one. The
-# JWT keypair being duplicated is harmless -- setup.ps1 generates it per
-# directory -- but a GHCR token is not something to keep two copies of, so this
-# falls back to the main checkout's .local when the worktree has none.
-#
-# git-common-dir is the main checkout's .git from anywhere in the repository,
-# including from a worktree, where plain --git-dir points at the worktree's own
-# administrative directory instead. Its parent is the main working tree.
-# The repository's own .env is checked too, last. It is the same KEY=value
-# format, docker-compose already reads it, and somebody who keeps every other
-# local credential there should not have to keep one apart. It comes last
-# rather than first on purpose: .env has a committed .env.example beside it, so
-# it is the file whose shape the group shares, while .local/ has no committed
-# counterpart and is unambiguously this machine only. A pull token is per
-# person, not per project. Either works; the nearer one wins.
-$roots = @($RepoRoot)
-$commonGitDir = & git -C $RepoRoot rev-parse --git-common-dir 2>$null
-if ($LASTEXITCODE -eq 0 -and $commonGitDir) {
-    $mainCheckout = Split-Path -Parent (Resolve-Path -LiteralPath $commonGitDir.Trim()).Path
-    if ($mainCheckout -ne $RepoRoot) { $roots += $mainCheckout }
-}
-
-$ghcrEnvCandidates = @()
-foreach ($leaf in '.local\ghcr.env', '.env') {
-    foreach ($root in $roots) { $ghcrEnvCandidates += (Join-Path $root $leaf) }
-}
-
-$ghcrEnvFile = $ghcrEnvCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if ((-not $ghcrUser -or -not $ghcrToken) -and $ghcrEnvFile) {
-    foreach ($line in (Get-Content -LiteralPath $ghcrEnvFile)) {
-        $trimmed = $line.Trim()
-        if (-not $trimmed -or $trimmed.StartsWith('#')) { continue }
-        $split = $trimmed.IndexOf('=')
-        if ($split -lt 1) { continue }
-        $key = $trimmed.Substring(0, $split).Trim()
-        # Quotes are stripped so a pasted token survives either style, but the
-        # value is otherwise taken literally -- no escapes, no expansion.
-        $value = $trimmed.Substring($split + 1).Trim().Trim('"').Trim("'")
-        if ($key -eq 'GHCR_USER' -and -not $ghcrUser) { $ghcrUser = $value }
-        if ($key -eq 'GHCR_PAT' -and -not $ghcrToken) { $ghcrToken = $value }
-    }
-    if ($ghcrUser -and $ghcrToken) { Write-Note "Read GHCR credentials from $ghcrEnvFile." }
+# Where the files are and how they are parsed lives in lib/env-file.ps1, which
+# deploy.ps1 uses as well, so the two cannot drift apart about it.
+$repoEnv = Get-RepoEnvironment $RepoRoot
+if (-not $ghcrUser)  { $ghcrUser  = $repoEnv.Values['GHCR_USER'] }
+if (-not $ghcrToken) { $ghcrToken = $repoEnv.Values['GHCR_PAT'] }
+if ($ghcrToken -and $repoEnv.Sources['GHCR_PAT']) {
+    Write-Note "Read GHCR credentials from $($repoEnv.Sources['GHCR_PAT'])."
 }
 if ($ghcrUser -and $ghcrToken) {
     $rendered = kubectl create secret docker-registry ghcr-pull `

@@ -604,6 +604,7 @@ kubernetes/
   scene-read-model/      }
   ingress/               the two route groups
   scripts/               setup, deploy, verify, get-session, loadtest, teardown, set-registry
+    lib/                 shared by the scripts: env-file.ps1 reads .local/ghcr.env and .env
 ```
 
 ### Adding a service
@@ -731,8 +732,9 @@ $env:GHCR_PAT  = '<a PAT with read:packages, and nothing else>'
 .\kubernetes\scripts\setup.ps1
 ```
 
-Retyping that every session gets old, so when either variable is unset
-`setup.ps1` reads the first of these that exists, in this order:
+Retyping that every session gets old, so both scripts read these four files,
+nearest first, and merge them -- `scripts/lib/env-file.ps1` is the one place
+that knows the list:
 
 ```
 .local/ghcr.env                  this working tree
@@ -741,8 +743,11 @@ Retyping that every session gets old, so when either variable is unset
 <main checkout>/.env
 ```
 
-All four take the same shape, and the environment still wins over all of them,
-which keeps a one-off override and a CI runner working unchanged:
+All four take the same `KEY=value` shape. They are merged rather than
+first-one-wins, so a token can live in `.local/` while `CYF_IMAGES` lives in
+`.env` and neither has to move; where the same key appears twice, the nearer
+file wins. For the credential the environment still beats all of them, which
+keeps a one-off override and a CI runner working unchanged:
 
 ```
 GHCR_USER=your-github-username
@@ -753,9 +758,14 @@ GHCR_PAT=ghp_...
 `.local/` is gitignored, so it is not shared -- each worktree would otherwise
 need its own copy of a token that expires. The main checkout is found with
 `git rev-parse --git-common-dir`, which points at the real `.git` from anywhere
-in the repository. And `.env` is read because the repository already has one
-that `docker-compose.yml` uses, and somebody who keeps every other local
-credential there should not have to keep one apart.
+in the repository, unlike `--git-dir`. And `.env` is read because the
+repository already has one that `docker-compose.yml` uses, and somebody who
+keeps every other local setting there should not have to keep one apart.
+
+**Why one shared file and not a parser in each script.** `setup.ps1` and
+`deploy.ps1` both need this, and two copies of the same twelve lines drift:
+one learns about `.env`, the other does not, and the difference only shows up
+when a value lands in the file the wrong script reads.
 
 **`.local/ghcr.env` is still the better of the two**, which is why it is looked
 at first. Not for a technical reason -- `docker-compose.yml` declares no
@@ -840,6 +850,28 @@ GHCR. The pull being demonstrated would silently not happen.
 no network, which is what `verify.ps1` and the demo rest on. `-Images Registry`
 is the one to run when the point is to show the CI path.
 
+**Setting it once instead of every run.** Put `CYF_IMAGES` in any of the files
+below and it becomes the default:
+
+```
+CYF_IMAGES=Auto
+```
+
+Order of precedence: the command line, then `CYF_IMAGES`, then `Local`. So
+`-Images Local` on a single run still overrides a file that says `Registry`,
+without editing anything. The script prints which value it used and where it
+came from:
+
+```
+[ok]   images: Registry (from ...\.local\ghcr.env)
+[ok]   images: Local (from the command line)
+```
+
+That line is not decoration. A setting read silently out of a file nobody
+remembers writing is worse than no setting at all, and a deploy you cannot
+explain afterwards is what this whole section exists to prevent. A value that
+is not one of the three is refused by name, with the file it came from.
+
 ### What is covered, and the two names that do not line up
 
 As of 7 December, seven of nine images resolve from GHCR at `:main`:
@@ -869,6 +901,20 @@ surface as `ImagePullBackOff`:
 
 `deploy.ps1 -Push` still exists for pushing a locally built image up, which
 needs `docker login ghcr.io` first.
+
+### Everything that is not committed, in one list
+
+Two directories hold what a working cluster needs and the repository must not:
+
+| | What is in it |
+|---|---|
+| `.local/` | the JWT keypair, the gateway TLS pair, and `ghcr.env` if you keep the token there |
+| `.env` | what `docker-compose.yml` reads, and `CYF_IMAGES` if you keep it there |
+
+Both are gitignored -- `.local/` twice over, by `.local/` and `**/.local/`.
+`.env.example` is committed and is the template for the second; there is
+deliberately no committed template for the first, because its contents are
+per-person rather than per-project.
 
 ### Two kinds of Dockerfile
 

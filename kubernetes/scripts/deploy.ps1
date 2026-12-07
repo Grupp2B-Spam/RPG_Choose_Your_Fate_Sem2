@@ -57,6 +57,19 @@
 .PARAMETER RegistryTag
     The tag to resolve a digest from. Defaults to main, which CI always writes.
 
+.NOTES
+    SETTING -Images ONCE INSTEAD OF EVERY RUN
+    Put CYF_IMAGES in .local/ghcr.env or in the repository's .env and it
+    becomes the default:
+
+        CYF_IMAGES=Auto
+
+    lib/env-file.ps1 lists the files that are read and in what order. The
+    command line still wins, so -Images on a single run overrides it without
+    editing anything, and the script always prints which value it used and
+    where it came from -- a deploy you cannot explain afterwards is the thing
+    this whole file is trying to avoid.
+
 .PARAMETER SkipBuild
     Apply the manifests without rebuilding. Useful when only a manifest changed.
 
@@ -84,8 +97,11 @@
 #>
 [CmdletBinding()]
 param(
+    # No default here on purpose. It is resolved below, so that a value from a
+    # file can be told apart from one the caller actually typed: a parameter
+    # default would look identical to an explicit -Images Local.
     [ValidateSet('Local', 'Registry', 'Auto')]
-    [string]$Images = 'Local',
+    [string]$Images,
 
     [string]$RegistryTag = 'main',
 
@@ -93,6 +109,8 @@ param(
     [switch]$Push,
     [string[]]$Only
 )
+
+. (Join-Path $PSScriptRoot 'lib\env-file.ps1')
 
 $ErrorActionPreference = 'Stop'
 
@@ -105,6 +123,26 @@ $MavenCache    = 'choose-your-fate-m2'
 function Write-Step { param([string]$Text) Write-Host ''; Write-Host "==> $Text" -ForegroundColor Cyan }
 function Write-Ok   { param([string]$Text) Write-Host "    [ok]   $Text" -ForegroundColor Green }
 function Write-Note { param([string]$Text) Write-Host "    [note] $Text" -ForegroundColor Yellow }
+
+# -Images, in order of precedence: the command line, then CYF_IMAGES in one of
+# the files lib/env-file.ps1 reads, then Local. Local is the fallback because
+# the cluster has to come up on a laptop with no network.
+$imagesSource = 'the default'
+if (-not $PSBoundParameters.ContainsKey('Images')) {
+    $repoEnv = Get-RepoEnvironment $RepoRoot
+    $fromFile = $repoEnv.Values['CYF_IMAGES']
+    if ($fromFile) {
+        if ($fromFile -notin @('Local', 'Registry', 'Auto')) {
+            throw "CYF_IMAGES in $($repoEnv.Sources['CYF_IMAGES']) is '$fromFile'. It has to be Local, Registry or Auto."
+        }
+        $Images = $fromFile
+        $imagesSource = $repoEnv.Sources['CYF_IMAGES']
+    } else {
+        $Images = 'Local'
+    }
+} else {
+    $imagesSource = 'the command line'
+}
 
 function Invoke-Quietly {
     <#
@@ -336,6 +374,8 @@ if ($missingSecrets.Count -gt 0) {
     throw "Missing secrets: $($missingSecrets -join ', '). Run .\kubernetes\scripts\setup.ps1 first."
 }
 Write-Ok 'docker, namespace and secrets are in place'
+Write-Ok "images: $Images (from $imagesSource)"
+
 
 # ---------------------------------------------------------------------------
 # Build
