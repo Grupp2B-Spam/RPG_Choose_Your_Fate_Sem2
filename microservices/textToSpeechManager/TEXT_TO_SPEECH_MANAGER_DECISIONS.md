@@ -443,16 +443,54 @@ Follow-up: Account vault exited with code 137 at 448 MiB. Restore that vault
 to the previously working 512 MiB setting; Character and TTS vaults retain their
 448 MiB trial limits until their own runtime results justify a change.
 
-## 2026-12-07 Keep connection CI independent of local startup ordering
+## 2026-12-06 Use Armeria's GraphQL transport and separate resolver wiring
 
-The Scenes-owned Compose definition calls its database `mongo`; the root startup
-override still used the former `scenes-mongo` name and introduced an incomplete
-service. Correct only the override's reference, preserving Scenes' service and
-volume definitions. Compose validates the whole model before starting selected
-services, so the stale name also prevented Recap/TTS's four dependencies starting.
+Replace the controller's handwritten GraphQL HTTP parsing/serialization with the
+existing server framework's `armeria-graphql` module. Retain the controller as the
+JSON POST authentication boundary, extract the mutation into `SpeechMutationResolver`,
+and put schema wiring and error mapping in `SpeechGraphQlConfiguration`. Return a
+typed payload instead of a field-name map. Keep GraphQL Java at the version required
+by Armeria 1.42.0 (26.0), overriding Boot's older managed version to avoid incompatible
+runtime APIs. Use the blocking executor because the existing workflow performs JDBC,
+RabbitMQ confirmations and bounded polling.
 
-Use explicit `-f docker-compose.yml` in the connection workflow's startup and cleanup
-commands. CI must use the service-owned stores and shared broker without inheriting
-the low-memory development startup chain. Validate base and staged configurations
-before container startup and trigger the workflow for override/Scenes Compose changes.
-Keep provider mocks and all live-test scenarios unchanged.
+Keep the SDL, endpoint, arguments, state values, empty URL for non-ready results,
+TTS-owned voice/model configuration, cache identity, retries, RabbitMQ/CloudEvent
+processing, Keycloak validation, timeouts and MinIO ownership. `getOrCreateSpeech`
+remains a mutation because a miss can create work. A separate Spring web stack,
+subscriptions, pagination and DataLoader are unnecessary for this one-field workflow.
+
+Retain all existing tests and add network regression cases for selected operations,
+aliases/fragments, variable validation, malformed bodies, bounded pending results,
+terminal failed jobs and sanitized dependency errors. Paid providers stay mocked.
+Full broker/MySQL/MinIO live tests still need their existing CI infrastructure.
+
+References: [Armeria GraphQL service](https://armeria.dev/docs/server/graphql/)
+and [GraphQL over HTTP guidance](https://graphql.org/learn/serving-over-http/).
+
+## 2026-12-06 Adapt GraphQL cleanup to the main-based branch
+
+The GraphQL cleanup was moved to a branch based directly on main. This base uses
+the shared internal secret and verified AccountManager-ID contract, rather than
+the separate Keycloak resource-server changes from the previous branch. Adapt
+the controller and connection tests to the existing `InternalSecurity` API:
+one `X-Gateway-Secret` and one `X-Account-Manager-Id`. Reject missing, invalid and
+duplicate identity headers before resolving GraphQL fields. Use the existing
+test-owned credential fixture; do not reference JWT test helpers or configuration
+classes absent from this branch. Retain the GraphQL transport, typed resolver and
+business workflow. The earlier Keycloak sections describe work on the other branch,
+not an authentication migration included in this main-based GraphQL cleanup.
+
+## 2026-12-07 Reconcile GraphQL transport with the merged Keycloak implementation
+
+This branch now includes the Keycloak resource-server code. Its single-argument
+`InternalSecurity.requireCaller` validates an Authorization bearer token; the
+controller still passed the shared secret and account ID from the previous branch
+base, causing compilation to fail. Supersede the branch-only adaptation above:
+authenticate exactly one Authorization header, and keep the existing JWT validator
+and USER/ADMIN authorization. Do not add a legacy shared-secret overload or fallback.
+
+Restore the connection test's access-token setup using its existing ephemeral RSA
+key/JWKS helper. Verify invalid/duplicate bearer credentials, rejection of the old
+identity headers, and signed tokens without an application role before work can be
+published. Keep all GraphQL, queue, storage and generation behavior unchanged.
