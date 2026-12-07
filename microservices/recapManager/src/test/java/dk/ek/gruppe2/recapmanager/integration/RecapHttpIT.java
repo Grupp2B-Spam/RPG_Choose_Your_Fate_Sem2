@@ -24,13 +24,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = AiController.class, properties = {
-        "app.security.internal-secret=test-internal-secret"})
-@Import({SecurityConfig.class, ApiVersionConfig.class, RecapExceptionHandler.class, RecapHttpIT.TestSecurity.class})
+        "app.security.issuer=https://test.invalid"})
+@Import({SecurityConfig.class, KeycloakConfiguration.class, ApiVersionConfig.class, RecapExceptionHandler.class, RecapHttpIT.TestSecurity.class})
 class RecapHttpIT {
     @TestConfiguration
     @EnableWebSecurity
     static class TestSecurity {}
     @Autowired MockMvc mvc;
+    @MockitoBean org.springframework.security.oauth2.jwt.JwtDecoder decoder;
+    @org.junit.jupiter.api.BeforeEach void tokens() {
+        when(decoder.decode("test-token")).thenReturn(dk.ek.gruppe2.recapmanager.support.KeycloakTestTokens.authentication("42", "USER").getToken());
+        when(decoder.decode("wrong-secret")).thenThrow(new org.springframework.security.oauth2.jwt.BadJwtException("Invalid"));
+        when(decoder.decode("browser-token")).thenThrow(new org.springframework.security.oauth2.jwt.BadJwtException("Invalid"));
+    }
     @MockitoBean RecapService recaps;
     @MockitoBean AiService ai;
     private static final String URL = "/choose-your-fate/ai/ask";
@@ -41,8 +47,7 @@ class RecapHttpIT {
         mvc.perform(post(URL).contentType("application/json")
                 .content("{\"characterId\":1,\"requestType\":\"PATH_SUMMARY\",\"audio\":true}")
                 .header("X-API-VERSION", "2")
-                .header("X-Account-Manager-Id", "42")
-                 .header("X-Gateway-Secret", "test-internal-secret"))
+                .header("Authorization", "Bearer test-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.response").value("A journey"))
                 .andExpect(jsonPath("$.audioStatus").value("PENDING"));
@@ -56,8 +61,7 @@ class RecapHttpIT {
         when(ai.handleRequest(any())).thenReturn("A journey");
         mvc.perform(post("/choose-your-fate/ai/ask").header("X-API-VERSION", "1")
                 .contentType("application/json").content("{\"characterId\":1,\"requestType\":\"PATH_SUMMARY\"}")
-                .header("X-Account-Manager-Id", "42")
-                 .header("X-Gateway-Secret", "test-internal-secret"))
+                .header("Authorization", "Bearer test-token"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.response").value("A journey"))
                 .andExpect(jsonPath("$.audioStatus").doesNotExist())
                 .andExpect(jsonPath("$.audioUrl").doesNotExist());
@@ -67,8 +71,7 @@ class RecapHttpIT {
     @Test void versionTwoDefaultsToTextOnly() throws Exception {
         when(recaps.latest(any())).thenReturn(new AiResponseV2DTO("A journey", AudioStatus.NOT_REQUESTED, null, null));
         mvc.perform(post(URL).header("X-API-VERSION", "2").contentType("application/json").content(BODY)
-                .header("X-Account-Manager-Id", "42")
-                 .header("X-Gateway-Secret", "test-internal-secret"))
+                .header("Authorization", "Bearer test-token"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.audioStatus").value("NOT_REQUESTED"));
         var captured = ArgumentCaptor.forClass(AiRequestV2DTO.class);
         verify(recaps).latest(captured.capture());
@@ -85,8 +88,7 @@ class RecapHttpIT {
     void versionTwoRejectsEachInvalidFieldIndependently(String body) throws Exception {
         mvc.perform(post(URL).header("X-API-VERSION", "2").contentType("application/json")
                 .content(body)
-                .header("X-Account-Manager-Id", "42")
-                 .header("X-Gateway-Secret", "test-internal-secret"))
+                .header("Authorization", "Bearer test-token"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(recaps, ai);
     }
@@ -101,19 +103,15 @@ class RecapHttpIT {
     @Test void invalidCredentialCannotSpoofGatewayIdentity() throws Exception {
         mvc.perform(post(URL).header("X-API-VERSION", "2").contentType("application/json").content(BODY)
                 .header("X-Account-Manager-Id", "42")
-                .header("X-Gateway-Secret", "wrong-secret"))
+                .header("Authorization", "Bearer wrong-secret"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(recaps, ai);
     }
 
-    @Test void missingOrRepeatedAccountIdentityCannotReachBusinessLogic() throws Exception {
+    @Test void spoofedAccountHeadersDoNotAuthenticate() throws Exception {
         mvc.perform(post(URL).header("X-API-VERSION", "2").contentType("application/json").content(BODY)
-                 .header("X-Gateway-Secret", "test-internal-secret"))
-                .andExpect(status().isForbidden());
-        mvc.perform(post(URL).header("X-API-VERSION", "2").contentType("application/json").content(BODY)
-                .header("X-Account-Manager-Id", "42", "43")
-                 .header("X-Gateway-Secret", "test-internal-secret"))
-                .andExpect(status().isForbidden());
+                .header("X-Gateway-Secret", "test-internal-secret").header("X-Account-Manager-Id", "42"))
+                .andExpect(status().isUnauthorized());
         verifyNoInteractions(recaps, ai);
     }
 
@@ -126,9 +124,9 @@ class RecapHttpIT {
         verifyNoInteractions(recaps, ai);
     }
 
-    @Test void repeatedInternalCredentialCannotReachBusinessLogic() throws Exception {
+    @Test void malformedBearerCredentialCannotReachBusinessLogic() throws Exception {
         mvc.perform(post(URL).header("X-API-VERSION", "2").contentType("application/json").content(BODY)
-                .header("X-Gateway-Secret", "test-internal-secret", "test-internal-secret")
+                .header("Authorization", "Bearer test-token, Bearer test-token")
                 .header("X-Account-Manager-Id", "42"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(recaps, ai);

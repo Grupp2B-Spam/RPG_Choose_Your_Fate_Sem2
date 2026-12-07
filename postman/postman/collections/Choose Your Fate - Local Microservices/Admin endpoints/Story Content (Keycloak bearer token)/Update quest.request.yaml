@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{story_url}}/admin/quests/{{quest_id}}"
+method: PUT
+headers:
+  "X-API-VERSION": "1"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Example quest",
+      "description": "An adventure",
+      "rewardItemIds": []
+    }
+order: 33000

@@ -43,8 +43,7 @@ class SpeechServerCT {
                         "operationName", "GetOrCreateSpeech", "variables", Map.of("text", text, "waitMillis", wait)))));
     }
     private JsonNode lookup(String text, int wait) throws Exception {
-        var response = http.send(request(text, wait).header("X-Gateway-Secret", "caller-token")
-                .header("X-Account-Manager-Id", "1").build(), HttpResponse.BodyHandlers.ofString());
+        var response = http.send(request(text, wait).header("Authorization", "Bearer " + accessToken).build(), HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
         return json.readTree(response.body());
     }
@@ -91,7 +90,7 @@ class SpeechServerCT {
         assertThat(response.statusCode()).isEqualTo(expectedStatus);
     }
     @Test void unsupportedGraphQlFieldsAreRejectedBeforeGeneration() throws Exception {
-        var builder = request(f.spec.text(), 0).header("X-Gateway-Secret", "caller-token").header("X-Account-Manager-Id", "1")
+        var builder = request(f.spec.text(), 0).header("Authorization", "Bearer " + accessToken)
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("query",
                         "mutation{getOrCreateSpeech(text:\"A journey\",waitMillis:0,voiceId:\"caller choice\"){status}}"))));
         var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());

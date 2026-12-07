@@ -22,7 +22,8 @@ services:
         condition: service_healthy
         
   character-vault:
-    mem_limit: 768m
+    # Restore the previously working cap after the 384 MiB startup trial failed.
+    mem_limit: 512m
     command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     container_name: character-vault

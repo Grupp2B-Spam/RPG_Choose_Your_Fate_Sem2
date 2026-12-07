@@ -2,6 +2,7 @@ name: monitoring
 
 services:
   loki:
+    mem_limit: 512m
     image: grafana/loki:3.7.0
     container_name: loki
     ports:
@@ -13,6 +14,7 @@ services:
     restart: unless-stopped
 
   grafana:
+    mem_limit: 256m
     image: grafana/grafana:latest
     container_name: grafana
     ports:
@@ -25,6 +27,7 @@ services:
     restart: unless-stopped
 
   alloy:
+    mem_limit: 256m
     image: grafana/alloy:latest
     container_name: alloy
     ports:

@@ -1,4 +1,6 @@
 # Root compose for the whole system.
+# Root docker-compose.override.yml adds staged startup on low-memory machines.
+# Include order does not control container startup; see COMPOSE_STARTUP.md.
 #
 # Each microservice owns a compose file next to its code, describing the service and the
 # database it owns. They are merged into one project here, so everything shares a network

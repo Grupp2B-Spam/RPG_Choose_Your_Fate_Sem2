@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/quests"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "sceneId": 1,
+      "description": "Example quest"
+    }
+auth:
+  type: noauth
+order: 22000

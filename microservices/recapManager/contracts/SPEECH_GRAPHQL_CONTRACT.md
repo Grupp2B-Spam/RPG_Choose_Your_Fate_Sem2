@@ -5,9 +5,10 @@ TTS serves `POST /graphql` on its existing port (9093 locally). RecapManager use
 `SPEECH_GRAPHQL_URL`, including the scheme and `/graphql` path. Its local profile
 and Compose definition already select the matching local address.
 
-Send `Content-Type: application/json`, and the authenticated `X-Gateway-Secret`
-and verified `X-Account-Manager-Id` HTTP headers from the
-[identity contract](GATEWAY_IDENTITY_CONTRACT.md). Credentials are never body fields.
+Send `Content-Type: application/json` and `Authorization: Bearer <access-token>`.
+Both services validate the Keycloak signature/issuer/audience/lifetime and require
+USER or ADMIN. Recap forwards its verified token unchanged; identity/role headers
+are ignored. See the [security contract](GATEWAY_IDENTITY_CONTRACT.md).
 
 ```graphql
 mutation GetOrCreateSpeech($text: String!, $waitMillis: Int!) {
@@ -38,8 +39,8 @@ A successful envelope contains `data.getOrCreateSpeech` with a 64-character hash
 `READY`, `PENDING` or `FAILED`, and a signed `audioUrl` for READY (otherwise an empty
 string). Audio bytes stay in MinIO; RecapManager returns the URL without storing it.
 
-Missing/wrong credentials return HTTP 401; missing/invalid/duplicate verified
-account IDs return 403. Input/generation errors use GraphQL `errors` with
+Missing/invalid/duplicate bearer credentials return HTTP 401; valid tokens without
+USER or ADMIN return 403. Input/generation errors use GraphQL `errors` with
 `extensions.code=BAD_USER_INPUT` or `UNAVAILABLE`. Clients must inspect errors even
 when HTTP is 200. Recap rejects partial/error envelopes, propagates authentication
 failures, returns PENDING on a transport deadline, and preserves text with

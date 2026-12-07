@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{tts_url}}/health/ready"
+method: GET
+auth:
+  type: noauth
+order: 4000

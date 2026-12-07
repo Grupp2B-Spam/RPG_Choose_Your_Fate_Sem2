@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/loadout/{{character_id}}"
+method: GET
+auth:
+  type: noauth
+order: 3000

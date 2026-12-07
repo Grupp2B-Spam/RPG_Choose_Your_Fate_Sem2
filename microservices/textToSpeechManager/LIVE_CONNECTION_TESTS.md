@@ -6,6 +6,12 @@ RabbitMQ/MinIO/service connectivity. `.\mvnw.cmd -Plive-connections verify` runs
 units and the explicit real connection suite. Missing dependencies/settings cause
 failures, not skips. Reports are in `target/live-connection-reports`.
 
+GitHub Actions starts the broker and stores using `docker compose -f docker-compose.yml`.
+The explicit file excludes the root override's development startup chain, so the
+connection job does not also start Keycloak, AccountManager or unrelated services.
+The job validates both base and staged configurations before starting containers,
+and uses the same explicit base file when removing its disposable volumes.
+
 Create the ignored `.local/live-connections.properties` file if using file-based
 settings, then supply actual settings and internal
 credentials. Environment variables override the file; `LIVE_TEST_CONFIG` selects an

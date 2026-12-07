@@ -24,7 +24,7 @@ def prepare():
     # database, broker, storage and internal authentication settings agree.
     credentials = {name: secrets.token_hex(24) for name in (
         "MYSQL_ROOT_PASSWORD", "TTS_MYSQL_PASSWORD", "TTS_MYSQL_ROOT_PASSWORD",
-        "RABBITMQ_PASSWORD", "TTS_LOCAL_MINIO_PASSWORD", "INTERNAL_GATEWAY_SECRET", "TTS_EVENT_SECRET")}
+        "RABBITMQ_PASSWORD", "TTS_LOCAL_MINIO_PASSWORD", "TTS_EVENT_SECRET")}
     for name,value in credentials.items():
         export(name,value,secret=True)
     # Tests run on the runner host, so clients use localhost and published Compose
@@ -38,7 +38,7 @@ def prepare():
         "MINIO_BUCKET": "tts-ci-audio", "MINIO_REGION": "us-east-1",
         "LIVE_TEST_TTS_MYSQL_URI": "jdbc:mysql://localhost:3313/tts_metadata?connectionTimeZone=UTC",
         "LIVE_TEST_TTS_MYSQL_USERNAME": "ci_tts", "LIVE_TEST_TTS_MYSQL_PASSWORD": credentials["TTS_MYSQL_PASSWORD"],
-        "LIVE_TEST_ACCOUNT_ID": "42", "LIVE_TEST_CHARACTER_ID": "1", "LIVE_TEST_TIMEOUT_SECONDS": "120",
+        "LIVE_TEST_SUBJECT": "42", "LIVE_TEST_CHARACTER_ID": "1", "LIVE_TEST_TIMEOUT_SECONDS": "120",
     }
     # Some client settings repeat a generated credential under another variable
     # name (for example MINIO_SECRET_KEY); mask those aliases as well.

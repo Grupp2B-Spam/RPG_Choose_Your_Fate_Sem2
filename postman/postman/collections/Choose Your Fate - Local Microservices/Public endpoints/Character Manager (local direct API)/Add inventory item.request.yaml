@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/inventories/{{inventory_id}}/items/{{item_id}}"
+method: POST
+headers:
+  "Idempotency-Key": "{{$guid}}"
+auth:
+  type: noauth
+order: 26000

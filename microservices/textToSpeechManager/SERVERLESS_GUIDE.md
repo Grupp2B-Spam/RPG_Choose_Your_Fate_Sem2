@@ -125,9 +125,10 @@ See [Knative RabbitMQSource](https://knative.dev/docs/eventing/sources/rabbitmq-
 
 ## Internal identity and authenticated event delivery
 
-GraphQL requires `x-gateway-secret` and a verified `x-account-manager-id`. These
-services do not validate Keycloak tokens or browser sessions. AccountManager and
-the gateway own those checks. See the [gateway identity contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md).
+GraphQL requires a Keycloak bearer access token with USER or ADMIN. Each service
+validates its signature, issuer, audience and lifetime; the gateway forwards the
+access token obtained through AccountManager's session flow. These services do
+not implement browser login. See the [security contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md).
 
 The HTTP event sink separately requires `X-Event-Secret` matching `TTS_EVENT_SECRET`.
 CloudEvent headers are not proof of sender identity. Configure the delivery
@@ -141,8 +142,7 @@ transport and inject secrets through the deployment mechanism.
 Route calls through the Knative service URL or its configured gateway. Sending
 requests directly to a revision pod or bypassing Knative with an ordinary
 Kubernetes Service cannot activate a zero-replica application. External NGINX
-must forward to the Knative route, preserve its host, `/graphql` path, internal
-credential and verified account headers. Ordinary HTTP/1.1 proxying is supported;
+must forward to the Knative route, preserve its host, `/graphql` path and Authorization header. Ordinary HTTP/1.1 proxying is supported;
 no gRPC-specific ingress mode is required. TLS may terminate at the trusted edge,
 with protected internal HTTP or HTTPS as configured by the cluster owner. Expose
 only the intended caller route publicly; `/events/recap` and probes stay internal.
@@ -208,7 +208,7 @@ need no production credentials.
 | Metadata | `MYSQL_URI`, `MYSQL_USERNAME`, `MYSQL_PASSWORD` |
 | Audio | `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` |
 | RabbitMQ | `RABBITMQ_HOST`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` |
-| Internal requests | `INTERNAL_GATEWAY_SECRET` |
+| Keycloak validation | `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI`, `KEYCLOAK_AUDIENCE` |
 | HTTP event delivery | `TTS_EVENT_SECRET` |
 | Synthesis | `ELEVEN_LABS_API_KEY` (required; real ElevenLabs synthesis in every profile) |
 
@@ -235,7 +235,7 @@ MinIO and metadata MySQL belong to this service's Compose file. Local applicatio
 startup creates the missing private bucket; no bootstrap container is required. Production still uses a pre-provisioned bucket
 and restricted credentials. The root includes the service's Compose file alongside
 RecapManager and the shared broker. The local
-profiles use internal credential validation and real application integrations; they do not test scale to zero.
+profiles use bearer token validation and real application integrations; they do not test scale to zero.
 
 Run `./mvnw.cmd clean verify` from this directory on Windows, or
 `bash ./mvnw clean verify` on Linux/macOS. Unit, integration and connection tests

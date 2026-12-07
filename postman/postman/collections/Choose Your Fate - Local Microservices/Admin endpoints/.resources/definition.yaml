@@ -1,0 +1,3 @@
+$kind: collection
+description: "Story Content authoring requires the Keycloak ADMIN role."
+order: 2000

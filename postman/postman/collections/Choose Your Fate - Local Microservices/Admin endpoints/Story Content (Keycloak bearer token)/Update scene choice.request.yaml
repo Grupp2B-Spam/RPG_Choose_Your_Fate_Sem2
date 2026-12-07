@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{story_url}}/admin/scenes/{{scene_id}}/choices/{{choice_id}}"
+method: PUT
+headers:
+  "X-API-VERSION": "1"
+body:
+  type: json
+  content: |-
+    {
+      "destinationSceneId": 1,
+      "label": "Continue",
+      "beat": "The adventurer continues.",
+      "requirements": [],
+      "effects": []
+    }
+order: 27000

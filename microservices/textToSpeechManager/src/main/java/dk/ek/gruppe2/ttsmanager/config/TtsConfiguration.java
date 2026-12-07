@@ -101,8 +101,9 @@ public class TtsConfiguration {
         return new SpeechEvents(processor, policy, security, json, jdbc, jobs);
     }
 
-    @Bean public InternalSecurity security(Environment env) {
-        return new InternalSecurity(env.getProperty("tts.internal-secret", ""), env.getProperty("tts.event-secret", ""));
+    @Bean public InternalSecurity security(Environment env, org.springframework.security.oauth2.jwt.JwtDecoder decoder,
+                                           org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter converter) {
+        return new InternalSecurity(decoder, converter, env.getProperty("tts.event-secret", ""));
     }
 
     static String required(Environment env, String key) {
