@@ -3,7 +3,6 @@ package dk.ek.gruppe2.accountmanager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -23,6 +22,12 @@ import org.springframework.web.util.UriComponentsBuilder;
 class SecurityConfiguration {
     private static final String OIDC_ENDPOINTS = "/protocol/openid-connect";
     private static final String CLIENT_ID = "account-manager";
+
+    /** Both authenticate the request itself; neither can rely on a session existing. */
+    private static final String[] SESSIONLESS_DELETION_ENDPOINTS = {
+            "/api/accounts/deletion/cancel",
+            "/api/accounts/deletion/*/receipt"
+    };
 
     @Bean
     ClientRegistrationRepository keycloakClient(
@@ -62,11 +67,21 @@ class SecurityConfiguration {
                 .build().encode().toUriString();
 
         return http
-                .csrf(Customizer.withDefaults())
+                // The two deletion endpoints below carry their own credential in the
+                // request — a one-time token and the gateway secret — rather than a
+                // session cookie, so there is no cookie for a cross-site form to ride on
+                // and nothing for a CSRF token to protect.
+                .csrf(csrf -> csrf.ignoringRequestMatchers(SESSIONLESS_DELETION_ENDPOINTS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+                .authorizeHttpRequests(requests -> requests
+                        // Deliberately reachable without a session. Phase 1 of the deletion
+                        // saga disables the Keycloak user, so the one person entitled to
+                        // cancel can no longer sign in to do it; and the receipt is worth
+                        // reading precisely when the account it describes is gone.
+                        .requestMatchers(SESSIONLESS_DELETION_ENDPOINTS).permitAll()
+                        .anyRequest().authenticated())
                 .oauth2Login(login -> login
                         .defaultSuccessUrl(webOrigin + "/account", true)
                         .failureUrl(webOrigin + "/?login=failed"))
