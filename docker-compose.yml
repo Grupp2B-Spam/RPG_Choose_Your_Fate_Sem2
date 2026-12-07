@@ -42,7 +42,7 @@ services:
           create_host_path: false
 
   frontend:
-    mem_limit: 128m
+    mem_limit: 768m
     profiles: ["prod", "gateway"]
     build:
       context: ./choose-your-fate-frontend
@@ -53,7 +53,7 @@ services:
       - "5173:80"
 
   gateway:
-    mem_limit: 128m
+    mem_limit: 768m
     profiles: ["gateway"]
     image: nginx:alpine
     environment:
