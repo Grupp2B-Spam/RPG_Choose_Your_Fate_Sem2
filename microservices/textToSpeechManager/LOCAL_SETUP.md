@@ -80,11 +80,10 @@ volumes to repair a password mismatch. See
 
 ## Run TextToSpeechManager in Docker Desktop
 
-Set `ELEVEN_LABS_API_KEY` for real speech. The local internal credential defaults
-are aligned across Compose and host profiles. Set `INTERNAL_GATEWAY_SECRET` and
-`TTS_EVENT_SECRET` explicitly for deployment and keep them separate from the
-AccountManager login/session-check secrets. See the
-[gateway identity contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md).
+Set `ELEVEN_LABS_API_KEY` for real speech and the three `KEYCLOAK_*` settings
+in the ignored root `.env`. Both services validate access tokens independently.
+Keep `TTS_EVENT_SECRET` separate for HTTP CloudEvent delivery. See the
+[security contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md).
 
 ```powershell
 docker compose up -d --build --wait rabbitmq text-to-speech-manager
@@ -98,8 +97,8 @@ required. A normal root `docker compose up -d --build` also includes the speech
 application alongside the other default services.
 
 Stop any existing Maven/VS Code speech runner first so port 9093 is available.
-Authentication uses the shared internal credential and verified AccountManager ID.
-RabbitMQ messages contain no credentials. These services do not call Keycloak.
+Authentication validates the Keycloak bearer token using the configured public keys.
+RabbitMQ messages contain no credentials. Keycloak keys are fetched lazily and cached.
 
 This Compose application always uses Spring's `local` profile: it initializes
 the bucket and consumes RabbitMQ directly. Synthesis uses the real ElevenLabs API. It
@@ -190,7 +189,7 @@ RecapManager listens on 8090 and declares its RabbitMQ exchange. The speech loca
 profile declares the same exchange, so either application can start first. Both
 services require the agreed API audience and trusted gateway subject configuration.
 Ownership fixtures have been removed. StoryPathManager's normal journey response
-must include `character_id` and the owning AccountManager `account_id`, even when
+must include `characterId` and the owning Keycloak `ownerSubject`, even when
 there are no new choices. RecapManager checks that association before using or
 returning the narrative. It makes no separate CharacterManager request.
 
@@ -221,7 +220,7 @@ In a second terminal whose working directory is
 ```
 
 Its local defaults use port 9093 and the service-owned dependencies above.
-Internal credential checks remain active. The local RabbitMQ
+Keycloak bearer-token validation remains active. The local RabbitMQ
 consumer creates the matching exchange, its queues and binding; no event-delivery
 platform is required. No runtime audio file or mock provider can be selected.
 
@@ -243,14 +242,13 @@ use `local-internal-development-only`; HTTP event delivery separately uses
 ## Request a summary with audio
 
 Normally the frontend calls the gateway, which performs the AccountManager session
-check and supplies the internal headers. The gateway sender is outside this setup.
-For an authorized internal smoke test, supply the configured internal credential
-and an actual AccountManager ID. Never expose that credential to browser code:
+check and forwards the access token. For a direct smoke test, obtain a valid
+Keycloak access token through the agreed AccountManager flow. Recap ownership also
+needs the StoryPath owner subject to match the verified token sub:
 
 ```powershell
-$internalSecret = Read-Host 'Configured internal service credential'
-$accountId = Read-Host 'Verified AccountManager accountId'
-$headers = @{ 'X-Gateway-Secret' = $internalSecret; 'X-API-VERSION' = '2'; 'X-Account-Manager-Id' = $accountId }
+$accessToken = Read-Host 'Keycloak access token'
+$headers = @{ Authorization = "Bearer $accessToken"; 'X-API-VERSION' = '2' }
 $body = @{ characterId = 1; requestType = 'PATH_SUMMARY'; audio = $true } | ConvertTo-Json
 $result = Invoke-RestMethod -Method Post -Uri 'http://localhost:8090/choose-your-fate/ai/ask' -Headers $headers -ContentType 'application/json' -Body $body
 $result
@@ -265,12 +263,11 @@ may change. The gateway owns session verification before each protected request.
 ## Direct GraphQL request
 
 The same JSON body can be used in Postman (`POST http://localhost:9093/graphql`)
-or PowerShell. Use your configured internal credential and verified account ID:
+or PowerShell. Use a valid Keycloak access token:
 
 ```powershell
 $headers = @{
-  'X-Gateway-Secret' = (Read-Host 'Configured internal service credential')
-  'X-Account-Manager-Id' = (Read-Host 'Verified AccountManager accountId')
+  Authorization = 'Bearer ' + (Read-Host 'Keycloak access token')
 }
 $body = @{
   operationName = 'GetOrCreateSpeech'

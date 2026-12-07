@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{recap_url}}/choose-your-fate/ai/ask"
+method: POST
+headers:
+  X-API-VERSION: "2"
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "requestType": "PATH_SUMMARY",
+      "characterId": 1,
+      "audio": true
+    }
+order: 3000

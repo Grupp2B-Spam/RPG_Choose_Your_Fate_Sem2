@@ -433,3 +433,33 @@ headers. Error or partial GraphQL data fails closed, including HTTP 200 response
 URLs include `/graphql`; HTTPS is the default, with local/Compose HTTP settings.
 Connection tests and the CI application-to-application scenario now use GraphQL;
 paid providers remain test-only mocks. Both services must be deployed together.
+
+
+## 2026-12-04 Keycloak resource-server authentication
+
+Status: accepted; supersedes the shared internal credential/identity-header setup.
+Mirror StoryContentManager's Nimbus JWT validation: configured JWKS, issuer,
+expiry/not-before, audience and realm/client role conversion. AccountManager owns
+login/registration and the gateway forwards its access token. Recap forwards that
+verified token unchanged over GraphQL; TTS validates it independently. USER or ADMIN
+is required; Recap ownership still has no ADMIN bypass. Swagger/probes remain public.
+RabbitMQ messages and the separate HTTP event-delivery credential stay unchanged.
+
+The supplied settings stay in ignored root .env, with explicit Compose and IDE
+network addresses. No PEM keys, runtime mocks or shared-secret player fallback.
+Tests use ephemeral signing keys/public JWKS, never production keys or paid providers.
+
+Ownership now uses the verified Keycloak sub, matching the current system setup.
+StoryPath's consumer contract returns ownerSubject rather than an AccountManager ID.
+Recap migration V5 retires numeric ownership associations; fresh authorized StoryPath
+responses repopulate subjects. Existing narratives/checkpoints/outbox are preserved.
+No custom account-ID claim, numeric identity mapping or header fallback is needed.
+
+## 2026-12-07 Use the explicit base Compose file for connection CI
+
+Recap/TTS connection CI starts only RabbitMQ, recap vault, TTS metadata vault and
+MinIO before launching the test-owned applications. Select `-f docker-compose.yml`
+for both startup and cleanup so the local staged override does not start unrelated
+applications. Correct that override's obsolete `scenes-mongo` reference to the
+Scenes-owned `mongo` service. Validate both Compose models before CI container
+startup; actual connection tests and paid-provider mocks remain unchanged.

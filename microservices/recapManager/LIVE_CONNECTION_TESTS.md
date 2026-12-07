@@ -70,7 +70,7 @@ TTS. Reports are written under `target/live-connection-reports` in RecapManager.
 
 1. Create a private `.local/live-connections.properties` file if using file-based settings.
    This directory is ignored by Git. Fill in actual addresses, credentials and
-   internal credentials; never commit them. Environment variables with the same names
+   bearer credentials; never commit them. Environment variables with the same names
    override this file. `LIVE_TEST_CONFIG` can select another properties file.
 2. Run RabbitMQ, both MySQL vaults and MinIO. Start TTS separately using
    its own test runner and a mocked ElevenLabs provider. Set `LIVE_TEST_TTS_GRAPHQL_URL`,
@@ -88,13 +88,13 @@ TTS. Reports are written under `target/live-connection-reports` in RecapManager.
     client-only StoryPath connection check reads its saved checkpoint from the Recap
     vault, so that database and its initialized `character_path` table are required too.
 4. Put at least one real unprocessed choice in StoryPath for this character before
-   **each** run. StoryPath must return its actual AccountManager owner on every
-   page, including empty responses. Use that owner for `LIVE_TEST_ACCOUNT_ID`.
+   **each** run. StoryPath must return its actual Keycloak owner subject on every
+   page, including empty responses. Use that subject for `LIVE_TEST_SUBJECT`.
    Pause concurrent writers while testing so the second request has no new choices.
-5. Configure the same `INTERNAL_GATEWAY_SECRET` for this test and the independently
-   running TTS instance. Use a canonical positive AccountManager ID for
-   `LIVE_TEST_ACCOUNT_ID`. The test acts as the authenticated gateway; it does not
-   log in users or verify browser sessions. That belongs to AccountManager.
+5. For a manually managed run, supply `LIVE_TEST_ACCESS_TOKEN` and the matching
+   `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI`, `KEYCLOAK_AUDIENCE`. StoryPath scenarios require `LIVE_TEST_SUBJECT` to match
+   the token’s `sub` and the returned `ownerSubject`. CI's TTS host emits an ephemeral signed token and its
+   test-only public JWKS endpoint; it does not exercise a real Keycloak login.
 6. Run `.\mvnw.cmd -Plive-connections verify`.
 
 Ollama and ElevenLabs are mocked inside test sources. The workflow starts the **real

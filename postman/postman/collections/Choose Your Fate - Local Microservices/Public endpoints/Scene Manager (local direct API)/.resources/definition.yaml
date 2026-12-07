@@ -1,0 +1,3 @@
+$kind: collection
+description: Direct service endpoints currently do not enforce user authentication. Select valid IDs from existing scene data. Choosing a scene publishes an event.
+order: 3000

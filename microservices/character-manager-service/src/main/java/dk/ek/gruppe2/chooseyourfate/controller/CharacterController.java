@@ -4,8 +4,13 @@ import dk.ek.gruppe2.chooseyourfate.dto.CharacterResponseDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.CharacterViewResponseDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.CreateCharacterRequestDTO;
 import dk.ek.gruppe2.chooseyourfate.dto.MultipleCharacterViewsResponseDto;
+import dk.ek.gruppe2.chooseyourfate.security.GatewayIdentity;
 import dk.ek.gruppe2.chooseyourfate.service.CharacterService;
 
+import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
 
@@ -37,23 +42,35 @@ public class CharacterController {
 
     // Returns the character screen view with character, chapter, race, stats, and creation-limit info together.
     @GetMapping("/all/view")
-    public MultipleCharacterViewsResponseDto getCharacterViewById(@RequestBody Integer accountId) {
-        return characterService.getCharactersViewBy_AccountId(accountId);
+    public MultipleCharacterViewsResponseDto getOwnedCharacterViews() {
+        return characterService.getOwnedCharacterViews();
     }
 
     @PostMapping
     public CharacterResponseDTO createCharacter(
-        @RequestBody CreateCharacterRequestDTO request, Integer accountId) {
-        return characterService.createCharacter(accountId, request);
+            @Valid @RequestBody CreateCharacterRequestDTO request) {
+
+        return characterService.createCharacter(request);
     }
 
     @DeleteMapping("/{id}")
     public void deleteCharacter(@PathVariable Integer id) {
         characterService.deleteCharacter(id);
     }
-    
+
     @GetMapping("/all")
-    public List<CharacterResponseDTO> getCharactersByAccountId(@RequestBody Integer accountId) {
-        return characterService.getCharactersByAccountId(accountId);
+    public List<CharacterResponseDTO> getOwnedCharacters() {
+        return characterService.getOwnedCharacters();
+    }
+
+    @GetMapping("/identity")
+    public Map<String, Object> getIdentity(
+            JwtAuthenticationToken authentication) {
+
+        return Map.of(
+                "subject", GatewayIdentity.subject(),
+                "issuer", authentication.getToken().getIssuer().toString(),
+                "authorities", authentication.getAuthorities()
+        );
     }
 }

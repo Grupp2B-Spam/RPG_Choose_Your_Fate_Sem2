@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{scene_url}}/scenes/{{scene_id}}/nextscenes"
+method: GET
+auth:
+  type: noauth
+order: 2000

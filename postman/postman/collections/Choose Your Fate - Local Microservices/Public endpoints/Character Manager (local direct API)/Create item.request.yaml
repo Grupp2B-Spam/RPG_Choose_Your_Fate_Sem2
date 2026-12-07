@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/items"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "name": "Example item",
+      "description": "Example",
+      "type": "CONSUMABLE"
+    }
+auth:
+  type: noauth
+order: 19000

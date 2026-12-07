@@ -18,6 +18,7 @@ class CharacterAuthorizationServiceTest {
             mock(dk.ek.gruppe2.recapmanager.repository.CharacterOwnershipRepository.class);
     private final CharacterAuthorizationService service = new CharacterAuthorizationService(ownership, records);
 
+
     @AfterEach void clearCaller() { SecurityContextHolder.clearContext(); }
 
     @Test void ownerMayRequestTheirCharacter() {
@@ -40,13 +41,13 @@ class CharacterAuthorizationServiceTest {
         verifyNoInteractions(ownership);
     }
 
-    @Test void storyPathAssociationUsesTheAccountIdRatherThanTheCharacterOrServiceSubject() {
+    @Test void storyPathAssociationUsesTheOwnerSubjectRatherThanTheCharacterOrServiceSubject() {
         authenticate("42", "ROLE_USER");
         service.acceptStoryPathOwnership(1, "42");
         var saved = org.mockito.ArgumentCaptor.forClass(dk.ek.gruppe2.recapmanager.model.CharacterOwnership.class);
         verify(records).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getCharacterId()).isEqualTo(1);
-        assertThat(saved.getValue().getAccountId()).isEqualTo("42");
+        assertThat(saved.getValue().getOwnerSubject()).isEqualTo("42");
     }
 
     @Test void foreignStoryPathOwnerCannotAssignOwnershipEvenWhenCharacterAndAccountNumbersMatch() {
@@ -55,7 +56,13 @@ class CharacterAuthorizationServiceTest {
         verifyNoInteractions(records);
     }
 
+    @Test void keycloakSubjectIsUsedDirectlyAndAdminHasNoOwnershipBypass() {
+        authenticate("8c91237f-a039-40cf-8233-4488542f0ae7", "ROLE_ADMIN");
+        service.acceptStoryPathOwnership(1, "8c91237f-a039-40cf-8233-4488542f0ae7");
+        assertThatThrownBy(() -> service.acceptStoryPathOwnership(1, "another-subject")).isInstanceOf(AccessDeniedException.class);
+    }
+
     private void authenticate(String subject, String role) {
-        SecurityContextHolder.getContext().setAuthentication(GatewayIdentity.authenticate("internal", subject, "internal"));
+        SecurityContextHolder.getContext().setAuthentication(dk.ek.gruppe2.recapmanager.support.KeycloakTestTokens.authentication(subject, role));
     }
 }

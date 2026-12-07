@@ -34,7 +34,7 @@ export default function CharacterView() {
                 <NewCharacterView character={selectedCharacter} onCharacterCreated={handleCharacterCreated} />
             )}
             {selectedCharacter && isCharacterView(selectedCharacter) && (
-                <CharacterPathStory character={selectedCharacter}/>
+                <CharacterPathStory key={selectedCharacter.characterId} character={selectedCharacter}/>
             )}
         </div>
     );

@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/characters?accountId={{legacy_account_id}}"
+method: POST
+headers:
+  X-API-VERSION: "1"
+body:
+  type: json
+  content: |-
+    {
+      "raceDetailsId": 1,
+      "name": "New adventurer"
+    }
+auth:
+  type: noauth
+order: 6000

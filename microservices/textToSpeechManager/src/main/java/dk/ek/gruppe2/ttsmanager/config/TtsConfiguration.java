@@ -1,7 +1,6 @@
 package dk.ek.gruppe2.ttsmanager.config;
 
 import dk.ek.gruppe2.ttsmanager.controller.SpeechEvents;
-import dk.ek.gruppe2.ttsmanager.controller.SpeechGraphQlController;
 import dk.ek.gruppe2.ttsmanager.messaging.RabbitWorkPublisher;
 import dk.ek.gruppe2.ttsmanager.messaging.WorkPublisher;
 import dk.ek.gruppe2.ttsmanager.model.SpeechPolicy;
@@ -97,14 +96,14 @@ public class TtsConfiguration {
     @Bean SpeechLookup lookup(JobStore jobs, SpeechQuery queries, WorkPublisher publisher) {
         return new SpeechLookup(jobs, queries, publisher);
     }
-    @Bean SpeechGraphQlController graphql(SpeechLookup lookup, SpeechPolicy policy, InternalSecurity security, ObjectMapper json) { return new SpeechGraphQlController(lookup, policy, security, json); }
     @Bean SpeechEvents events(SpeechProcessor processor, SpeechPolicy policy, InternalSecurity security, ObjectMapper json, JdbcTemplate jdbc,
                              JobStore jobs) {
         return new SpeechEvents(processor, policy, security, json, jdbc, jobs);
     }
 
-    @Bean public InternalSecurity security(Environment env) {
-        return new InternalSecurity(env.getProperty("tts.internal-secret", ""), env.getProperty("tts.event-secret", ""));
+    @Bean public InternalSecurity security(Environment env, org.springframework.security.oauth2.jwt.JwtDecoder decoder,
+                                           org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter converter) {
+        return new InternalSecurity(decoder, converter, env.getProperty("tts.event-secret", ""));
     }
 
     static String required(Environment env, String key) {
