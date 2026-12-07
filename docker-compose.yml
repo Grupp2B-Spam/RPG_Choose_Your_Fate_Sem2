@@ -5,13 +5,14 @@
 # Each microservice owns a compose file next to its code, describing the service and the
 # database it owns. They are merged into one project here, so everything shares a network
 # and each person edits only their own file. Relative paths inside an included file
-# resolve against that file's directory, so a service also runs on its own.
+# resolve against that file's directory.
 include:
   - microservices/storycontent-manager/compose.yaml
   - microservices/recapManager/docker-compose-recap-manager.yml
   - microservices/textToSpeechManager/compose.yaml
   - microservices/accountManager/compose.yaml
   - microservices/character-manager-service/docker-compose-character-manager.yml
+  - microservices/Scenes/compose.yaml
 
 services:
   keycloak:
@@ -96,61 +97,6 @@ services:
       start_period: 20s
     restart: unless-stopped
 
-  scenes-mongo:
-    mem_limit: 512m
-    command: ["--wiredTigerCacheSizeGB", "0.25"]
-    image: mongo:7
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: root-local-only
-    volumes:
-      - scenes-mongo-data:/data/db
-      - ./microservices/Scenes/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
-    healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --username root --password root-local-only --authenticationDatabase admin --eval 'db.adminCommand({ping: 1}).ok' | grep 1"]
-      # Each probe starts mongosh; avoid repeated shell startups on the 8 GB host.
-      interval: 30s
-      timeout: 15s
-      retries: 10
-      start_period: 60s
-
-  scene-indexer:
-    mem_limit: 512m
-    build:
-      context: ./microservices/Scenes/scene-indexer
-    environment:
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
-      MONGODB_URI: mongodb://indexer:indexer-local-only@scenes-mongo:27017/scenes?authSource=scenes
-      RABBIT_HOST: rabbitmq
-      RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
-      RABBIT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq}
-    depends_on:
-      scenes-mongo:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    restart: unless-stopped
-
-  scene-manager:
-    mem_limit: 512m
-    build:
-      context: ./microservices/Scenes/scene-manager
-    environment:
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
-      MONGODB_URI: mongodb://manager:manager-local-only@scenes-mongo:27017/scenes?authSource=scenes
-      RABBIT_HOST: rabbitmq
-      RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
-      RABBIT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq}
-    ports:
-      - "127.0.0.1:8084:8080"
-    depends_on:
-      scenes-mongo:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    restart: unless-stopped
-
 volumes:
   keycloak-data:
   rabbitmq-data:
-  scenes-mongo-data:

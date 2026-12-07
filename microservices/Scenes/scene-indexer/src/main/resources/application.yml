@@ -7,8 +7,8 @@ spring:
     uri: ${MONGODB_URI:mongodb://indexer:indexer-local-only@localhost:27017/scenes?authSource=scenes}
   rabbitmq:
     host: ${RABBIT_HOST:localhost}
-    username: ${RABBIT_USER:dev}
-    password: ${RABBIT_PASS:dev-local-only}
+    username: ${RABBIT_USER:rabbitmq}
+    password: ${RABBIT_PASS:rabbitmq}
     listener:
       simple:
         default-requeue-rejected: false
