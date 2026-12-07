@@ -27,6 +27,7 @@ storypath:
   rabbit:
     queue: ${STORYPATH_CHOICE_QUEUE:storypathmanager.history}
   security:
-    issuer: ${STORYPATH_JWT_ISSUER}
+    gateway-secret: ${INTERNAL_GATEWAY_SECRET:}
+    issuer: ${STORYPATH_JWT_ISSUER:}
     audience: ${STORYPATH_JWT_AUDIENCE:storypathmanager}
     jwk-set-uri: ${STORYPATH_JWK_SET_URI:}

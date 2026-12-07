@@ -71,7 +71,22 @@ class ChoiceHistory {
         if (!ownsCharacter) {
             throw new AccessDeniedException("Access to character history denied");
         }
+        return readPage(characterId, after, snapshot, limit);
+    }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public StoryPathPage readForRecap(int characterId, long accountId, long after, long snapshot, int limit) {
+        String id = Integer.toString(characterId);
+        boolean ownsCharacter = db.sql("""
+                SELECT 1 FROM character_owner WHERE character_id = :character AND account_id = :account
+                """).param("character", id).param("account", accountId).query(Integer.class).optional().isPresent();
+        if (!ownsCharacter) {
+            throw new AccessDeniedException("Access to character history denied");
+        }
+        return readPage(id, after, snapshot == 0 ? null : snapshot, limit);
+    }
+
+    private StoryPathPage readPage(String characterId, long after, Long snapshot, int limit) {
         long latest = db.sql("SELECT last_sequence FROM character_journey WHERE character_id = :character")
                 .param("character", characterId).query(Long.class).optional().orElse(0L);
         long boundary = snapshot == null ? latest : snapshot;
@@ -87,7 +102,7 @@ class ChoiceHistory {
                 .param("limit", limit + 1)
                 .query((row, index) -> new PlayerChoice(row.getLong("sequence_no"), eventFrom(row))).list();
         boolean hasMore = rows.size() > limit;
-        return new StoryPathPage(characterId, Long.toString(boundary), hasMore,
+        return new StoryPathPage(characterId, boundary, hasMore,
                 List.copyOf(rows.subList(0, Math.min(rows.size(), limit))));
     }
 
@@ -98,12 +113,12 @@ class ChoiceHistory {
                 row.getString("destination_scene_id"));
     }
 
-    record StoryPathPage(String characterId, String snapshotSequence, boolean hasMore, List<PlayerChoice> choices) {}
+    record StoryPathPage(String characterId, long snapshotSequence, boolean hasMore, List<PlayerChoice> choices) {}
 
-    record PlayerChoice(String sequence, String eventId, String occurredAt, String characterId, String sceneId,
+    record PlayerChoice(long sequence, String eventId, String occurredAt, String characterId, String sceneId,
                         String sceneVersion, String choiceId, String choiceLabel, String beat, String destinationSceneId) {
         PlayerChoice(long sequence, ChoiceEvent event) {
-            this(Long.toString(sequence), event.eventId(), event.occurredAt(), event.characterId(), event.sceneId(),
+            this(sequence, event.eventId(), event.occurredAt(), event.characterId(), event.sceneId(),
                     Long.toString(event.sceneVersion()), event.choiceId(), event.choiceLabel(), event.beat(),
                     event.destinationSceneId());
         }

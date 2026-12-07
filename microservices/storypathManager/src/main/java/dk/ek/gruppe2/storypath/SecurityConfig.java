@@ -4,6 +4,7 @@ import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -17,7 +18,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
@@ -25,20 +28,25 @@ import org.springframework.web.client.RestTemplate;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
     @Bean
-    SecurityFilterChain storyPathSecurity(HttpSecurity http) throws Exception {
-        return http
+    SecurityFilterChain storyPathSecurity(HttpSecurity http,
+            @Value("${storypath.security.gateway-secret}") String gatewaySecret,
+            @Value("${storypath.security.issuer}") String issuer,
+            @Value("${storypath.security.audience}") String audience,
+            @Value("${storypath.security.jwk-set-uri}") String jwkSetUri) throws Exception {
+        http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
-                .oauth2ResourceServer(resource -> resource.jwt(jwt -> {}))
-                .build();
+                .addFilterBefore(new GatewayAccountFilter(gatewaySecret), BearerTokenAuthenticationFilter.class);
+        if (issuer.isBlank()) {
+            http.exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+        } else {
+            http.oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.decoder(jwtDecoder(issuer, audience, jwkSetUri))));
+        }
+        return http.build();
     }
 
-    @Bean
-    JwtDecoder jwtDecoder(@Value("${storypath.security.issuer}") String issuer,
-                          @Value("${storypath.security.audience}") String audience,
-                          @Value("${storypath.security.jwk-set-uri}") String jwkSetUri) {
-        Assert.hasText(issuer, "STORYPATH_JWT_ISSUER must be configured");
+    private JwtDecoder jwtDecoder(String issuer, String audience, String jwkSetUri) {
         Assert.hasText(audience, "STORYPATH_JWT_AUDIENCE must be configured");
         String keys = jwkSetUri.isBlank()
                 ? issuer.replaceAll("/+$", "") + "/protocol/openid-connect/certs" : jwkSetUri;

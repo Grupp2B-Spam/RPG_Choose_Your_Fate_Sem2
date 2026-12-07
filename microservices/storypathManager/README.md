@@ -2,9 +2,15 @@
 
 Story Path Manager is a Java 21 Spring Boot service. It records player choices from RabbitMQ in its own MySQL database and serves a character's history through authenticated GraphQL. RabbitMQ delivers individual choices, and consumers can request either the full history or the choices after their own saved checkpoint.
 
-## Run locally
+## Run with root Docker Compose
 
-From this directory, set the issuer exactly as it appears in the access token. If the issuer uses `localhost` and your identity provider runs on the Docker host, also configure the JWKS address the container can reach.
+Run `docker compose up --build -d` from the repository root to start Story Path Manager and its MySQL database with the shared RabbitMQ broker. Use `docker compose --profile prod up --build -d` when you also want Recap Manager. On the Compose network, Recap Manager defaults to `http://storypath-manager:8080/graphql`. From the host, Story Path Manager is available at `http://localhost:8091/graphql`.
+
+The root stack uses the same `INTERNAL_GATEWAY_SECRET` setting for both services. Configure a shared value for deployment. Before requesting a recap, bind the character to its verified AccountManager ID in the Story Path database.
+
+## Run as a standalone service
+
+From this directory, set the credentials for the queries you intend to use. For the JWT query, set the issuer exactly as it appears in the access token. If the issuer uses `localhost` and your identity provider runs on the Docker host, also configure the JWKS address the container can reach.
 
 ```powershell
 $env:STORYPATH_JWT_ISSUER = "http://localhost:8082/realms/choose-your-fate"
@@ -12,7 +18,7 @@ $env:STORYPATH_JWK_SET_URI = "http://host.docker.internal:8082/realms/choose-you
 docker compose up --build -d
 ```
 
-The local services expose GraphQL on `http://localhost:8091/graphql`, RabbitMQ on port `5673`, the RabbitMQ management UI on port `15673`, and MySQL on port `3311`. Flyway initializes and updates the service's MySQL schema. The Compose file provides local-only password defaults and its port mappings bind to loopback. See [runtime configuration](src/main/resources/application.yml) for environment variables when running the Maven-built JAR with an existing broker or database. The service expects an RS256 access token with `typ=Bearer` and the configured audience, which defaults to `storypathmanager`.
+The local services expose GraphQL on `http://localhost:8091/graphql`, RabbitMQ on port `5673`, the RabbitMQ management UI on port `15673`, and MySQL on port `3311`. Flyway initializes and updates the service's MySQL schema. The Compose file provides local-only password defaults and its port mappings bind to loopback. See [runtime configuration](src/main/resources/application.yml) for environment variables when running the Maven-built JAR with an existing broker or database. The JWT query is enabled when an issuer is configured and expects an RS256 access token with `typ=Bearer` and the configured audience, which defaults to `storypathmanager`.
 
 ### Bind a character to its owner
 
@@ -77,6 +83,28 @@ query History($character: ID!, $after: ID!, $snapshot: ID) {
 - Start at `"0"` for the whole history, or use the sequence from the last processed choice to get newer entries. Sequences are decimal strings.
 - While `hasMore` is true, use the last choice's sequence as `after` and include the first response's `snapshotSequence` as `snapshot`. Choices committed later appear on the next read that starts a fresh snapshot. Sequence follows ingestion order, so a late delivery is still returned after a saved checkpoint.
 - An authorized character with no newer choices gets an empty page. Requests for another owner's history return a GraphQL `FORBIDDEN` error. A missing or invalid access token returns HTTP 401.
+
+## Recap Manager GraphQL contract
+
+The `getChoicesAfter` query accepts Recap Manager's `Int` character ID, positive page size up to 1000, and `Long` cursors. Send cursors as decimal strings and use `snapshotSequence: "0"` for the first page. Carry the returned snapshot across later pages. Every successful page includes the verified owner's AccountManager ID, including empty pages.
+
+Set `INTERNAL_GATEWAY_SECRET` on Story Path Manager to the same privately configured value used by the trusted caller. Send exactly one `X-Gateway-Secret` and one `X-Account-Manager-Id` header. The latter must be a canonical positive decimal AccountManager ID in signed BIGINT range. The query checks it against the service's trusted binding before reading any choices. Full local URLs depend on where the caller runs. A host-based caller can use `STORYPATH_GRAPHQL_URL=http://localhost:8091/graphql`. Containers need a URL reachable from their network.
+
+Bind a verified AccountManager ID to the character that appears in the events. For a character with no existing ownership binding, a trusted operator can insert an account-only row:
+
+```sql
+INSERT INTO character_owner (character_id, account_id) VALUES ('7', 42);
+```
+
+For a character with an existing JWT binding, first verify that the AccountManager ID and the existing issuer and subject identify the same owner. Add the account to that row:
+
+```sql
+UPDATE character_owner SET account_id = 42 WHERE character_id = '7' AND account_id IS NULL;
+```
+
+Recap Manager's character and choice IDs are positive GraphQL `Int` values. A character is looked up by the decimal string of that integer, so publish that same ID in RabbitMQ. Recap descriptions use `beat`, falling back to `choiceLabel`. Scene labels and consequences are empty strings, and story weight is zero, because the stored event has no corresponding fields. If a choice ID cannot be represented as a positive `Int` without changing its identity, or a choice has no description, the recap query returns `FAILED_PRECONDITION`. The original entry remains available through the JWT history query.
+
+[Recap Manager consumer contract](../recapManager/contracts/STORYPATH_GRAPHQL_CONTRACT.md)
 
 ## Verify
 
