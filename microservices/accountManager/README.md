@@ -5,8 +5,8 @@ AccountManager signs players in with Keycloak and stores their game profiles in 
 ## How Keycloak is used
 
 1. **Sign in with Keycloak** opens AccountManager's `/oauth2/authorization/keycloak` route. AccountManager starts an OpenID Connect Authorization Code flow with PKCE and redirects the player to Keycloak to sign in or register.
-2. Keycloak returns the authorization code to `/login/oauth2/code/keycloak`. AccountManager exchanges the code using the confidential `account-manager` client and validates the ID token. The frontend receives the `ACCOUNT_SESSION` cookie and opens `/player-profile`.
-3. The browser sends the cookie with profile requests. AccountManager looks up the profile in MySQL using the signed-in user's issuer and subject. A player gets an AccountManager ID the first time they save their profile.
+2. Keycloak returns the authorization code to `/login/oauth2/code/keycloak`. AccountManager exchanges the code using the confidential `account-manager` client and validates the ID token. The browser receives the `ACCOUNT_SESSION` cookie and redirects directly to `/account`, which loads characters through the gateway.
+3. The browser sends the cookie with API requests. The gateway checks the session with AccountManager and forwards its server-held Keycloak access token to the gameplay service. The account page displays the email from the OIDC identity; it requires no saved display-name profile. A legacy profile can still be read through the profile API, but it does not determine character access.
 4. On sign-out, AccountManager ends the local session and redirects the player to Keycloak to confirm sign-out there as well.
 
 ## Run locally
@@ -20,7 +20,7 @@ docker compose up --build -d keycloak account-manager frontend
 
 Compose starts MySQL before AccountManager. Spring Boot runs [create_account_profile.sql](src/main/resources/db/create_account_profile.sql) on startup to create the table if needed. The Account vault uses a named volume and listens locally on port `3310` for database tools.
 
-Open [the game](http://localhost:5173), choose **Sign in with Keycloak**, and use **Register** to create a login if needed. After sign-in, save a display name on the player profile page. Sign out, confirm in Keycloak, and sign back in. The display name should still appear. Gameplay uses the existing game login while its services are being migrated.
+Open [the game](http://localhost:5173); it redirects to Keycloak sign-in. Use **Register** on Keycloak if needed. Successful sign-in opens `/account`, displays the Keycloak email, and loads the owned characters from CharacterManager. New characters are created there using the same session-cookie/gateway flow. No legacy game login or extra display-name setup is used.
 
 ### Upgrade an existing local realm
 
@@ -41,7 +41,7 @@ Start `keycloak` and `account-manager` with Compose, then run `npm ci` and `npm 
 
 | Request | Behavior |
 | --- | --- |
-| `GET /api/accounts/me` | Returns issuer, subject, username, and the saved profile. `profile` is null before the first save. |
+| `GET /api/accounts/me` | Returns issuer, subject, username, email from the OIDC identity, and any legacy saved profile. `profile` is null before the first save. |
 | `PUT /api/accounts/me` | Accepts `{"displayName":"River Scout"}` and creates or updates the authenticated player's profile. The display name must be nonblank and at most 80 characters. |
 | `GET /api/accounts/csrf` | Returns the CSRF token and the header and form parameter names needed for profile changes and sign-out. |
 
@@ -64,7 +64,7 @@ X-Gateway-Secret: <gateway credential>
 | --- | --- |
 | `204` with `X-Access-Token` | Forward the request with that token as a bearer credential. |
 | `401` | Reject the request. The player needs to sign in. |
-| `403` | Reject the request. The gateway credential is invalid or the signed-in player needs to save a profile. |
+| `403` | Reject the request. The gateway credential is invalid. A separate saved profile is not required. |
 | Timeout, upstream error, or unexpected response | Return `503` and skip the downstream request. |
 
 The gateway drops every header the browser sent before setting the ones it forwards, so a smuggled `Authorization` cannot survive the hop. **No identity header crosses**: an account ID would be an assertion the receiving service has no way to check, and the token exists precisely so that it does not have to. Resolving the token here also refreshes it when it has expired, so a long-lived session does not start handing out credentials the services reject.

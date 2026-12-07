@@ -12,6 +12,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/choose-your-fate/": "http://127.0.0.1:8083",
+      "/scenes/": "http://127.0.0.1:8083",
       '^/(api/accounts/(me|csrf)|oauth2/authorization/keycloak|login/oauth2/code/keycloak|auth/keycloak/logout)$':
         'http://127.0.0.1:8092',
     },

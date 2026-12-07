@@ -58,6 +58,7 @@ class CurrentIdentityTest {
         assertThat(params.getFirst("code_challenge_method")).isEqualTo("S256");
         assertThat(params.getFirst("state")).isNotBlank();
         assertThat(params.getFirst("nonce")).isNotBlank();
+        assertThat(java.net.URLDecoder.decode(params.getFirst("scope"), UTF_8).split(" ")).contains("openid", "profile", "email");
     }
 
     @Test
@@ -95,6 +96,7 @@ class CurrentIdentityTest {
         mvc.perform(get(PROFILE).with(player(subject)))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.email").value("test-player@example.com"))
                 .andExpect(jsonPath("$.profile").isEmpty());
 
         String result = mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
@@ -146,18 +148,14 @@ class CurrentIdentityTest {
     }
 
     @Test
-    void gatewayNeedsItsOwnCredentialAndAnAuthenticatedProfile() throws Exception {
+    void gatewayNeedsItsOwnCredentialAndAKeycloakSessionButNoOptionalProfile() throws Exception {
         String subject = "gateway-player-" + UUID.randomUUID();
         mvc.perform(get(GATEWAY_SESSION).header("X-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get(GATEWAY_SESSION).with(player(subject)))
                 .andExpect(status().isForbidden());
-        mvc.perform(get(GATEWAY_SESSION).with(player(subject)).header("X-Gateway-Secret", "test-gateway-secret"))
-                .andExpect(status().isForbidden());
-
-        mvc.perform(put(PROFILE).with(player(subject)).with(csrf())
-                        .contentType("application/json").content("{\"displayName\":\"Gateway Player\"}"))
-                .andExpect(status().isOk());
+        mvc.perform(get(PROFILE).with(player(subject)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.profile").isEmpty());
 
         mvc.perform(get(GATEWAY_SESSION).with(player(subject)).header("X-Gateway-Secret", "incorrect"))
                 .andExpect(status().isForbidden());
@@ -192,6 +190,7 @@ class CurrentIdentityTest {
     private static RequestPostProcessor player(String subject) {
         return oidcLogin().clientRegistration(KEYCLOAK)
                 .idToken(token -> token.issuer(ISSUER).subject(subject)
+                .claim("email", "test-player@example.com")
                 .claim("preferred_username", "test-player").audience(java.util.List.of("account-manager")));
     }
 }

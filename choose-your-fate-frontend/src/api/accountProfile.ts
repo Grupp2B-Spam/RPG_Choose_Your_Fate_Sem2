@@ -1,11 +1,10 @@
 export const accountLoginPath = "/oauth2/authorization/keycloak";
-export const accountLoginEnabled =
-  (import.meta.env.VITE_ACCOUNT_LOGIN ?? String(import.meta.env.DEV)) === "true";
 
 export interface AccountProfile {
   issuer: string;
   subject: string;
   username: string | null;
+  email: string | null;
   profile: {
     accountId: string;
     displayName: string;
@@ -30,31 +29,18 @@ async function readAccountResponse<T>(response: Response, failureMessage: string
 }
 
 export async function loadAccountProfile() {
-  const response = await fetch("/api/accounts/me", { redirect: "error" });
+  const response = await fetch("/api/accounts/me", { credentials: "same-origin", redirect: "error" });
   return readAccountResponse<AccountProfile>(response, "Your profile could not be loaded.");
 }
 
-export async function saveAccountProfile(displayName: string) {
-  const csrf = await loadCsrfToken();
-  const response = await fetch("/api/accounts/me", {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      [csrf.headerName]: csrf.token,
-    },
-    body: JSON.stringify({ displayName }),
-    redirect: "error",
-  });
-  return readAccountResponse<AccountProfile>(response, "Your profile could not be saved.");
-}
-
 async function loadCsrfToken() {
-  const response = await fetch("/api/accounts/csrf", { redirect: "error" });
+  const response = await fetch("/api/accounts/csrf", { credentials: "same-origin", redirect: "error" });
   return readAccountResponse<CsrfToken>(response, "Your session could not be checked.");
 }
 
 export async function signOutOfAccount() {
   const csrf = await loadCsrfToken();
+  sessionStorage.removeItem("characterId");
   const form = document.createElement("form");
   form.method = "post";
   form.action = "/auth/keycloak/logout";

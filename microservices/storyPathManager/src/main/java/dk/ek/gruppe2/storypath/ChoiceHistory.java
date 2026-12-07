@@ -74,18 +74,6 @@ class ChoiceHistory {
         return readPage(characterId, after, snapshot, limit);
     }
 
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public StoryPathPage readForRecap(int characterId, long accountId, long after, long snapshot, int limit) {
-        String id = Integer.toString(characterId);
-        boolean ownsCharacter = db.sql("""
-                SELECT 1 FROM character_owner WHERE character_id = :character AND account_id = :account
-                """).param("character", id).param("account", accountId).query(Integer.class).optional().isPresent();
-        if (!ownsCharacter) {
-            throw new AccessDeniedException("Access to character history denied");
-        }
-        return readPage(id, after, snapshot == 0 ? null : snapshot, limit);
-    }
-
     private StoryPathPage readPage(String characterId, long after, Long snapshot, int limit) {
         long latest = db.sql("SELECT last_sequence FROM character_journey WHERE character_id = :character")
                 .param("character", characterId).query(Long.class).optional().orElse(0L);

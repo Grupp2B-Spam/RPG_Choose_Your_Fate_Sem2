@@ -61,12 +61,9 @@ class CurrentIdentityController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
-        // A session without a profile is not yet a user of this system. Nothing is read
-        // from the profile: the gateway forwards no identity of its own, so the only
-        // question here is whether one exists.
-        var identity = Identity.from(user);
-        profiles.find(identity.issuerBytes(), identity.subjectBytes())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        // Keycloak establishes identity. An optional display-name profile must not
+        // block a new player from loading or creating their own characters.
+        Identity.from(user);
 
         // Null when the refresh token is gone or rejected: the session outlived the
         // grant behind it, so the browser has to sign in again.
@@ -104,12 +101,12 @@ class CurrentIdentityController {
     private static ResponseEntity<CurrentIdentity> profileResponse(
             OidcUser user, Identity identity, AccountProfileRepository.AccountProfile profile) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new CurrentIdentity(
-                identity.issuer(), identity.subject(), user.getPreferredUsername(), profile));
+                identity.issuer(), identity.subject(), user.getPreferredUsername(), user.getEmail(), profile));
     }
 
     record UpdateProfile(@NotBlank @Size(max = 80) String displayName) {}
 
-    record CurrentIdentity(String issuer, String subject, String username,
+    record CurrentIdentity(String issuer, String subject, String username, String email,
                            AccountProfileRepository.AccountProfile profile) {}
 
     private record Identity(String issuer, String subject) {

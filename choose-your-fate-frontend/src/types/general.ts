@@ -17,7 +17,7 @@ export type Choice = {
 
 export type Character = {
   id: number | "new-char";
-  accountId: number | "";
+  ownerSubject?: string;
   chapterId: number | "";
   sceneId: number | "";
   raceDetailsId: number | "";
@@ -35,7 +35,7 @@ export type CharacterView = {
   characterId: number;
   characterName: string;
   chapterId: number;
-  chapterName: string;
+  chapterName: string | null;
   raceDetailsId: number;
   raceName: string;
   stats: CharacterStats;
@@ -43,7 +43,7 @@ export type CharacterView = {
 
 export type CharacterViewResponse = {
   views: CharacterView[];
-  canCreateMoreCharacters: boolean;
+  canCreateMoreCharacters: boolean | null;
 };
 
 export type SelectedCharacter = Character | CharacterView;
@@ -79,38 +79,36 @@ export type CharacterPathStoryProps = {
   character: CharacterView;
 };
 
-export type CharacterPath = {
-  id: number;
-  characterId: number;
-  summary: string | null;
-  audioBlob: string | null;
-};
-
-export type AiResponse = {
+export type RecapResponse = {
   response: string;
+  audioStatus: "NOT_REQUESTED" | "NO_TEXT" | "READY" | "PENDING" | "FAILED" | "UNAVAILABLE";
+  audioUrl: string | null;
+  contentHash: string | null;
 };
 
 export type SceneResponse = {
   id: string;
-  chapterId: string;
-  name: string;
+  version: number;
+  title: string | null;
+  text: string;
+  choices: ChoiceResponse[];
 };
 
 export type ChoiceResponse = {
   id: string;
-  destinationSceneId: string;
-  sceneId: string;
-  description: string;
-  consequence: string;
-  targetId: number | null;
-  valueInt: number | null;
-  requirements: string | null;
+  text: string;
+  nextSceneId: string | null;
+  effects: Record<string, unknown>;
 };
 
-export type SceneLookaheadResponse = {
-  scene: SceneResponse;
-  choices: ChoiceResponse[];
-  destinationScenes: SceneResponse[];
+export type NextScene = {
+  id: string;
+  title: string | null;
+};
+
+export type ChoiceReceipt = {
+  eventId: string;
+  nextSceneId: string | null;
 };
 
 export type InventoryItem = {
@@ -143,6 +141,6 @@ export type Loadout = {
 };
 
 export type Racedetails = {
-  id: string;
+  id: number;
   name: string;
 };
