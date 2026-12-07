@@ -42,7 +42,7 @@ services:
         condition: service_healthy
         
   recap-vault:
-    mem_limit: 384m
+    mem_limit: 512m
     command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     container_name: recap-vault

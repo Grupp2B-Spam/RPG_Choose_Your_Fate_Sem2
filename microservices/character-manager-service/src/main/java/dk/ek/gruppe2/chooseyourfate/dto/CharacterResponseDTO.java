@@ -3,7 +3,7 @@ package dk.ek.gruppe2.chooseyourfate.dto;
 public class CharacterResponseDTO {
 
     private Integer id;
-    private Integer accountId;
+    private String ownerSubject;
     private Integer chapterId;
     private Integer sceneId;
     private Integer raceDetailsId;
@@ -15,7 +15,7 @@ public class CharacterResponseDTO {
 
     public CharacterResponseDTO(
             Integer id,
-            Integer accountId,
+            String ownerSubject,
             Integer chapterId,
             Integer sceneId,
             Integer raceDetailsId,
@@ -23,7 +23,7 @@ public class CharacterResponseDTO {
             String flag
     ) {
         this.id = id;
-        this.accountId = accountId;
+        this.ownerSubject = ownerSubject;
         this.chapterId = chapterId;
         this.sceneId = sceneId;
         this.raceDetailsId = raceDetailsId;
@@ -39,12 +39,12 @@ public class CharacterResponseDTO {
         this.id = id;
     }
 
-    public Integer getAccountId() {
-        return accountId;
+    public String getOwnerSubject() {
+        return ownerSubject;
     }
 
-    public void setAccountId(Integer accountId) {
-        this.accountId = accountId;
+    public void setOwnerSubject(String ownerSubject) {
+        this.ownerSubject = ownerSubject;
     }
 
     public Integer getChapterId() {

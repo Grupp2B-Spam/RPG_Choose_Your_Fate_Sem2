@@ -15,6 +15,8 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-rabbitmq}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-rabbitmq}
+      OIDC_ISSUER_URI: "${OIDC_ISSUER_URI:-${OIDC_BASE_URL:-http://localhost:8082}/realms/choose-your-fate}"
+      OIDC_BACKCHANNEL_ISSUER_URI: "${OIDC_BACKCHANNEL_ISSUER_URI:-http://keycloak:8080/realms/choose-your-fate}"
     depends_on:
       character-vault:
         condition: service_healthy
