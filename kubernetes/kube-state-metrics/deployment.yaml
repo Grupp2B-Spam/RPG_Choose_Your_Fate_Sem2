@@ -1,0 +1,76 @@
+# One replica. Two would export the same numbers twice and Prometheus would
+# count both, which is worse than being down for the ten seconds a restart
+# takes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-state-metrics
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kube-state-metrics
+        app.kubernetes.io/component: metrics
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      serviceAccountName: kube-state-metrics
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.18.0
+          args:
+            # Our namespace only. Left unbounded it exports every object in the
+            # cluster -- kube-system, the dashboard, KEDA's own workloads --
+            # which is thousands of series for a laptop Prometheus holding two
+            # hours of data, in exchange for numbers nobody here looks at.
+            #
+            # KEDA creates its HPAs in this namespace, so autoscaling is still
+            # covered.
+            - --namespaces=choose-your-fate
+            - --resources=pods,deployments,replicasets,statefulsets,daemonsets,horizontalpodautoscalers,services,persistentvolumeclaims
+            - --port=8080
+            - --telemetry-port=8081
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: telemetry
+              containerPort: 8081
+          # Both are served by the process itself. /healthz says the server is
+          # up; /readyz waits until the first full list of every watched
+          # resource has arrived, which is the moment the metrics stop being
+          # incomplete.
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            initialDelaySeconds: 5
+            timeoutSeconds: 5
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: telemetry
+            initialDelaySeconds: 5
+            timeoutSeconds: 5
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 192Mi }

@@ -1642,10 +1642,11 @@ monitoring/grafana/
     messaging.json       RabbitMQ per queue, and what the autoscaler acts on
     logs.json            pod logs, rates and the lines themselves
     timing.json          how long one service takes to answer
+    scaling.json         pods, replicas and what the autoscalers decided
 ```
 
-They land in a **Choose Your Fate** folder. Every panel on all four was
-checked against this cluster on 7 December: 36 of 36 returned data.
+They land in a **Choose Your Fate** folder. Every panel on all five was
+checked against this cluster on 7 December: 52 of 52 returned data.
 
 ### How Grafana reaches Prometheus
 
@@ -1692,11 +1693,37 @@ no recaps in this cluster**: `AI_ENABLED=false` because there is no Ollama, and
 shown for it is the timing of a refusal. The **Answered 2xx** panel is next to
 the timing panels so that is visible rather than assumed.
 
+**scaling** — pods running, pods not running, container restarts, ready
+replicas per deployment, and what each autoscaler has decided. The two panels
+in the middle are the point: replicas on the left, the request rate that caused
+them on the right, on a shared crosshair. That is the autoscaling story in one
+screen, which it was not before -- the traffic was on one dashboard and the
+pods were nowhere.
+
 Timing inside a service needs the service to measure itself --
 `spring-boot-starter-actuator` plus `micrometer-registry-prometheus` and a
 timer around the work. One of six services has Actuator, none has Micrometer,
 and `recapManager` is mostly Sekionn's, so that is a change for its owner
 rather than one to make from here.
+
+### Pod counts needed something new in the cluster
+
+Kubernetes does not export how many pods exist. The kubelet does not have it,
+Prometheus cannot ask the API for it, and KEDA's own HPA state is invisible
+from outside. `kubernetes/kube-state-metrics/` fills that gap: it watches the
+API and turns objects into metrics -- `kube_pod_status_phase`,
+`kube_deployment_status_replicas_ready`, `kube_horizontalpodautoscaler_*`.
+
+It is scoped to `--namespaces=choose-your-fate`. Unbounded it exports every
+object in the cluster, which is thousands of series against two hours of
+retention on a laptop. KEDA puts its HPAs in this namespace, so autoscaling is
+still covered.
+
+**This is not `metrics-server`.** There is still no `kubectl top`, no CPU graph
+and no memory graph -- that needs metrics-server, which cannot verify the
+kubelet's certificate on Docker Desktop (see above). kube-state-metrics reads
+the API like any other client, so it has none of that problem. Counts and
+states, not resource usage.
 
 ### The one change this needed in the cluster
 

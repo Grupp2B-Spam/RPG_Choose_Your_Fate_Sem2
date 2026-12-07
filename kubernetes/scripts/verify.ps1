@@ -18,8 +18,9 @@
                                 Prometheus to KEDA actually carries a number
         8  Log collection       Alloy is on every node and Loki has readable
                                 lines from this cluster
-        9  Grafana              both datasources answer and the dashboards are
-                                provisioned
+        9  Grafana              both datasources answer, the dashboards are
+                                provisioned, and the pod and queue metrics that
+                                feed them are actually there
 
     Check 4 stops the broker for about a minute and then puts it back. It is the
     only one that proves the probes are wired to anything, which is why it is on
@@ -916,7 +917,7 @@ if (-not $health.Reached) {
         }
     }
 
-    $wanted = @('cyf-gateway', 'cyf-messaging', 'cyf-logs', 'cyf-timing')
+    $wanted = @('cyf-gateway', 'cyf-messaging', 'cyf-logs', 'cyf-timing', 'cyf-scaling')
     $found  = @()
     $search = Invoke-Http -Uri "$Grafana/api/search?type=dash-db" -Headers $auth
     if ($search.Reached -and $search.StatusCode -eq 200) {
@@ -935,6 +936,20 @@ if (-not $health.Reached) {
     # The queue panels are the ones that silently show a flat zero if the
     # scrape path is wrong, because the aggregated endpoint answers happily
     # and just has no queue label.
+    $podQuery = 'sum(kube_pod_status_phase{namespace="choose-your-fate", phase="Running"})'
+    $pods = Invoke-Http "http://localhost:30909/api/v1/query?query=$([uri]::EscapeDataString($podQuery))"
+    if ($pods.Reached -and $pods.StatusCode -eq 200) {
+        $result = ($pods.Body | ConvertFrom-Json).data.result
+        if ($result) {
+            Write-Pass "kube-state-metrics reports $([int]$result[0].value[1]) running pod(s)"
+        } else {
+            Write-Fail 'no pod counts in Prometheus'
+            Write-Info 'kube-state-metrics is what produces them. Kubernetes does not'
+            Write-Info 'export pod or replica counts on its own:'
+            Write-Info "  kubectl -n $Namespace get deploy kube-state-metrics"
+        }
+    }
+
     $promQuery = 'count(rabbitmq_queue_messages_ready)'
     $prom = Invoke-Http "http://localhost:30909/api/v1/query?query=$([uri]::EscapeDataString($promQuery))"
     if ($prom.Reached -and $prom.StatusCode -eq 200) {
