@@ -14,6 +14,7 @@ include:
 
 services:
   keycloak:
+    container_name: keycloak
     mem_limit: 768m
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start-dev", "--import-realm"]

@@ -14,8 +14,8 @@ public class CharacterAvatar {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column
-    private Integer accountId;
+    @Column(name = "owner_subject", nullable = false, length = 128)
+    private String ownerSubject;
 
     @Column
     private Integer chapterId;
@@ -35,8 +35,6 @@ public class CharacterAvatar {
 
     public CharacterAvatar() {}
 
-    public Integer getAccount() { return accountId; }
-    public void setAccount(Integer accountId) { this.accountId = accountId; }
 
     public Integer getChapter() { return chapterId; }
     public void setChapter(Integer chapterId) { this.chapterId = chapterId; }
