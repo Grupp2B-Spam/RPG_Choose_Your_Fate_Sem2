@@ -35,6 +35,11 @@ public class SecurityConfig {
                                 "/v3/api-docs",
                                 "/v3/api-docs/**"
                         ).permitAll()
+                        // The account deletion saga's three steps. The caller is
+                        // AccountManager's service account; SAGA is a realm role no
+                        // player token carries, so a signed-in user cannot reach these
+                        // even though their token is otherwise accepted here.
+                        .requestMatchers("/internal/deletion/**").hasRole("SAGA")
                         .anyRequest().hasAnyRole("USER", "ADMIN")
                 )
                 .oauth2ResourceServer(oauth -> oauth
