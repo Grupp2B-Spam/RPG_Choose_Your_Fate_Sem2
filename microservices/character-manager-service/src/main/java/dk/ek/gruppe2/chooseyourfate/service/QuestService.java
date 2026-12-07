@@ -7,6 +7,7 @@ import dk.ek.gruppe2.chooseyourfate.model.Quest;
 import dk.ek.gruppe2.chooseyourfate.repository.QuestRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -35,25 +36,39 @@ public class QuestService {
         return response;
     }
 
-    public ResponseEntity<QuestResponseDTO> createQuest(QuestRequestDTO questRequestDTO) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<QuestResponseDTO> createQuest(
+            QuestRequestDTO questRequestDTO) {
+
         Quest quest = questRequestDTO.getQuestEntity();
         Quest savedQuest = questRepository.save(quest);
-        return ResponseEntity.status(HttpStatus.CREATED).body(new QuestResponseDTO(savedQuest));
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new QuestResponseDTO(savedQuest));
     }
 
-    public QuestResponseDTO updateQuest(Integer id, QuestRequestDTO questRequestDTO) {
-        Quest quest = questRepository.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
+    @PreAuthorize("hasRole('ADMIN')")
+    public QuestResponseDTO updateQuest(
+            Integer id, QuestRequestDTO questRequestDTO) {
+
+        Quest quest = questRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND));
+
         quest.setDescription(questRequestDTO.getDescription());
         quest.setSceneId(questRequestDTO.getSceneId());
+
         questRepository.save(quest);
-        QuestResponseDTO response = new QuestResponseDTO(quest);
-        return response;
+
+        return new QuestResponseDTO(quest);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public void deleteQuest(Integer id) {
         if (!questRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
+
         questRepository.deleteById(id);
     }
 }

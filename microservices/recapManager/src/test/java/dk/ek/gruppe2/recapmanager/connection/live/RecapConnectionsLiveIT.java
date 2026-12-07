@@ -18,16 +18,20 @@ class RecapConnectionsLiveIT {
     private LiveSupport live;
     private HttpClient storyHttp;
     private String token;
-    private String accountId;
+    private String ownerSubject;
     private int characterId;
 
     @BeforeEach void prepareInternalAccountContext() throws Exception {
         live = new LiveSupport();
-        token = live.required("INTERNAL_GATEWAY_SECRET");
-        accountId = live.required("LIVE_TEST_ACCOUNT_ID");
+        token = live.required("LIVE_TEST_ACCESS_TOKEN");
+        ownerSubject = live.required("LIVE_TEST_SUBJECT");
         characterId = Integer.parseInt(live.required("LIVE_TEST_CHARACTER_ID"));
         assertThat(characterId).isPositive();
-        SecurityContextHolder.getContext().setAuthentication(GatewayIdentity.authenticate(token, accountId, token));
+        var properties = new KeycloakProperties(); properties.setIssuer(live.required("KEYCLOAK_ISSUER_URI"));
+        properties.setJwkSetUri(live.required("KEYCLOAK_JWK_SET_URI")); properties.setAudience(live.required("KEYCLOAK_AUDIENCE"));
+        var config = new KeycloakConfiguration();
+        SecurityContextHolder.getContext().setAuthentication(config.jwtAuthenticationConverter(properties)
+                .convert(config.jwtDecoder(properties).decode(token)));
     }
 
     @AfterEach void close() {
@@ -39,7 +43,7 @@ class RecapConnectionsLiveIT {
     @Test void storyPathReturnsTheActualOwnerAndIncrementalHistory() throws Exception {
         var history = history().fetchAfter(characterId, saved().sequence());
         assertThat(history.characterId()).isEqualTo(characterId);
-        assertThat(history.accountId()).isEqualTo(accountId);
+        assertThat(history.ownerSubject()).isEqualTo(ownerSubject);
         // Empty history is valid here: a successful typed response still proves the connection.
         assertThat(history.choices()).isNotNull();
     }
@@ -49,7 +53,7 @@ class RecapConnectionsLiveIT {
         for (String name : List.of("LIVE_TEST_TTS_MYSQL_URI", "LIVE_TEST_TTS_MYSQL_USERNAME", "LIVE_TEST_TTS_MYSQL_PASSWORD")) live.required(name);
         var started = java.time.Instant.now().minusSeconds(5);
         var pending = history().fetchAfter(characterId, saved().sequence());
-        assertThat(pending.accountId()).isEqualTo(accountId);
+        assertThat(pending.ownerSubject()).isEqualTo(ownerSubject);
         assertThat(pending.choices()).as("Prepare a real unprocessed journey choice for this dedicated test character before each run")
                 .isNotEmpty();
         long through = pending.choices().getLast().sequence();
@@ -121,7 +125,7 @@ class RecapConnectionsLiveIT {
 
     private HttpRequest request(String address, boolean audio) {
         return HttpRequest.newBuilder(URI.create(address)).timeout(live.timeout())
-                .header("X-Gateway-Secret", token).header("X-Account-Manager-Id", accountId)
+                .header("Authorization", "Bearer " + token)
                 .header("X-API-VERSION", "2")
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(live.json.writeValueAsString(Map.of(

@@ -27,13 +27,4 @@ public class RaceDetailsController {
         return raceDetailsService.getRaceDetailsById(id);
     }
 
-    @PostMapping
-    public RaceDetailsResponseDTO createRaceDetails(@RequestBody RaceDetailsRequestDTO request) {
-        return raceDetailsService.createRaceDetails(request);
-    }
-
-    @DeleteMapping("/{id}")
-    public void deleteRaceDetails(@PathVariable Integer id) {
-        raceDetailsService.deleteRaceDetails(id);
-    }
 }

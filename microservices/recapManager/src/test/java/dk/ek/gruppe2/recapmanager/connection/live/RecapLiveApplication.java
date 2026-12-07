@@ -39,7 +39,9 @@ final class RecapLiveApplication implements AutoCloseable {
                 Map.entry("spring.rabbitmq.host", "RABBITMQ_HOST"),
                 Map.entry("spring.rabbitmq.username", "RABBITMQ_USERNAME"),
                 Map.entry("spring.rabbitmq.password", "RABBITMQ_PASSWORD"),
-                Map.entry("app.security.internal-secret", "INTERNAL_GATEWAY_SECRET"))
+                Map.entry("app.security.issuer", "KEYCLOAK_ISSUER_URI"),
+                Map.entry("app.security.jwk-set-uri", "KEYCLOAK_JWK_SET_URI"),
+                Map.entry("app.security.audience", "KEYCLOAK_AUDIENCE"))
                 .forEach((property, name) -> settings.put(property, live.required(name)));
         var application = new SpringApplication(ChooseYourFateBackendApplication.class);
         // Highest priority: neither application files nor inherited environment can select a real model.

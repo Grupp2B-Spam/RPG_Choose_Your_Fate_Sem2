@@ -1,6 +1,6 @@
 -- Manual development seed for RecapManager's existing recap vault.
 -- Run in a MySQL client connected to the recap vault (localhost:3307 with Compose).
--- Start RecapManager once first: Flyway applies V1-V4 and records schema history.
+-- Start RecapManager once first: Flyway applies pending migrations and records schema history.
 -- Do not run migration files manually or modify flyway_schema_history to seed data.
 -- This file is NOT run automatically by Spring or Docker initialization.
 -- Stop RecapManager while seeding so requests cannot race with these inserts.
@@ -17,10 +17,9 @@
 
 USE `recap-vault`;
 
--- Example AccountManager ID, not a legacy account ID or Keycloak subject.
--- Change this to your saved AccountManager ID before first seeding ownership.
+-- Set the exact sub from your verified Keycloak token before first seeding ownership.
 -- No real account is created or authenticated by this SQL script.
-SET @demo_account_id = '1';
+SET @demo_owner_subject = 'replace-with-your-keycloak-sub';
 
 START TRANSACTION;
 
@@ -57,8 +56,8 @@ WHERE existing.id IS NULL;
 
 -- Attach both previously seeded demonstration characters to the chosen account.
 -- This does not overwrite ownership already supplied by StoryPathManager.
-INSERT INTO `character_ownership` (`character_id`, `account_id`, `version`)
-SELECT DISTINCT saved.character_id, @demo_account_id, 0
+INSERT INTO `character_ownership` (`character_id`, `owner_subject`, `version`)
+SELECT DISTINCT saved.character_id, @demo_owner_subject, 0
 FROM `character_path` AS saved
 LEFT JOIN `character_ownership` AS existing
     ON existing.character_id = saved.character_id
@@ -117,7 +116,7 @@ FROM `character_path`
 WHERE `character_id` IN (900001, 900002)
 ORDER BY `character_id`, `request_type`;
 
-SELECT `character_id`, `account_id`, `version`
+SELECT `character_id`, `owner_subject`, `version`
 FROM `character_ownership`
 WHERE `character_id` IN (900001, 900002)
 ORDER BY `character_id`;

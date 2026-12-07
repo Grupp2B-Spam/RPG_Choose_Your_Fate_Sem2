@@ -15,6 +15,7 @@ import java.util.function.BiFunction;
 /** Test-only real TTS process with an isolated queue and a forced, non-forwarding provider stub. */
 public final class LiveSpeechApplication implements AutoCloseable {
     public static final byte[] AUDIO = "ID3-test-only-ElevenLabs-response".getBytes(StandardCharsets.US_ASCII);
+    private final dk.ek.gruppe2.ttsmanager.support.KeycloakTestTokens keys;
     private final HttpServer provider;
     private final AtomicInteger calls = new AtomicInteger();
     private final String suffix = UUID.randomUUID().toString();
@@ -29,7 +30,7 @@ public final class LiveSpeechApplication implements AutoCloseable {
             environment.put(name, required(settings, databasePrefix + name));
         }
         for (String name : List.of("MINIO_ENDPOINT", "MINIO_PUBLIC_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY",
-                "RABBITMQ_HOST", "RABBITMQ_USERNAME", "RABBITMQ_PASSWORD", "INTERNAL_GATEWAY_SECRET", "TTS_EVENT_SECRET")) environment.put(name, required(settings, name));
+                "RABBITMQ_HOST", "RABBITMQ_USERNAME", "RABBITMQ_PASSWORD", "TTS_EVENT_SECRET")) environment.put(name, required(settings, name));
         for (var entry : Map.of("RABBITMQ_PORT", "5672", "MINIO_BUCKET", "tts-audio", "MINIO_REGION", "us-east-1").entrySet()) {
             environment.put(entry.getKey(), settings.apply(entry.getKey(), entry.getValue()));
         }
@@ -57,6 +58,11 @@ public final class LiveSpeechApplication implements AutoCloseable {
                 exchange.getResponseBody().write(AUDIO);
             } finally { exchange.close(); }
         });
+        keys = new dk.ek.gruppe2.ttsmanager.support.KeycloakTestTokens();
+        environment.put("KEYCLOAK_ISSUER_URI", issuer());
+        environment.put("KEYCLOAK_JWK_SET_URI", jwks());
+        environment.put("KEYCLOAK_LOCAL_JWK_SET_URI", jwks());
+        environment.put("KEYCLOAK_AUDIENCE", "test-api");
         provider.start();
         try {
             String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
@@ -96,6 +102,9 @@ public final class LiveSpeechApplication implements AutoCloseable {
         return value;
     }
 
+    public String token() { return keys.token("42", "USER"); }
+    public String issuer() { return keys.issuer(); }
+    public String jwks() { return keys.jwks(); }
     public String target() { return "127.0.0.1:" + port; }
     public String url() { return "http://" + target(); }
     public String exchange() { return "live-test.recap." + suffix; }
@@ -129,7 +138,7 @@ public final class LiveSpeechApplication implements AutoCloseable {
                 if (!process.waitFor(10, TimeUnit.SECONDS)) { process.destroyForcibly(); process.waitFor(5, TimeUnit.SECONDS); }
             } catch (InterruptedException interrupted) { process.destroyForcibly(); Thread.currentThread().interrupt(); }
         }
-        provider.stop(0);
+        provider.stop(0); keys.close();
         // Delete only resources named with this fixture's random UUID, never application queues.
         try (var broker = brokerFactory().newConnection(); var channel = broker.createChannel()) {
             channel.queueDelete(queue());

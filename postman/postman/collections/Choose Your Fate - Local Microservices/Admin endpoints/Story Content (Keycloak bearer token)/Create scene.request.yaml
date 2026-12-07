@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{story_url}}/admin/scenes"
+method: POST
+headers:
+  "X-API-VERSION": "1"
+body:
+  type: json
+  content: |-
+    {
+      "chapterId": 1,
+      "name": "Example scene",
+      "description": "A new scene",
+      "status": "PUBLISHED"
+    }
+order: 23000

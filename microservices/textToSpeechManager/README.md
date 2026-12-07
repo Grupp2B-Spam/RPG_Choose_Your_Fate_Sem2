@@ -33,6 +33,15 @@ The application entry point stays in the root package. The GraphQL SDL lives in
 `src/main/resources/graphql`; no protobuf generation is needed. Tests retain `unit`, `integration`
 and `connection` packages; the shared workflow fixture is under test-only `support`.
 
+GraphQL HTTP parsing, operation selection, validation and response serialization
+use Armeria's `armeria-graphql` module. `SpeechGraphQlController` authenticates
+the JSON POST request before delegating to that transport. `SpeechMutationResolver`
+applies the TTS-owned policy and calls `SpeechLookup`, returning a typed payload.
+`SpeechGraphQlConfiguration` wires the SDL and maps resolver failures to safe
+`BAD_USER_INPUT`/`UNAVAILABLE` errors. Blocking database, broker and wait operations
+run on Armeria's blocking executor. GraphQL Java is aligned with Armeria's version
+requirement rather than relying on Spring Boot's older managed default.
+
 ## Database migrations
 
 Flyway applies versioned SQL from `src/main/resources/db/migration` before the
@@ -78,14 +87,13 @@ startup. Speech synthesis uses ElevenLabs in every profile. RecapManager's Compo
 owns its vault; the root Compose file owns the shared RabbitMQ broker and includes
 both service files. There is no separate local Compose stack.
 
-With matching internal credentials configured, run
+With Keycloak validation configured, run
 `docker compose up -d --build --wait rabbitmq text-to-speech-manager` from the
 repository root. The application starts on port 9093 and uses Docker service DNS
 for its stores and broker. Set `ELEVEN_LABS_API_KEY` before starting the service; see the guide for internal authentication and a RabbitMQ test message.
 This runs the service in Docker Desktop; Knative is still needed for scale-to-zero.
 
-The `local` profile uses the same real speech provider and internal credential and verified account ID
-validation as deployment. See the [gateway identity contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md). Publishing and storage remain real. Default/production mode
+The `local` profile uses the same real speech provider and Keycloak bearer-token validation as deployment. See the [gateway identity contract](../recapManager/contracts/GATEWAY_IDENTITY_CONTRACT.md). Publishing and storage remain real. Default/production mode
 uses external configuration and authenticated event delivery. Never enable the
 local profiles in Knative. Supply runtime settings from repository secrets through
 the deployment environment; they
@@ -95,7 +103,7 @@ are not baked into the image or required by the image build workflow.
 
 | Transport | Address | Authentication |
 | --- | --- | --- |
-| GraphQL | `POST /graphql`, mutation `getOrCreateSpeech` | `X-Gateway-Secret` plus verified `X-Account-Manager-Id` headers |
+| GraphQL | `POST /graphql`, mutation `getOrCreateSpeech` | Keycloak `Authorization: Bearer` token (USER or ADMIN) |
 | HTTP event delivery | `POST /events/recap` | Separate `X-Event-Secret` credential |
 | HTTP probes | `GET /health/live`, `GET /health/ready` | Unauthenticated; keep these internal |
 

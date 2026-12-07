@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{account_url}}/api/accounts/csrf"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 200) {
+        const csrf = pm.response.json();
+        pm.collectionVariables.set("csrf_header", csrf.headerName);
+        pm.collectionVariables.set("csrf_token", csrf.token);
+      }
+    language: text/javascript
+order: 2000

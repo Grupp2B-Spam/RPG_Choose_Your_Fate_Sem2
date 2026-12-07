@@ -8,14 +8,21 @@
   </parent>
   <groupId>dk.ek.gruppe2</groupId><artifactId>text-to-speech-manager</artifactId><version>0.0.1-SNAPSHOT</version>
   <name>TextToSpeechManager</name>
-  <properties><java.version>21</java.version><armeria.version>1.42.0</armeria.version></properties>
+  <properties>
+    <java.version>21</java.version>
+    <armeria.version>1.42.0</armeria.version>
+    <!-- Match the GraphQL Java API used by armeria-graphql 1.42.0. -->
+    <graphql-java.version>26.0</graphql-java.version>
+  </properties>
   <dependencies>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId></dependency>
     <dependency><groupId>com.graphql-java</groupId><artifactId>graphql-java</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
     <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-mysql</artifactId><scope>runtime</scope></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter</artifactId></dependency>
     <dependency><groupId>tools.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     <dependency><groupId>com.linecorp.armeria</groupId><artifactId>armeria</artifactId><version>${armeria.version}</version></dependency>
+    <dependency><groupId>com.linecorp.armeria</groupId><artifactId>armeria-graphql</artifactId><version>${armeria.version}</version></dependency>
     <dependency><groupId>io.minio</groupId><artifactId>minio</artifactId><version>8.5.17</version></dependency>
     <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId><scope>runtime</scope></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-amqp</artifactId></dependency>

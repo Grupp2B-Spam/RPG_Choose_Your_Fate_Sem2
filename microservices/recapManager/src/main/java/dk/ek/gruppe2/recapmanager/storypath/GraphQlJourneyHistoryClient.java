@@ -17,7 +17,7 @@ public class GraphQlJourneyHistoryClient implements JourneyHistoryClient {
             query GetChoicesAfter($characterId: Int!, $afterSequence: Long!, $pageSize: Int!, $snapshotSequence: Long!) {
               getChoicesAfter(characterId: $characterId, afterSequence: $afterSequence,
                               pageSize: $pageSize, snapshotSequence: $snapshotSequence) {
-                characterId accountId snapshotSequence hasMore
+                characterId ownerSubject snapshotSequence hasMore
                 choices { sequence choiceId fromScene toScene description consequence storyWeight }
               }
             }
@@ -35,23 +35,23 @@ public class GraphQlJourneyHistoryClient implements JourneyHistoryClient {
         List<JourneyChoice> choices = new ArrayList<>();
         long cursor = afterSequence;
         long snapshot = 0;
-        String accountId = null;
+        String ownerSubject = null;
         try {
             for (int page = 0; page < properties.getMaxPages(); page++) {
                 var response = readPage(characterId, cursor, snapshot);
                 long returnedSnapshot = sequence(response, "snapshotSequence");
-                String returnedOwner = text(response, "accountId");
+                String returnedOwner = text(response, "ownerSubject");
                 var entries = response.get("choices");
                 var more = response.get("hasMore");
                 if (integer(response, "characterId") != characterId || returnedSnapshot < cursor
                         || (page > 0 && returnedSnapshot != snapshot) || returnedOwner.isBlank()
-                        || (page > 0 && !returnedOwner.equals(accountId))
+                        || (page > 0 && !returnedOwner.equals(ownerSubject))
                         || entries == null || !entries.isArray() || entries.size() > properties.getPageSize()
                         || more == null || !more.isBoolean()) {
                     throw new StoryPathException("StoryPathManager returned an invalid snapshot");
                 }
                 snapshot = returnedSnapshot;
-                accountId = returnedOwner;
+                ownerSubject = returnedOwner;
                 for (var entry : entries) {
                     long next = sequence(entry, "sequence");
                     if (next <= cursor || next > snapshot) {
@@ -63,7 +63,7 @@ public class GraphQlJourneyHistoryClient implements JourneyHistoryClient {
                 }
                 if (!more.asBoolean()) {
                     if (cursor != snapshot) throw new StoryPathException("StoryPathManager returned an incomplete snapshot");
-                    return new JourneyHistory(characterId, accountId, choices);
+                    return new JourneyHistory(characterId, ownerSubject, choices);
                 }
                 if (entries.isEmpty() || cursor >= snapshot) throw new StoryPathException("StoryPathManager pagination made no progress");
             }

@@ -13,6 +13,8 @@ services:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       # Local Docker execution uses the direct queue consumer, not Knative activation.
       SPRING_PROFILES_ACTIVE: local
+      # Keep the container-reachable JWKS URL even though local defaults use localhost.
+      KEYCLOAK_LOCAL_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:?Set KEYCLOAK_JWK_SET_URI}
       PORT: 9093
       MYSQL_URI: jdbc:mysql://tts-metadata-vault:3306/tts_metadata?connectionTimeZone=UTC
       MYSQL_USERNAME: ${TTS_MYSQL_USERNAME:-tts_local}
@@ -30,7 +32,11 @@ services:
       RECAP_EVENTS_EXCHANGE: ${RECAP_EVENTS_EXCHANGE:-choose-your-fate.recap}
       RECAP_EVENTS_ROUTING_KEY: ${RECAP_EVENTS_ROUTING_KEY:-recap.generated.v2}
       TTS_QUEUE: ${TTS_QUEUE:-text-to-speech-manager.recap-generated}
-      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:-local-internal-development-only}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:?Set KEYCLOAK_ISSUER_URI}
+      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:?Set KEYCLOAK_JWK_SET_URI}
+      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:?Set KEYCLOAK_AUDIENCE}
+      KEYCLOAK_ROLE_SOURCE: ${KEYCLOAK_ROLE_SOURCE:-realm}
+      KEYCLOAK_ROLE_CLIENT_ID: ${KEYCLOAK_ROLE_CLIENT_ID:-}
       TTS_EVENT_SECRET: ${TTS_EVENT_SECRET:-local-event-development-only}
       ELEVEN_LABS_API_KEY: ${ELEVEN_LABS_API_KEY:-}
       SPEECH_VOICE_ID: ${SPEECH_VOICE_ID:-JBFqnCBsd6RMkjVDRZzb}
@@ -49,7 +55,8 @@ services:
       start_period: 45s
     stop_grace_period: 135s
   tts-metadata-vault:
-    mem_limit: 384m
+    # Trial midpoint: 384 MiB failed; 512 MiB started successfully.
+    mem_limit: 448m
     command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     ports:
