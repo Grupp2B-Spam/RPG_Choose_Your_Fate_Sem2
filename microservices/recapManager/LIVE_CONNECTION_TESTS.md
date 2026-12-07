@@ -36,12 +36,14 @@ is contacted by the migration checks. To run just these scenarios manually:
    and `LIVE_TEST_EXPECTED_AUDIO` to that instance's connection settings and expected
    mock response. RecapManager neither builds nor launches TTS and imports none of
    its source files. No ElevenLabs credential is needed. The returned signed MinIO URL
-   must be reachable from the test process. StoryPath is needed only for the two
-   history-dependent scenarios below; it has not been implemented yet.
+    must be reachable from the test process. StoryPath is needed only for the two
+    history-dependent scenarios below; the dedicated StoryPath connection workflow
+    starts it with an isolated database and prepared choices.
 3. Use a dedicated test character and isolated Recap vault. Flyway applies the
    versioned migrations on startup, including the outbox/ownership tables.
-   Existing pre-Flyway vaults are adopted at baseline version 0. The outbox must be empty
-   before starting; no unrelated application instance should use this test vault.
+    Existing pre-Flyway vaults are adopted at baseline version 0. The outbox must be empty
+    before starting; no unrelated application instance should use this test vault. The
+    client-only StoryPath connection check does not require a separate Recap vault.
 4. Put at least one real unprocessed choice in StoryPath for this character before
    **each** run. StoryPath must return its actual AccountManager owner on every
    page, including empty responses. Use that owner for `LIVE_TEST_ACCOUNT_ID`.
@@ -74,22 +76,17 @@ stores and attempt to remove only their own temporary broker resources. They do
 not purge application queues or roll back distributed work. Timeouts bound waits.
 Never point these tests at production.
 
-## GitHub Actions and the unfinished StoryPath connection
+## GitHub Actions StoryPath connection
 
-[The workflow](../../.github/workflows/recap-tts-connections.yml) runs ordinary
-verification for both services, then starts the real broker, vaults and MinIO from
-their owning Compose definitions. It generates temporary infrastructure and internal
-credentials, requiring no paid provider secrets or production identities. A separate workflow step starts TTS
-using the TTS-owned `SpeechTestHost` runner, then passes only network settings and
-the expected mock response to RecapManager. Recap's tests start their own application.
-Both paid integrations remain mocked.
+[The StoryPath connection workflow](../../.github/workflows/storypath-recap-connection.yml)
+starts StoryPathManager with its real MySQL and RabbitMQ dependencies, seeds an isolated
+character owned by AccountManager `42`, verifies the real GraphQL response, and then runs
+RecapManager's production `GraphQlJourneyHistoryClient` against that service. It uses no
+paid provider or production identity.
 
-As agreed, StoryPathManager is **not launched or replaced**. CI explicitly runs
-only `recapProductionGraphQlClientReceivesCompletedSpeechFromTheRealTtsService` from
-Recap's live class, using the application-wired GraphQL client against the real TTS
-process. It also runs all TTS live scenarios. The StoryPath client/proto remains
-ready for integration. The two history-dependent live tests are not claimed as
-passing; the full profile requires that future real service and prepared choices.
+[The Recap/TTS workflow](../../.github/workflows/recap-tts-connections.yml) remains
+focused on RecapManager's migrations and TTS connection. It does not launch a replacement
+StoryPath service or claim StoryPath-dependent tests as part of that workflow.
 
 To run the same available Recap scenario locally:
 
@@ -103,8 +100,9 @@ To run the same available Recap scenario locally:
 
 - Real HTTP/GraphQL receivers authenticate internal credentials and the asserted
   AccountManager ID. Browser login/session checks are outside these services.
-- The production StoryPath GraphQL client sends authenticated incremental requests
-  and receives the actual character, account and choice data.
+- The dedicated StoryPath connection workflow starts the real provider, sends authenticated
+  incremental requests through RecapManager's production GraphQL client, and receives the
+  actual character, account and choice data.
 - A real HTTP v2 request enters RecapManager, uses mocked Ollama through real
   Spring AI/AiTools, commits the narrative/checkpoint to real MySQL and publishes
   its real persistent `RecapGenerated` event to RabbitMQ.
@@ -131,7 +129,7 @@ RecapManager and TTS.
 | Connection touching these services | Coverage or limit |
 | --- | --- |
 | Gateway/frontend -> Recap HTTP | Real Recap HTTP listener, internal credential validation and trusted headers are exercised. The test acts as the gateway; this checkout has no actual gateway sender to execute. |
-| Recap -> StoryPath GraphQL | Real production client against a required running StoryPath. No StoryPath service implementation exists in this checkout; its owning team must supply it. |
+| Recap -> StoryPath GraphQL | Dedicated workflow starts StoryPathManager, seeds an isolated character, verifies the real GraphQL response, and runs RecapManager's production client against it. |
 | Recap -> TTS GraphQL | Real client/server request and response, cache miss and subsequent reuse. |
 | Recap -> RabbitMQ -> TTS | Actual Recap publication and actual TTS completion observed independently of GraphQL fallback. |
 | Event delivery component -> TTS HTTP | TTS live suite sends authenticated CloudEvents. It proves TTS handling, not that Knative's RabbitMQ source is installed/configured. |
