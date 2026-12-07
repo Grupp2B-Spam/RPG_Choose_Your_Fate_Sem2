@@ -8,7 +8,9 @@ import dk.ek.gruppe2.chooseyourfate.model.Equipment;
 import dk.ek.gruppe2.chooseyourfate.model.Item;
 import dk.ek.gruppe2.chooseyourfate.repository.EquipmentRepository;
 import dk.ek.gruppe2.chooseyourfate.repository.InventoryHasItemRepository;
+import dk.ek.gruppe2.chooseyourfate.security.GatewayIdentity;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,11 +22,15 @@ public class EquipmentService{
     private final EquipmentRepository equipmentRepository;
     private final ItemService itemService;
 
-    public EquipmentService(EquipmentRepository equipmentRepository, ItemService itemService, InventoryService inventoryService, InventoryHasItemRepository inventoryHasItemRepository) {
+    public EquipmentService(
+            EquipmentRepository equipmentRepository,
+            ItemService itemService) {
+
         this.equipmentRepository = equipmentRepository;
         this.itemService = itemService;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public List<EquipmentResponseDTO> getAllEquipment() {
         return equipmentRepository.findAll()
                 .stream()
@@ -38,13 +44,18 @@ public class EquipmentService{
 
 
     public EquipmentResponseDTO updateEquipment(Equipment equipment) {
+        getEquipmentEntity(equipment.getCharacterId());
+
         Equipment updatedEquipment = equipmentRepository.save(equipment);
         return toDto(updatedEquipment);
     }
 
     public Equipment getEquipmentEntity(Integer characterId) {
-        return equipmentRepository.findById(characterId)
-                .orElseThrow(() -> new ResourceNotFoundException("Equipment not found for character id: " + characterId));
+        return equipmentRepository
+                .findByCharacterIdAndCharacter_OwnerSubject(
+                        characterId, GatewayIdentity.subject())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Equipment not found for character id: " + characterId));
     }
 
     private EquipmentResponseDTO toDto(Equipment equipment) {
