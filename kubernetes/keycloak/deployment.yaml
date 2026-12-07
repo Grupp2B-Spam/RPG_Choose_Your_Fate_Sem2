@@ -70,7 +70,7 @@ spec:
           # Built from the Dockerfile beside this file, not pulled. See the
           # comment at the top of it: the configuration is baked in at image
           # build time so the server does not re-derive it on every boot.
-          image: registry.invalid/keycloak:26.8.2
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/keycloak:26.8.2
           imagePullPolicy: IfNotPresent
           # "start --optimized", not "start-dev". --optimized is the promise
           # that the build step already ran: the server skips it and starts in

@@ -64,7 +64,7 @@ spec:
               memory: 32Mi
       containers:
         - name: minio
-          image: registry.invalid/tts-audio-store:0.1.0
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/tts-audio-store:0.1.0
           imagePullPolicy: IfNotPresent
           args: ["server", "/data", "--console-address", ":9001"]
           ports:

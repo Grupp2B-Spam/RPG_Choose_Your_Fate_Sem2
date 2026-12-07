@@ -45,7 +45,7 @@ spec:
             limits: { memory: 32Mi }
       containers:
         - name: scene-manager
-          image: registry.invalid/scene-manager:0.1.0
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/scene-manager:0.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

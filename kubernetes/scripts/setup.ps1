@@ -144,6 +144,12 @@ Write-Ok "context $context, node reachable"
 Write-Step 'Creating the namespace'
 Invoke-Kubectl @('apply', '-f', (Join-Path $PSScriptRoot '..\00-namespace\namespace.yaml')) 'creating the namespace'
 
+# The default ServiceAccount, carrying the GHCR pull secret for every pod in the
+# namespace. The Secret itself is made further down, from the environment; see
+# 00-namespace/serviceaccount.yaml for why it hangs here rather than in nine
+# Deployments.
+Invoke-Kubectl @('apply', '-f', (Join-Path $PSScriptRoot '..\00-namespace\serviceaccount.yaml')) 'configuring the default ServiceAccount'
+
 # ---------------------------------------------------------------------------
 # 3. The ingress controller
 # ---------------------------------------------------------------------------
@@ -258,6 +264,65 @@ Write-Step 'Creating secrets (only the ones that are missing)'
 
 if (-not (Test-Path -LiteralPath $LocalDir)) {
     New-Item -ItemType Directory -Path $LocalDir | Out-Null
+}
+
+# -- the GHCR pull credential, if there is one -------------------------------
+# 00-namespace/serviceaccount.yaml names this Secret on the default
+# ServiceAccount, so every pod in the namespace gets it without any Deployment
+# mentioning a registry. The packages CI publishes are private, and a GHCR
+# package stays private even when its repository is public.
+#
+# Optional on purpose. The cluster builds its images locally and never pulls
+# from GHCR, so a missing credential changes nothing -- the kubelet simply has
+# none for that registry. Set GHCR_USER and GHCR_PAT to put a real one in; the
+# token needs read:packages and nothing more.
+#
+# Two places to set them, and the environment wins. Exporting them in the shell
+# suits a one-off or a CI runner. For day-to-day use there is .local/ghcr.env,
+# read below: KEY=value a line, # for comments. It sits next to the JWT keypair
+# in a directory .gitignore excludes twice over (.local/ and **/.local/), which
+# is why it is that file and not a .env at the root -- the root .env patterns
+# are just as thorough, but .local/ is already the place this script keeps
+# things that must not be committed, and one such place is easier to check than
+# two. Nothing reads it but this block.
+#
+# Rebuilt on every run rather than kept, so rotating the token is one rerun and
+# not a delete-then-rerun. That is the opposite of the rule the other secrets
+# follow, and deliberately so: those hold passwords this script invented and
+# nothing else knows, while this one mirrors a credential that lives on GitHub.
+$ghcrUser = $env:GHCR_USER
+$ghcrToken = $env:GHCR_PAT
+$ghcrEnvFile = Join-Path $LocalDir 'ghcr.env'
+if ((-not $ghcrUser -or -not $ghcrToken) -and (Test-Path $ghcrEnvFile)) {
+    foreach ($line in (Get-Content -LiteralPath $ghcrEnvFile)) {
+        $trimmed = $line.Trim()
+        if (-not $trimmed -or $trimmed.StartsWith('#')) { continue }
+        $split = $trimmed.IndexOf('=')
+        if ($split -lt 1) { continue }
+        $key = $trimmed.Substring(0, $split).Trim()
+        # Quotes are stripped so a pasted token survives either style, but the
+        # value is otherwise taken literally -- no escapes, no expansion.
+        $value = $trimmed.Substring($split + 1).Trim().Trim('"').Trim("'")
+        if ($key -eq 'GHCR_USER' -and -not $ghcrUser) { $ghcrUser = $value }
+        if ($key -eq 'GHCR_PAT' -and -not $ghcrToken) { $ghcrToken = $value }
+    }
+    if ($ghcrUser -and $ghcrToken) { Write-Note 'Read GHCR credentials from .local/ghcr.env.' }
+}
+if ($ghcrUser -and $ghcrToken) {
+    $rendered = kubectl create secret docker-registry ghcr-pull `
+        -n $Namespace `
+        --docker-server=ghcr.io `
+        "--docker-username=$ghcrUser" `
+        "--docker-password=$ghcrToken" `
+        --dry-run=client -o yaml
+    if ($LASTEXITCODE -ne 0) { throw 'could not render the ghcr-pull secret' }
+    $rendered | kubectl apply -f - | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'could not apply the ghcr-pull secret' }
+    Write-Ok "ghcr-pull (as $ghcrUser)"
+} elseif (Test-SecretExists 'ghcr-pull') {
+    Write-Kept 'ghcr-pull already exists'
+} else {
+    Write-Note 'No GHCR_USER/GHCR_PAT in the environment or in .local/ghcr.env, so ghcr-pull was not created. Nothing needs it while images are built locally.'
 }
 
 # -- broker ------------------------------------------------------------------
@@ -381,8 +446,9 @@ if (Test-SecretExists 'internal-gateway-credentials') {
 # pod in CrashLoopBackOff, which demonstrates nothing.
 #
 # Set ELEVEN_LABS_API_KEY in the shell before running this to put a real key
-# in. It is never written to a file and never baked into an image: a free
-# Docker Hub repository is public, so a key in an image is a published key.
+# in. It is never written to a file and never baked into an image: anyone who
+# can pull the image can read it, and a layer keeps it even after a later layer
+# deletes the file.
 if (Test-SecretExists 'tts-provider-credentials') {
     Write-Kept 'tts-provider-credentials already exists'
 } else {

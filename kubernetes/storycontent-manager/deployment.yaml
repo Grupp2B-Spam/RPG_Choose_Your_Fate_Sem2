@@ -47,7 +47,7 @@ spec:
               memory: 32Mi
       containers:
         - name: storycontent-manager
-          image: registry.invalid/storycontent-manager:0.1.0
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/storycontent-manager:0.1.0
           # An explicit version tag, never :latest. With IfNotPresent, an image
           # built locally on Docker Desktop runs without a registry. :latest would
           # default the policy to Always and force a registry lookup.

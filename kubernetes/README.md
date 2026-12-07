@@ -422,9 +422,11 @@ ElevenLabs over the network, always, and refuses to start without a key --
 visibly fake placeholder when no real key is in the environment, so the pod
 runs and every synthesis fails into the dead-letter queue rather than the pod
 crash-looping. Set `ELEVEN_LABS_API_KEY` in the shell before running
-`setup.ps1` for real audio. It belongs in the Secret and nowhere else -- a free
-Docker Hub repository is public, so a key baked into an image is a published
-key.
+`setup.ps1` for real audio. It belongs in the Secret and nowhere else. A key
+baked into an image is readable by anyone who can pull that image, and an image
+layer keeps it even after a later layer deletes the file. The GHCR packages are
+private today, but that is a setting somebody can change in two clicks, and the
+repository itself is already public.
 
 To watch the whole path work, publish a recap event and look at what appears:
 
@@ -587,7 +589,8 @@ with a `persistentvolume.yaml` where there is a database. That is what makes
 
 ```
 kubernetes/
-  00-namespace/          the namespace, named 00- so apply -R creates it first
+  00-namespace/          the namespace, named 00- so apply -R creates it first,
+                         plus the default ServiceAccount carrying the pull secret
   rabbitmq/              broker + volume + management NodePort
   storycontent-manager/  }
   recap-manager/         }  one folder per service:
@@ -666,36 +669,112 @@ compose files: `story-content-vault`, `recap-vault`, `character-vault`, and
 
 ## Images and the registry
 
-**The image references say `registry.invalid`.** `.invalid` is reserved by
-RFC 2606 and can never resolve, so a missing image fails loudly rather than
-pulling whatever stranger owns that name on Docker Hub. A friendlier-looking
-placeholder would be squattable.
-
-When the group has decided whose Docker Hub account or organisation to use:
-
-```powershell
-.\kubernetes\scripts\set-registry.ps1 <namespace>
-docker login
-.\kubernetes\scripts\deploy.ps1 -Push
-```
-
-and commit the change, so everyone builds and pulls the same images.
-
-**Until then everything still runs.** Kubernetes cannot use local images on kind
-or minikube, but it **can** on Docker Desktop, which is the runtime this group
-chose. The kubelet says so itself:
+**The images are named for GHCR**, under the repository's own namespace:
 
 ```
-Normal  Pulled  kubelet  Container image "registry.invalid/storycontent-manager:0.1.0"
+ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/<service>
+```
+
+That was settled on 6 December, when PR #34 added a GitHub Actions workflow per
+service. Each builds its service and publishes two tags, `:main` and the commit
+sha. The namespace here is the one those workflows produce, so the manifests
+name images CI is already building.
+
+The references said `registry.invalid` until then. `.invalid` is reserved by
+RFC 2606 and can never resolve, so a missing image failed loudly rather than
+pulling whatever stranger owned that name on Docker Hub. `set-registry.ps1`
+rewrites all nine, and takes `registry.invalid` to put the placeholder back.
+
+**Naming a registry is not the same as pulling from one, and this cluster still
+does not.** `deploy.ps1` builds every image locally, and `imagePullPolicy` is
+`IfNotPresent`, so a locally built image of that name wins before the kubelet
+ever asks GHCR. Kubernetes cannot use local images on kind or minikube, but it
+**can** on Docker Desktop, which is the runtime this group chose:
+
+```
+Normal  Pulled  kubelet  Container image "ghcr.io/.../storycontent-manager:0.1.0"
                          already present on machine and can be accessed by the pod
 ```
 
-Two things make that work, and both are in the manifests: an explicit version
-tag rather than `:latest`, and `imagePullPolicy: IfNotPresent`. With `:latest`
-the default policy is `Always`, which forces a registry lookup and fails.
+Two things make that work and both are in the manifests: an explicit version tag
+rather than `:latest`, and `imagePullPolicy: IfNotPresent`. With `:latest` the
+default policy is `Always`, which forces a registry lookup.
 
-Pushing to a registry is still what CI has to do, so `-Push` is there for when
-the account exists. It is just not a precondition for the cluster to run.
+That is deliberate rather than unfinished. The cluster has to come up on a
+laptop with no network and with nobody having pushed, because that is what
+`verify.ps1` and the demo rest on.
+
+### Pulling from GHCR: what is wired up, and what is still missing
+
+**The access half is done, and it is in files rather than in commands you have
+to remember.** All five packages CI publishes are private -- a GHCR package
+stays private even when its repository is public, which is the case here, and
+GHCR's anonymous token endpoint says so plainly:
+
+```
+{"errors":[{"code":"UNAUTHORIZED","message":"authentication required"}]}
+```
+
+A private registry needs an `imagePullSecret`, and the tempting place to put one
+is in every Deployment. `00-namespace/serviceaccount.yaml` puts it in one place
+instead: the namespace's `default` ServiceAccount, which every pod here uses
+because none of them names another. One file, nine Deployments that stay free of
+registry credentials, and nothing to forget when a tenth service arrives.
+
+The Secret it names is not in this repository and must not be, because it holds
+a GitHub token. `setup.ps1` creates it the way it creates every other
+credential -- from the environment:
+
+```powershell
+$env:GHCR_USER = 'your-github-username'
+$env:GHCR_PAT  = '<a PAT with read:packages, and nothing else>'
+.\kubernetes\scripts\setup.ps1
+```
+
+Retyping that every session gets old, so `setup.ps1` also reads `.local/ghcr.env`
+at the repository root when either variable is unset:
+
+```
+# .local/ghcr.env -- never committed
+GHCR_USER=your-github-username
+GHCR_PAT=ghp_...
+```
+
+`.local/` is excluded by `.gitignore` twice over and is already where this script
+keeps the JWT private key, so it is a directory to check rather than a new one to
+remember. The environment still wins, which keeps a one-off override and a CI
+runner working unchanged. Use a PAT scoped to `read:packages` alone and give it an
+expiry -- it is a pull credential, and nothing here needs it to write.
+
+Leave both unset and setup says so and continues. A ServiceAccount naming a
+Secret that does not exist is harmless: the kubelet notes it has no credential
+for that registry and carries on, which is exactly the situation while images
+are built locally.
+
+**Two things are still missing, and both are real:**
+
+1. **A tag that exists.** The manifests pin `:0.1.0`. CI publishes `:main` and
+   the commit sha, and neither of those is `0.1.0`, so a cluster told to pull
+   today would ask GHCR for an image nobody has pushed. Closing this means
+   either teaching `deploy.ps1` to resolve the published tag, or agreeing a
+   version tag CI also writes.
+
+2. **Nine images, two registries, and one with no workflow at all.** Five
+   services -- account-manager, character-manager, scene-indexer, scene-manager
+   and storycontent-manager -- publish to GHCR. `recap-manager` has a workflow
+   too, but it pushes to Docker Hub under `DOCKERHUB_USERNAME`, so its image is
+   not at the address its manifest here names. `text-to-speech-manager` has no
+   publishing workflow at all. `tts-audio-store` and `keycloak` are this
+   directory's own images and got workflows on this branch.
+
+   The split registry is the part worth raising with the group rather than
+   working around: a cluster can pull from both, but only if someone decides
+   that is the intent and the manifests say so. Right now the manifest for
+   recap-manager names GHCR and CI fills Docker Hub, which is a mismatch no
+   amount of tagging fixes.
+
+Until both are closed, pushing from here is the stopgap: `docker login ghcr.io`,
+then `deploy.ps1 -Push`.
 
 ### Two kinds of Dockerfile
 
@@ -1468,7 +1547,7 @@ kubectl -n ingress-nginx logs deploy/ingress-nginx-controller  # gateway
 | Symptom | Usually |
 |---|---|
 | `CreateContainerConfigError` | a secret is missing — run `setup.ps1` |
-| `ErrImagePull` with `registry.invalid` | the image was not built — run `deploy.ps1` without `-SkipBuild` |
+| `ErrImagePull` or `ImagePullBackOff` on a `ghcr.io/...` image | the image was not built locally — run `deploy.ps1` without `-SkipBuild`. The cluster does not pull from GHCR; see **Images and the registry** |
 | Stuck in `Init:0/1` | the dependency it is waiting for is not up; look at the database or broker pod |
 | `503` from the gateway | the route matched but no ready endpoint was behind it — check the pod's readiness |
 | `404` with an nginx body | no route matched that path — check `ingress/ingress-public.yaml` |

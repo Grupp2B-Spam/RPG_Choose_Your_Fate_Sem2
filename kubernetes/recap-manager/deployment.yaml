@@ -41,7 +41,7 @@ spec:
             limits: { memory: 32Mi }
       containers:
         - name: recap-manager
-          image: registry.invalid/recap-manager:0.1.0
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/recap-manager:0.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

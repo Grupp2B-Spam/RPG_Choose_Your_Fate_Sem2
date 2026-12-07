@@ -18,11 +18,16 @@
     than :latest, and imagePullPolicy: IfNotPresent. The kubelet then reports the
     image as "already present on machine" and never contacts a registry.
 
-    So the cluster runs without a registry. Pushing to Docker Hub is still what
-    CI will do, and -Push is here for when the account exists. Until then the
-    image names carry registry.invalid, a reserved domain that can never resolve,
-    so a missing image fails loudly instead of pulling a stranger's image with
-    the same name.
+    So the cluster runs without a registry, and still does. The images are named
+    for GHCR since 6 December -- ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2 --
+    because that is where the group's CI workflows publish, but naming is not
+    pulling: this script builds each image locally under that name, and
+    IfNotPresent means the local build wins before the kubelet asks GHCR.
+
+    -Push sends them on to GHCR afterwards (docker login ghcr.io first). Pulling
+    from GHCR instead would need the packages made public or a pull secret, and
+    a tag that exists there -- CI publishes :main and the commit sha, not :0.1.0.
+    The README's "Images and the registry" section has the detail.
 
 .PARAMETER SkipBuild
     Apply the manifests without rebuilding. Useful when only a manifest changed.
@@ -248,7 +253,7 @@ if (-not $SkipBuild) {
 
         if ($Push) {
             if ($image -like 'registry.invalid/*') {
-                throw 'The manifests still use the registry.invalid placeholder. Run .\kubernetes\scripts\set-registry.ps1 <your-docker-hub-namespace> first.'
+                throw 'The manifests still use the registry.invalid placeholder. Run .\kubernetes\scripts\set-registry.ps1 ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2 first.'
             }
             & docker push $image
             if ($LASTEXITCODE -ne 0) { throw "$($service.Name): docker push failed. Are you logged in? (docker login)" }
