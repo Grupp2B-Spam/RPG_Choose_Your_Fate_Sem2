@@ -1,15 +1,17 @@
 spring:
   application:
     name: storypath-manager
+  flyway:
+    sql-migration-prefix: migration_
   datasource:
     url: ${STORYPATH_DB_URL:jdbc:mysql://localhost:3311/storypath}
     username: ${STORYPATH_DB_USER:storypath}
     password: ${STORYPATH_DB_PASSWORD}
   rabbitmq:
     host: ${STORYPATH_RABBIT_HOST:localhost}
-    port: ${STORYPATH_RABBIT_PORT:5673}
+    port: ${STORYPATH_RABBIT_PORT:5672}
     virtual-host: ${STORYPATH_RABBIT_VHOST:/}
-    username: ${STORYPATH_RABBIT_USER:storypath}
+    username: ${STORYPATH_RABBIT_USER:rabbitmq}
     password: ${STORYPATH_RABBIT_PASSWORD}
     listener:
       simple:

@@ -4,21 +4,27 @@ Story Path Manager is a Java 21 Spring Boot service. It records player choices f
 
 ## Run with root Docker Compose
 
-Run `docker compose up --build -d` from the repository root to start Story Path Manager and its MySQL database with the shared RabbitMQ broker. Use `docker compose --profile prod up --build -d` when you also want Recap Manager. On the Compose network, Recap Manager defaults to `http://storypath-manager:8080/graphql`. From the host, Story Path Manager is available at `http://localhost:8091/graphql`.
+From the repository root, start Story Path Manager, its MySQL database, and the shared RabbitMQ broker:
+
+```powershell
+docker compose up --build -d storypath-manager
+```
+
+Run `docker compose up --build -d` for the default stack, or `docker compose --profile prod up --build -d` to include Recap Manager. On the Compose network, Recap Manager defaults to `http://storypath-manager:8080/graphql`. From the host, Story Path Manager is available at `http://localhost:8091/graphql`.
 
 The root stack uses the same `INTERNAL_GATEWAY_SECRET` setting for both services. Configure a shared value for deployment. Before requesting a recap, bind the character to its verified AccountManager ID in the Story Path database.
 
-## Run as a standalone service
+### Enable the JWT history query
 
-From this directory, set the credentials for the queries you intend to use. For the JWT query, set the issuer exactly as it appears in the access token. If the issuer uses `localhost` and your identity provider runs on the Docker host, also configure the JWKS address the container can reach.
+Set the issuer exactly as it appears in the access token and configure a JWKS address the container can reach. For example, start Keycloak through the root stack's internal address:
 
 ```powershell
 $env:STORYPATH_JWT_ISSUER = "http://localhost:8082/realms/choose-your-fate"
-$env:STORYPATH_JWK_SET_URI = "http://host.docker.internal:8082/realms/choose-your-fate/protocol/openid-connect/certs"
-docker compose up --build -d
+$env:STORYPATH_JWK_SET_URI = "http://keycloak:8080/realms/choose-your-fate/protocol/openid-connect/certs"
+docker compose up --build -d keycloak storypath-manager
 ```
 
-The local services expose GraphQL on `http://localhost:8091/graphql`, RabbitMQ on port `5673`, the RabbitMQ management UI on port `15673`, and MySQL on port `3311`. Flyway initializes and updates the service's MySQL schema. The Compose file provides local-only password defaults and its port mappings bind to loopback. See [runtime configuration](src/main/resources/application.yml) for environment variables when running the Maven-built JAR with an existing broker or database. The JWT query is enabled when an issuer is configured and expects an RS256 access token with `typ=Bearer` and the configured audience, which defaults to `storypathmanager`.
+The JWT query expects an RS256 access token with `typ=Bearer` and the configured audience, which defaults to `storypathmanager`. MySQL is available locally on port `3311`, and Flyway initializes and updates its schema. The shared RabbitMQ broker uses port `5672` and its management UI uses port `15672`. See [runtime configuration](src/main/resources/application.yml) for environment variables when running the Maven-built JAR with an existing broker or database.
 
 ### Bind a character to its owner
 
@@ -107,5 +113,7 @@ Recap Manager's character and choice IDs are positive GraphQL `Int` values. A ch
 [Recap Manager consumer contract](../recapManager/contracts/STORYPATH_GRAPHQL_CONTRACT.md)
 
 ## Verify
+
+Name new Flyway SQL migrations `migration_<number>__<description>.sql`, using the next migration number.
 
 Run `mvn verify` with Java 21 and Docker available. The integration tests use temporary RabbitMQ and MySQL containers and a local test signing key. They exercise event ingestion, deduplication, dead-lettering, JWT and ownership checks, concurrent writes, and paging while new events arrive.

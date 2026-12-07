@@ -1,16 +1,19 @@
+# Included by the repository-root Compose file, which provides the shared broker.
 services:
   storypath-manager:
     build: .
+    mem_limit: 512m
     environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       STORYPATH_DB_URL: jdbc:mysql://storypath-db:3306/storypath
       STORYPATH_DB_USER: storypath
       STORYPATH_DB_PASSWORD: ${STORYPATH_DB_PASSWORD:-storypath-db-local}
-      STORYPATH_RABBIT_HOST: storypath-rabbitmq
+      STORYPATH_RABBIT_HOST: rabbitmq
       STORYPATH_RABBIT_PORT: 5672
-      STORYPATH_RABBIT_USER: storypath
-      STORYPATH_RABBIT_PASSWORD: ${STORYPATH_RABBIT_PASSWORD:-storypath-broker-local}
+      STORYPATH_RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
+      STORYPATH_RABBIT_PASSWORD: ${RABBITMQ_PASSWORD:-rabbitmq}
       STORYPATH_CHOICE_QUEUE: ${STORYPATH_CHOICE_QUEUE:-storypathmanager.history}
-      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:-}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:-local-internal-development-only}
       STORYPATH_JWT_ISSUER: ${STORYPATH_JWT_ISSUER:-}
       STORYPATH_JWT_AUDIENCE: ${STORYPATH_JWT_AUDIENCE:-storypathmanager}
       STORYPATH_JWK_SET_URI: ${STORYPATH_JWK_SET_URI:-}
@@ -19,10 +22,13 @@ services:
     depends_on:
       storypath-db:
         condition: service_healthy
-      storypath-rabbitmq:
+      rabbitmq:
         condition: service_healthy
+    restart: unless-stopped
 
   storypath-db:
+    mem_limit: 384m
+    command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     environment:
       MYSQL_DATABASE: storypath
@@ -37,24 +43,8 @@ services:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
       timeout: 5s
-      retries: 20
-
-  storypath-rabbitmq:
-    image: rabbitmq:4-management-alpine
-    environment:
-      RABBITMQ_DEFAULT_USER: storypath
-      RABBITMQ_DEFAULT_PASS: ${STORYPATH_RABBIT_PASSWORD:-storypath-broker-local}
-    ports:
-      - "127.0.0.1:5673:5672"
-      - "127.0.0.1:15673:15672"
-    volumes:
-      - storypath-rabbitmq:/var/lib/rabbitmq
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+      start_period: 60s
+      retries: 30
 
 volumes:
   storypath-db:
-  storypath-rabbitmq:
