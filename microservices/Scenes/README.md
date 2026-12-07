@@ -36,41 +36,43 @@ CharacterManager. Source: supplied *Choose Your Fate* report, section 2.2, pages
 
 ## Run
 
-Requires Docker with Compose and Python 3 (for the local event publisher). Start:
+Requires Docker with Compose and Python 3 (for the local event publisher). The Scenes
+Compose file is included by the repository-root Compose file, so start the stack from
+the repository root:
 
 ```bash
-docker compose up --build -d
-python3 scripts/seed_scenes.py
+docker compose up --build -d rabbitmq mongo scene-indexer scene-manager
+python3 microservices/Scenes/scripts/seed_scenes.py
 ```
 
 Query the scenes (allow a moment for asynchronous indexing):
 
 ```bash
-curl -i http://localhost:8080/scenes/start
-curl -i http://localhost:8080/scenes/start/nextscenes
+curl -i http://localhost:8084/scenes/start
+curl -i http://localhost:8084/scenes/start/nextscenes
 ```
 
 When started through the repository-root `docker-compose.yml`, SceneManager is exposed on
-`http://localhost:8082` to avoid colliding with the legacy backend on port 8080.
+`http://localhost:8084` to avoid colliding with the legacy backend on port 8080.
 
 Submit a choice:
 
 ```bash
-curl -i -X POST http://localhost:8080/scenes/start/choices/left \
+curl -i -X POST http://localhost:8084/scenes/start/choices/left \
   -H 'Content-Type: application/json' \
   -d '{"characterId":"char-123"}'
-python3 scripts/peek_events.py
+python3 microservices/Scenes/scripts/peek_events.py
 ```
 
 The REST response is **202 Accepted**, and the same `player-choice.made` message appears in
 both subscriber queues. Inspect queues, routing and dead-lettered messages in the
-RabbitMQ UI at <http://localhost:15672> (`dev` / `dev-local-only`).
+RabbitMQ UI at <http://localhost:15672> (`rabbitmq` / `rabbitmq`).
 
 Run unit tests locally with Maven 3.9+ and Java 21:
 
 ```bash
-(cd scene-indexer && mvn test)
-(cd scene-manager && mvn test)
+mvn -f microservices/Scenes/scene-indexer/pom.xml test
+mvn -f microservices/Scenes/scene-manager/pom.xml test
 ```
 
 Reset demo data (destructive): `docker compose down -v`.

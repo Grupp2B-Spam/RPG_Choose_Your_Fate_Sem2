@@ -1,0 +1,73 @@
+name: storycontent-manager CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'microservices/storycontent-manager/**'
+      - '.github/workflows/storycontent-manager.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'microservices/storycontent-manager/**'
+      - '.github/workflows/storycontent-manager.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    name: Test and build StoryContentManager
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: microservices/storycontent-manager
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: microservices/storycontent-manager/pom.xml
+
+      - name: Build and run unit tests
+        run: mvn -B clean package
+
+      - name: Build Docker image
+        run: docker build -t storycontent-manager:ci .
+
+      # Future integration tests go here.
+
+      - name: Export Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save storycontent-manager:ci -o image.tar
+
+      - name: Upload Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: storycontent-manager-image
+          path: microservices/storycontent-manager/image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Tag and publish StoryContentManager
+    needs: test-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: write
+      packages: write
+
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      service-name: storycontent-manager

@@ -34,7 +34,6 @@ build/
 # local environment secrets
 .local/
 .env
-.env.example
 
 #obsidian notes
 Mandatory-one-database/.obsidian/
@@ -45,7 +44,7 @@ database_backups/*.sql
 # local environment files
 .env
 **/.env
-**/.env.**
+
 
 .env.bak
 ~$*.docx
