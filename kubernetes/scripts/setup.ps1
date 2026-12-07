@@ -286,14 +286,47 @@ if (-not (Test-Path -LiteralPath $LocalDir)) {
 # things that must not be committed, and one such place is easier to check than
 # two. Nothing reads it but this block.
 #
+# One file serves every worktree, and the repository's own .env is read as well:
+# see the candidate list below.
+#
 # Rebuilt on every run rather than kept, so rotating the token is one rerun and
 # not a delete-then-rerun. That is the opposite of the rule the other secrets
 # follow, and deliberately so: those hold passwords this script invented and
 # nothing else knows, while this one mirrors a credential that lives on GitHub.
 $ghcrUser = $env:GHCR_USER
 $ghcrToken = $env:GHCR_PAT
-$ghcrEnvFile = Join-Path $LocalDir 'ghcr.env'
-if ((-not $ghcrUser -or -not $ghcrToken) -and (Test-Path $ghcrEnvFile)) {
+# Both .local directories, nearest first.
+#
+# A git worktree is its own working directory, and .local/ is gitignored, so it
+# is not shared: a checkout and each of its worktrees get a separate one. The
+# JWT keypair being duplicated is harmless -- setup.ps1 generates it per
+# directory -- but a GHCR token is not something to keep two copies of, so this
+# falls back to the main checkout's .local when the worktree has none.
+#
+# git-common-dir is the main checkout's .git from anywhere in the repository,
+# including from a worktree, where plain --git-dir points at the worktree's own
+# administrative directory instead. Its parent is the main working tree.
+# The repository's own .env is checked too, last. It is the same KEY=value
+# format, docker-compose already reads it, and somebody who keeps every other
+# local credential there should not have to keep one apart. It comes last
+# rather than first on purpose: .env has a committed .env.example beside it, so
+# it is the file whose shape the group shares, while .local/ has no committed
+# counterpart and is unambiguously this machine only. A pull token is per
+# person, not per project. Either works; the nearer one wins.
+$roots = @($RepoRoot)
+$commonGitDir = & git -C $RepoRoot rev-parse --git-common-dir 2>$null
+if ($LASTEXITCODE -eq 0 -and $commonGitDir) {
+    $mainCheckout = Split-Path -Parent (Resolve-Path -LiteralPath $commonGitDir.Trim()).Path
+    if ($mainCheckout -ne $RepoRoot) { $roots += $mainCheckout }
+}
+
+$ghcrEnvCandidates = @()
+foreach ($leaf in '.local\ghcr.env', '.env') {
+    foreach ($root in $roots) { $ghcrEnvCandidates += (Join-Path $root $leaf) }
+}
+
+$ghcrEnvFile = $ghcrEnvCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if ((-not $ghcrUser -or -not $ghcrToken) -and $ghcrEnvFile) {
     foreach ($line in (Get-Content -LiteralPath $ghcrEnvFile)) {
         $trimmed = $line.Trim()
         if (-not $trimmed -or $trimmed.StartsWith('#')) { continue }
@@ -306,7 +339,7 @@ if ((-not $ghcrUser -or -not $ghcrToken) -and (Test-Path $ghcrEnvFile)) {
         if ($key -eq 'GHCR_USER' -and -not $ghcrUser) { $ghcrUser = $value }
         if ($key -eq 'GHCR_PAT' -and -not $ghcrToken) { $ghcrToken = $value }
     }
-    if ($ghcrUser -and $ghcrToken) { Write-Note 'Read GHCR credentials from .local/ghcr.env.' }
+    if ($ghcrUser -and $ghcrToken) { Write-Note "Read GHCR credentials from $ghcrEnvFile." }
 }
 if ($ghcrUser -and $ghcrToken) {
     $rendered = kubectl create secret docker-registry ghcr-pull `
@@ -322,7 +355,7 @@ if ($ghcrUser -and $ghcrToken) {
 } elseif (Test-SecretExists 'ghcr-pull') {
     Write-Kept 'ghcr-pull already exists'
 } else {
-    Write-Note 'No GHCR_USER/GHCR_PAT in the environment or in .local/ghcr.env, so ghcr-pull was not created. Nothing needs it while images are built locally.'
+    Write-Note 'No GHCR_USER/GHCR_PAT in the environment, in .local/ghcr.env or in .env, so ghcr-pull was not created. Nothing needs it while deploy.ps1 runs with -Images Local.'
 }
 
 # -- broker ------------------------------------------------------------------

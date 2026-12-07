@@ -731,36 +731,70 @@ $env:GHCR_PAT  = '<a PAT with read:packages, and nothing else>'
 .\kubernetes\scripts\setup.ps1
 ```
 
-Retyping that every session gets old, so `setup.ps1` also reads `.local/ghcr.env`
-at the repository root when either variable is unset:
+Retyping that every session gets old, so when either variable is unset
+`setup.ps1` reads the first of these that exists, in this order:
 
 ```
-# .local/ghcr.env -- never committed
+.local/ghcr.env                  this working tree
+<main checkout>/.local/ghcr.env  when this is a git worktree
+.env                             this working tree
+<main checkout>/.env
+```
+
+All four take the same shape, and the environment still wins over all of them,
+which keeps a one-off override and a CI runner working unchanged:
+
+```
 GHCR_USER=your-github-username
 GHCR_PAT=ghp_...
 ```
 
-`.local/` is excluded by `.gitignore` twice over and is already where this script
-keeps the JWT private key, so it is a directory to check rather than a new one to
-remember. The environment still wins, which keeps a one-off override and a CI
-runner working unchanged. Use a PAT scoped to `read:packages` alone and give it an
-expiry -- it is a pull credential, and nothing here needs it to write.
+**Why four and not one.** A git worktree is its own working directory and
+`.local/` is gitignored, so it is not shared -- each worktree would otherwise
+need its own copy of a token that expires. The main checkout is found with
+`git rev-parse --git-common-dir`, which points at the real `.git` from anywhere
+in the repository. And `.env` is read because the repository already has one
+that `docker-compose.yml` uses, and somebody who keeps every other local
+credential there should not have to keep one apart.
+
+**`.local/ghcr.env` is still the better of the two**, which is why it is looked
+at first. Not for a technical reason -- `docker-compose.yml` declares no
+`env_file:`, so `.env` is used for substitution in the compose file and is never
+injected into a container -- but because `.env` has a committed `.env.example`
+beside it. That makes it the file whose *shape* the group shares, and a GitHub
+token does not belong in a shape anybody publishes. `.local/` has no committed
+counterpart and means this machine only, which is what a personal pull
+credential is.
+
+Use a PAT scoped to `read:packages` alone and give it an expiry -- it is a pull
+credential, and nothing here needs it to write. GHCR only accepts a classic
+token for this; fine-grained tokens are not supported for the container
+registry.
 
 Leave both unset and setup says so and continues. A ServiceAccount naming a
 Secret that does not exist is harmless: the kubelet notes it has no credential
 for that registry and carries on, which is exactly the situation while images
 are built locally.
 
-**Proven on 6 December, not assumed.** A credential was created, `docker login
-ghcr.io` succeeded, and `account-manager` was pulled down from the registry:
+**Run end to end on 7 December, not assumed.** `deploy.ps1 -Images Auto`
+resolved seven digests from GHCR, built the two that have nothing published,
+and the kubelet pulled the seven itself:
 
 ```
-Digest: sha256:26c6806bb5c357923afda0975bb1d87b67d0f82d6b7cf4b26a50c4410e9cd95d
-Status: Downloaded newer image for ghcr.io/.../account-manager:main
+Successfully pulled ".../scene-manager@sha256:dd87fb36985a..." in 6.646s. Image size: 519218658 bytes.
+Successfully pulled ".../recap-manager@sha256:4d2a18665194..." in 15.767s. Image size: 497498482 bytes.
+    ... five more ...
+Container image ".../tts-audio-store:0.1.0" already present on machine
+Container image ".../keycloak:26.8.2" already present on machine
 ```
 
-That is the first time the CI -> registry -> machine path has actually been
-run here rather than described.
+`verify.ps1` then passed 24 of 24 against those images, so what CI builds and
+what this directory builds are interchangeable rather than merely similar.
+
+One detail worth keeping: `scene-manager` runs two replicas, and the events
+show the first pulling while the second reports `already present on machine`.
+That is a registry pull and local reuse inside one Deployment, which is what
+`IfNotPresent` against a digest is supposed to look like.
 
 ### Choosing where the images come from: `-Images`
 
