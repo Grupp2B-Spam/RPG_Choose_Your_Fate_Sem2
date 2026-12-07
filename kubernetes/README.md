@@ -704,12 +704,12 @@ That is deliberate rather than unfinished. The cluster has to come up on a
 laptop with no network and with nobody having pushed, because that is what
 `verify.ps1` and the demo rest on.
 
-### Pulling from GHCR: what is wired up, and what is still missing
+### Pulling from GHCR
 
 **The access half is done, and it is in files rather than in commands you have
-to remember.** All five packages CI publishes are private -- a GHCR package
-stays private even when its repository is public, which is the case here, and
-GHCR's anonymous token endpoint says so plainly:
+to remember.** The packages CI publishes are private -- a GHCR package stays
+private even when its repository is public, which is the case here, and GHCR's
+anonymous token endpoint says so plainly:
 
 ```
 {"errors":[{"code":"UNAUTHORIZED","message":"authentication required"}]}
@@ -751,30 +751,90 @@ Secret that does not exist is harmless: the kubelet notes it has no credential
 for that registry and carries on, which is exactly the situation while images
 are built locally.
 
-**Two things are still missing, and both are real:**
+**Proven on 6 December, not assumed.** A credential was created, `docker login
+ghcr.io` succeeded, and `account-manager` was pulled down from the registry:
 
-1. **A tag that exists.** The manifests pin `:0.1.0`. CI publishes `:main` and
-   the commit sha, and neither of those is `0.1.0`, so a cluster told to pull
-   today would ask GHCR for an image nobody has pushed. Closing this means
-   either teaching `deploy.ps1` to resolve the published tag, or agreeing a
-   version tag CI also writes.
+```
+Digest: sha256:26c6806bb5c357923afda0975bb1d87b67d0f82d6b7cf4b26a50c4410e9cd95d
+Status: Downloaded newer image for ghcr.io/.../account-manager:main
+```
 
-2. **Nine images, two registries, and one with no workflow at all.** Five
-   services -- account-manager, character-manager, scene-indexer, scene-manager
-   and storycontent-manager -- publish to GHCR. `recap-manager` has a workflow
-   too, but it pushes to Docker Hub under `DOCKERHUB_USERNAME`, so its image is
-   not at the address its manifest here names. `text-to-speech-manager` has no
-   publishing workflow at all. `tts-audio-store` and `keycloak` are this
-   directory's own images and got workflows on this branch.
+That is the first time the CI -> registry -> machine path has actually been
+run here rather than described.
 
-   The split registry is the part worth raising with the group rather than
-   working around: a cluster can pull from both, but only if someone decides
-   that is the intent and the manifests say so. Right now the manifest for
-   recap-manager names GHCR and CI fills Docker Hub, which is a mismatch no
-   amount of tagging fixes.
+### Choosing where the images come from: `-Images`
 
-Until both are closed, pushing from here is the stopgap: `docker login ghcr.io`,
-then `deploy.ps1 -Push`.
+`deploy.ps1 -Images <Local|Registry|Auto>`.
+
+| | What it does |
+|---|---|
+| `Local` | Builds every image on this machine. **The default.** |
+| `Registry` | Pulls every image from GHCR. Builds nothing. Fails, naming them, if any service has nothing published. |
+| `Auto` | Per service: registry where there is something to use, local build where there is not. |
+
+**Why a switch and not an automatic fallback.** The intuitive wish is "pull from
+GHCR, and build locally if that fails". Kubernetes cannot express it. There are
+three pull policies and no more: `Always` asks the registry every time and
+fails the pod if it does not answer, `IfNotPresent` takes a local image if there
+is one and otherwise pulls, `Never` never pulls. None of them means "registry
+first, local second". That was measured, not assumed -- a pod was given an image
+that **was** in the local store under exactly the right name, with `Always` and
+no credential, and went to `ImagePullBackOff` with a usable copy sitting beside
+it.
+
+So nothing falls back on its own. The decision has to be taken before the
+manifest reaches the cluster, and `deploy.ps1` is the only thing in this
+repository that can take it: it runs on a machine that knows whether it has a
+network and can ask GHCR what exists. Kubernetes then gets one unambiguous
+answer either way.
+
+**Registry and Auto pin a digest, not a tag.** A tag moves -- `:main` is
+rewritten whenever anyone merges, and the group's shared publisher bumps a
+version tag by itself -- so a manifest naming a tag describes a different image
+on different days. `deploy.ps1` asks the registry what `:main` points at,
+renders a throwaway copy of `kubernetes/` with `repository@sha256:...` in place
+of the tag, and applies that. The committed manifests are never rewritten: a
+digest belongs to one deploy, not to the repository.
+
+The lookup uses `docker buildx imagetools inspect`, which asks the registry and
+downloads nothing. `docker pull` would also yield the digest, but it would put
+the image in Docker Desktop's store -- and its Kubernetes shares that store, so
+the kubelet would find the image "already present on machine" and never contact
+GHCR. The pull being demonstrated would silently not happen.
+
+**Local stays the default** because the cluster has to come up on a laptop with
+no network, which is what `verify.ps1` and the demo rest on. `-Images Registry`
+is the one to run when the point is to show the CI path.
+
+### What is covered, and the two names that do not line up
+
+As of 7 December, seven of nine images resolve from GHCR at `:main`:
+storycontent-manager, recap-manager, account-manager, character-manager,
+scene-manager, scene-indexer and text-to-speech-manager. `tts-audio-store` and
+`keycloak` have workflows on `patrick/kubernetes-cluster` but nothing published
+until that branch merges, so `-Images Auto` builds those two locally and pulls
+the rest.
+
+Two mismatches are worth knowing about, because both are the kind that only
+surface as `ImagePullBackOff`:
+
+1. **`text-to-speech-manager` is published as `tts-manager`.** The group's
+   `tts-manager.yml` passes `service-name: tts-manager` to the shared
+   publisher, while the Deployment, the Service and this directory all use the
+   longer name. The manifest names the image CI actually publishes; `deploy.ps1`
+   and `set-registry.ps1` both carry the pair explicitly rather than assuming
+   the two names are the same. Renaming either side is the group's call.
+
+2. **The manifests pin `:0.1.0` and CI publishes `:1.0.0`.** The shared
+   publisher derives a version from git tags named `<service>/v<version>`,
+   starting at `1.0.0` and bumping the patch on each release, so the pinned tag
+   has never existed in the registry. It does not break anything today --
+   `Local` builds under that name and `Registry` pins a digest instead -- but a
+   manifest naming a tag nobody published is misleading to read. Agreeing a
+   number with the group is the fix.
+
+`deploy.ps1 -Push` still exists for pushing a locally built image up, which
+needs `docker login ghcr.io` first.
 
 ### Two kinds of Dockerfile
 

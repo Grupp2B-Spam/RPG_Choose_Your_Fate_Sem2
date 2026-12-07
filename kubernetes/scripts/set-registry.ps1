@@ -41,20 +41,24 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $KubernetesDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-# Every image this repository builds. Three of these have no CI workflow yet
-# (recap-manager, text-to-speech-manager, tts-audio-store) and keycloak is a
-# custom build of the official image; they still belong in the same namespace,
-# built locally with deploy.ps1 -Push until a workflow covers them.
+# Every image this repository builds, as a directory under kubernetes/ and the
+# name the image carries inside that directory's deployment.yaml. The two are
+# the same everywhere except text-to-speech-manager, whose image the group's CI
+# publishes as tts-manager; deploy.ps1 carries the same pair and explains it.
+#
+# tts-audio-store and keycloak are not services of ours -- MinIO and Keycloak
+# built from source -- but their images live in the same namespace and are
+# renamed by the same rule.
 $Services = @(
-    'storycontent-manager',
-    'recap-manager',
-    'account-manager',
-    'character-manager',
-    'scene-manager',
-    'scene-indexer',
-    'text-to-speech-manager',
-    'tts-audio-store',
-    'keycloak'
+    @{ Directory = 'storycontent-manager';   ImageName = 'storycontent-manager' },
+    @{ Directory = 'recap-manager';          ImageName = 'recap-manager' },
+    @{ Directory = 'account-manager';        ImageName = 'account-manager' },
+    @{ Directory = 'character-manager';      ImageName = 'character-manager' },
+    @{ Directory = 'scene-manager';          ImageName = 'scene-manager' },
+    @{ Directory = 'scene-indexer';          ImageName = 'scene-indexer' },
+    @{ Directory = 'text-to-speech-manager'; ImageName = 'tts-manager' },
+    @{ Directory = 'tts-audio-store';        ImageName = 'tts-audio-store' },
+    @{ Directory = 'keycloak';               ImageName = 'keycloak' }
 )
 
 $Registry = $Registry.TrimEnd('/')
@@ -63,7 +67,8 @@ if ($Registry -notmatch '^[a-z0-9][a-z0-9._/-]*$') {
 }
 
 $changed = 0
-foreach ($service in $Services) {
+foreach ($entry in $Services) {
+    $service = $entry.Directory
     $manifest = Join-Path $KubernetesDir "$service\deployment.yaml"
     if (-not (Test-Path -LiteralPath $manifest)) {
         Write-Host "    [skip] no deployment.yaml for $service" -ForegroundColor DarkGray
@@ -71,9 +76,9 @@ foreach ($service in $Services) {
     }
 
     $content = Get-Content -LiteralPath $manifest -Raw
-    # Anchored on the service name, so the busybox initContainer image is left
+    # Anchored on the image name, so the busybox initContainer image is left
     # alone.
-    $pattern = '(image:\s*)\S+/(' + [regex]::Escape($service) + ':\S+)'
+    $pattern = '(image:\s*)\S+/(' + [regex]::Escape($entry.ImageName) + ':\S+)'
     $updated = [regex]::Replace($content, $pattern, ('${1}' + $Registry + '/${2}'))
 
     if ($updated -eq $content) {

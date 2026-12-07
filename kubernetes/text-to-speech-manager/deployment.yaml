@@ -73,7 +73,7 @@ spec:
               memory: 32Mi
       containers:
         - name: text-to-speech-manager
-          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/text-to-speech-manager:0.1.0
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/tts-manager:0.1.0
           imagePullPolicy: IfNotPresent
           ports:
             # Armeria serves gRPC, the event sink and the probes on one port.

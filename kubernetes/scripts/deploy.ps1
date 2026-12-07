@@ -18,16 +18,44 @@
     than :latest, and imagePullPolicy: IfNotPresent. The kubelet then reports the
     image as "already present on machine" and never contacts a registry.
 
-    So the cluster runs without a registry, and still does. The images are named
-    for GHCR since 6 December -- ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2 --
-    because that is where the group's CI workflows publish, but naming is not
-    pulling: this script builds each image locally under that name, and
-    IfNotPresent means the local build wins before the kubelet asks GHCR.
+    The images are named for GHCR -- ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2
+    -- because that is where the group's CI publishes. Naming is not pulling,
+    though: -Images decides which it is.
 
-    -Push sends them on to GHCR afterwards (docker login ghcr.io first). Pulling
-    from GHCR instead would need the packages made public or a pull secret, and
-    a tag that exists there -- CI publishes :main and the commit sha, not :0.1.0.
-    The README's "Images and the registry" section has the detail.
+    WHY A SWITCH AND NOT A FALLBACK
+    The obvious wish is "pull from GHCR, and build locally if that fails".
+    Kubernetes cannot express it. There are three pull policies: Always asks the
+    registry every time and fails the pod if it does not answer, IfNotPresent
+    takes a local image if there is one and otherwise pulls, Never never pulls.
+    None of them means "registry first, local second" -- measured on 6 December
+    with an image that was in the local store under exactly the right name, a
+    policy of Always and no credential: ImagePullBackOff, with a usable copy
+    sitting beside it.
+
+    So nothing falls back on its own. The choice has to be made before the
+    manifest reaches the cluster, which is what this script does -- it runs on a
+    machine that knows whether it has a network and can ask GHCR what exists.
+    Kubernetes then gets one unambiguous answer either way.
+
+.PARAMETER Images
+    Where the images come from.
+
+        Local     Build every image on this machine. The default, and what a
+                  demo on a laptop with no network needs.
+
+        Registry  Resolve each image's digest from GHCR and let the kubelet
+                  pull it. Nothing is built. Fails, naming them, if any service
+                  has nothing published.
+
+        Auto      Per service: use the registry where there is something to use,
+                  build locally where there is not. Says which it did for each.
+
+    Registry and Auto pin the digest rather than the tag. A tag is mutable --
+    :main moves whenever someone merges -- so a deploy named by tag cannot be
+    explained afterwards. A digest can.
+
+.PARAMETER RegistryTag
+    The tag to resolve a digest from. Defaults to main, which CI always writes.
 
 .PARAMETER SkipBuild
     Apply the manifests without rebuilding. Useful when only a manifest changed.
@@ -47,9 +75,20 @@
 
 .EXAMPLE
     .\kubernetes\scripts\deploy.ps1 -Push
+
+.EXAMPLE
+    .\kubernetes\scripts\deploy.ps1 -Images Registry
+
+.EXAMPLE
+    .\kubernetes\scripts\deploy.ps1 -Images Auto
 #>
 [CmdletBinding()]
 param(
+    [ValidateSet('Local', 'Registry', 'Auto')]
+    [string]$Images = 'Local',
+
+    [string]$RegistryTag = 'main',
+
     [switch]$SkipBuild,
     [switch]$Push,
     [string[]]$Only
@@ -124,7 +163,14 @@ $Services = @(
     @{ Name = 'character-manager';    Path = 'microservices\character-manager-service'; NeedsJar = $true  },
     @{ Name = 'scene-manager';        Path = 'microservices\Scenes\scene-manager';      NeedsJar = $false },
     @{ Name = 'scene-indexer';        Path = 'microservices\Scenes\scene-indexer';      NeedsJar = $false },
-    @{ Name = 'text-to-speech-manager'; Path = 'microservices\textToSpeechManager';     NeedsJar = $false },
+    # ImageName differs from Name here, and only here. The group's CI publishes
+    # this service as "tts-manager" -- .github/workflows/tts-manager.yml passes
+    # service-name: tts-manager to the shared publisher -- while the Deployment,
+    # the Service and this directory all call it text-to-speech-manager.
+    # Renaming either side is somebody else's call, so the table carries the
+    # difference rather than hiding it: the manifest names the image CI actually
+    # publishes, and everything else keeps the longer name.
+    @{ Name = 'text-to-speech-manager'; ImageName = 'tts-manager'; Path = 'microservices\textToSpeechManager'; NeedsJar = $false },
     # Not a service of ours: MinIO, the object store TextToSpeechManager writes
     # audio into. It is built rather than pulled because "minio/minio" refuses
     # anonymous pulls from Docker Hub, which is presumably why the service ships
@@ -146,21 +192,116 @@ function Get-ImageReference {
         Keeping the tag in a variable here instead would be a second place to
         edit, and the two would eventually disagree.
     #>
-    param([string]$ServiceName)
+    param([hashtable]$Service)
 
-    $manifest = Join-Path $KubernetesDir "$ServiceName\deployment.yaml"
+    $name = $Service.Name
+    $imageName = if ($Service.ImageName) { $Service.ImageName } else { $name }
+
+    $manifest = Join-Path $KubernetesDir "$name\deployment.yaml"
     if (-not (Test-Path -LiteralPath $manifest)) {
-        throw "No deployment.yaml for $ServiceName at $manifest"
+        throw "No deployment.yaml for $name at $manifest"
     }
     $content = Get-Content -LiteralPath $manifest -Raw
-    # Anchored on the service name, so the busybox initContainer image is not
+    # Anchored on the image name, so the busybox initContainer image is not
     # mistaken for the application image.
-    $pattern = 'image:\s*(\S+/' + [regex]::Escape($ServiceName) + ':\S+)'
+    $pattern = 'image:\s*(\S+/' + [regex]::Escape($imageName) + ':\S+)'
     $match = [regex]::Match($content, $pattern)
     if (-not $match.Success) {
-        throw "Could not find an image reference for $ServiceName in $manifest"
+        throw "Could not find an image reference for $imageName in $manifest"
     }
     return $match.Groups[1].Value
+}
+
+function Split-ImageReference {
+    <#
+        Splits "host/path/name:tag" into its repository and its tag.
+
+        Not a plain split on ":" -- a registry host may carry a port, and
+        "localhost:5000/foo" would lose its host that way. The last colon only
+        introduces a tag when it comes after the last slash.
+    #>
+    param([string]$Image)
+
+    $slash = $Image.LastIndexOf('/')
+    $colon = $Image.LastIndexOf(':')
+    if ($colon -gt $slash) {
+        return @{ Repository = $Image.Substring(0, $colon); Tag = $Image.Substring($colon + 1) }
+    }
+    return @{ Repository = $Image; Tag = 'latest' }
+}
+
+function Resolve-RegistryDigest {
+    <#
+        Asks GHCR what a tag points at right now and returns a digest reference
+        -- repository@sha256:... -- or $null when there is nothing there, no
+        network, or no credential. The three are deliberately not told apart:
+        every one of them means the same thing to the caller, which is that this
+        image cannot come from the registry on this run.
+
+        Why a digest and not the tag. A tag moves. :main is rewritten whenever
+        somebody merges, and the group's shared publisher also writes a version
+        tag that it bumps itself. A manifest naming a tag therefore describes a
+        different image on different days, which is the one thing you cannot
+        afford to discover during a demo. A digest is the only name in Docker
+        that means the same bytes every time.
+
+        Why buildx imagetools and not docker pull. A pull would give the digest
+        too, but it would also put the image into Docker Desktop's store -- and
+        its Kubernetes shares that store. The kubelet would then find the image
+        "already present on machine" and never contact GHCR, so the pull this
+        mode exists to perform would silently not happen. imagetools asks the
+        registry and downloads nothing.
+    #>
+    param([string]$Repository, [string]$Tag)
+
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $digest = & docker buildx imagetools inspect "$($Repository):$Tag" --format '{{.Manifest.Digest}}' 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        $digest = ($digest | Out-String).Trim()
+        if ($digest -notmatch '^sha256:[0-9a-f]{64}$') { return $null }
+        return "$Repository@$digest"
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
+function New-RenderedManifests {
+    <#
+        Copies kubernetes/ to a temporary directory and rewrites the image
+        references in it, returning the directory to apply from.
+
+        The manifests on disk are left alone on purpose. They are the committed
+        description of the system and they name a tag, which is the right thing
+        for a human to read and for set-registry.ps1 to rewrite. A digest
+        belongs to one deploy, not to the repository, and writing one back into
+        a tracked file would leave the working tree dirty after every run from
+        the registry.
+
+        kubectl apply -R only reads .yaml, .yml and .json, so the Dockerfile and
+        the scripts that get copied along are ignored, exactly as they are when
+        applying from kubernetes/ itself.
+    #>
+    param([hashtable]$Substitutions)
+
+    $directory = Join-Path ([System.IO.Path]::GetTempPath()) ('cyf-deploy-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    Copy-Item -LiteralPath $KubernetesDir -Destination $directory -Recurse
+
+    foreach ($file in Get-ChildItem -LiteralPath $directory -Recurse -File -Include '*.yaml', '*.yml') {
+        $text = Get-Content -LiteralPath $file.FullName -Raw
+        $changed = $false
+        foreach ($from in $Substitutions.Keys) {
+            if ($text.Contains($from)) {
+                $text = $text.Replace($from, $Substitutions[$from])
+                $changed = $true
+            }
+        }
+        if ($changed) {
+            Set-Content -LiteralPath $file.FullName -Value $text -NoNewline -Encoding utf8
+        }
+    }
+    return $directory
 }
 
 # ---------------------------------------------------------------------------
@@ -206,10 +347,65 @@ if ($Only) {
     if ($unknown) { throw "Unknown service(s): $($unknown -join ', ')" }
 }
 
-if (-not $SkipBuild) {
+# ---------------------------------------------------------------------------
+# Where each image comes from
+# ---------------------------------------------------------------------------
+# Decided here, once, before anything is built or applied -- because Kubernetes
+# will not decide it later. See the WHY A SWITCH AND NOT A FALLBACK note at the
+# top of this file.
+$plan = @()
+foreach ($service in $toBuild) {
+    $manifestImage = Get-ImageReference $service
+    $entry = @{
+        Service       = $service
+        ManifestImage = $manifestImage
+        Source        = 'local'
+        Image         = $manifestImage
+    }
+
+    if ($Images -ne 'Local') {
+        $parts = Split-ImageReference $manifestImage
+        $resolved = Resolve-RegistryDigest -Repository $parts.Repository -Tag $RegistryTag
+        if ($resolved) {
+            $entry.Source = 'registry'
+            $entry.Image = $resolved
+        }
+    }
+    $plan += $entry
+}
+
+if ($Images -ne 'Local') {
+    Write-Step "Resolving images from the registry (:$RegistryTag)"
+    foreach ($entry in $plan) {
+        if ($entry.Source -eq 'registry') {
+            $digest = ($entry.Image -split '@')[1]
+            Write-Ok "$($entry.Service.Name) <- $($digest.Substring(0, 19))..."
+        } else {
+            Write-Note "$($entry.Service.Name): nothing published, building locally"
+        }
+    }
+}
+
+# -Images Registry is a promise that nothing gets built. If some service has no
+# image to pull, quietly building it would break that promise without saying so,
+# so this stops and names them instead.
+if ($Images -eq 'Registry') {
+    $unavailable = @($plan | Where-Object { $_.Source -ne 'registry' } | ForEach-Object { $_.Service.Name })
+    if ($unavailable.Count -gt 0) {
+        throw "-Images Registry, but nothing is published at :$RegistryTag for: $($unavailable -join ', '). Use -Images Auto to build those locally and pull the rest."
+    }
+}
+
+$toBuildLocally = @($plan | Where-Object { $_.Source -eq 'local' })
+
+if ($Push -and $toBuildLocally.Count -eq 0) {
+    Write-Note '-Push has nothing to do: every image is coming from the registry.'
+}
+
+if (-not $SkipBuild -and $toBuildLocally.Count -gt 0) {
     Write-Step 'Building images'
 
-    $needsMaven = @($toBuild | Where-Object { $_.NeedsJar })
+    $needsMaven = @($toBuildLocally.Service | Where-Object { $_.NeedsJar })
     if ($needsMaven.Count -gt 0) {
         # Maven runs in a container, so the only tool this script needs is
         # Docker. The named volume keeps the dependency cache between runs.
@@ -218,12 +414,13 @@ if (-not $SkipBuild) {
         Write-Note 'Maven and docker build are quiet here, so a long pause is normal, not a hang.'
     }
 
-    foreach ($service in $toBuild) {
+    foreach ($entry in $toBuildLocally) {
+        $service = $entry.Service
         $serviceDir = Join-Path $RepoRoot $service.Path
         if (-not (Test-Path -LiteralPath $serviceDir)) {
             throw "$($service.Name): $serviceDir does not exist"
         }
-        $image = Get-ImageReference $service.Name
+        $image = $entry.Image
 
         if ($service.NeedsJar) {
             Write-Host "    [maven] $($service.Name)"
@@ -260,22 +457,40 @@ if (-not $SkipBuild) {
             Write-Ok "pushed $image"
         }
     }
-} else {
+} elseif ($SkipBuild) {
     Write-Step 'Skipping the build (-SkipBuild)'
+} else {
+    Write-Step 'Nothing to build: every image is coming from the registry'
 }
 
 # ---------------------------------------------------------------------------
 # Deploy
 # ---------------------------------------------------------------------------
 Write-Step 'Applying the manifests'
-Write-Host "    kubectl apply -R -f kubernetes" -ForegroundColor DarkGray
 
-Push-Location $RepoRoot
+$substitutions = @{}
+foreach ($entry in $plan) {
+    if ($entry.Source -eq 'registry') { $substitutions[$entry.ManifestImage] = $entry.Image }
+}
+
+$rendered = $null
+if ($substitutions.Count -gt 0) {
+    $rendered = New-RenderedManifests $substitutions
+    Write-Host "    kubectl apply -R -f <rendered copy of kubernetes/, $($substitutions.Count) image(s) pinned to a digest>" -ForegroundColor DarkGray
+} else {
+    Write-Host "    kubectl apply -R -f kubernetes" -ForegroundColor DarkGray
+}
+
 try {
-    kubectl apply -R -f kubernetes
+    if ($rendered) {
+        kubectl apply -R -f $rendered
+    } else {
+        Push-Location $RepoRoot
+        try { kubectl apply -R -f kubernetes } finally { Pop-Location }
+    }
     if ($LASTEXITCODE -ne 0) { throw 'kubectl apply failed' }
 } finally {
-    Pop-Location
+    if ($rendered) { Remove-Item -LiteralPath $rendered -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 # Rebuilt images keep the same tag, so apply sees an unchanged Deployment and
@@ -285,13 +500,17 @@ try {
 #
 # A unique tag per build is what a real pipeline does, and what this should move
 # to once CI pushes images.
-if (-not $SkipBuild) {
+# Only the locally built ones. An image that came from the registry is named by
+# its digest, so if it changed the Deployment changed and apply has already
+# rolled it; if it did not change, there is nothing to restart and a restart
+# would only throw away a running pod.
+if (-not $SkipBuild -and $toBuildLocally.Count -gt 0) {
     Write-Step 'Restarting the deployments whose images were rebuilt'
-    foreach ($service in $toBuild) {
-        kubectl rollout restart "deployment/$($service.Name)" -n $Namespace | Out-Null
-        if ($LASTEXITCODE -ne 0) { Write-Note "could not restart $($service.Name)" }
+    foreach ($entry in $toBuildLocally) {
+        kubectl rollout restart "deployment/$($entry.Service.Name)" -n $Namespace | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Note "could not restart $($entry.Service.Name)" }
     }
-    Write-Ok "$($toBuild.Count) deployment(s) restarted"
+    Write-Ok "$($toBuildLocally.Count) deployment(s) restarted"
 }
 
 # ---------------------------------------------------------------------------
