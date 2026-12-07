@@ -26,6 +26,48 @@ is contacted by the migration checks. To run just these scenarios manually:
 
 ## Prepare a live run
 
+### Repeat the local StoryPath client connection check (PowerShell)
+
+Start the required containers from the repository root:
+
+```powershell
+docker compose up --build -d --wait --wait-timeout 180 storypath-manager recap-vault
+```
+
+Use a character already bound to the asserted account in StoryPathManager. The
+local run on 2026-12-07 created character `190007001`, owned by account `42`, with
+two choices. This fixture remains available in that local StoryPath database.
+The following commands reuse the running containers' credentials without printing
+or saving them. Run them from the repository root after startup completes:
+
+```powershell
+$storyContainer = docker compose ps -q storypath-manager
+$recapContainer = docker compose ps -q recap-vault
+$storyEnvironment = (docker inspect $storyContainer | ConvertFrom-Json).Config.Env
+$recapEnvironment = (docker inspect $recapContainer | ConvertFrom-Json).Config.Env
+$env:INTERNAL_GATEWAY_SECRET = ($storyEnvironment | Where-Object { $_ -like 'INTERNAL_GATEWAY_SECRET=*' }) -replace '^INTERNAL_GATEWAY_SECRET=', ''
+$env:MYSQL_PASSWORD = ($recapEnvironment | Where-Object { $_ -like 'MYSQL_ROOT_PASSWORD=*' }) -replace '^MYSQL_ROOT_PASSWORD=', ''
+$env:MYSQL_USERNAME = 'root'
+$env:MYSQL_URI = 'jdbc:mysql://localhost:3307/recap-vault'
+$env:STORYPATH_GRAPHQL_URL = 'http://localhost:8091/graphql'
+$env:LIVE_TEST_ACCOUNT_ID = '42'
+$env:LIVE_TEST_CHARACTER_ID = '190007001'
+
+Push-Location microservices/recapManager
+try {
+    .\mvnw.cmd -B -ntp -Plive-connections '-Dit.test=RecapConnectionsLiveIT#storyPathReturnsTheActualOwnerAndIncrementalHistory' verify
+} finally {
+    Pop-Location
+}
+```
+
+Expected result: `BUILD SUCCESS` and one live test with no failures or errors.
+This check reads the saved Recap checkpoint and calls the real StoryPath endpoint
+using RecapManager's production client. It does not generate a narrative or call
+TTS. Reports are written under `target/live-connection-reports` in RecapManager.
+
+### Full live suite prerequisites
+
 1. Create a private `.local/live-connections.properties` file if using file-based settings.
    This directory is ignored by Git. Fill in actual addresses, credentials and
    internal credentials; never commit them. Environment variables with the same names
@@ -43,7 +85,8 @@ is contacted by the migration checks. To run just these scenarios manually:
    versioned migrations on startup, including the outbox/ownership tables.
     Existing pre-Flyway vaults are adopted at baseline version 0. The outbox must be empty
     before starting; no unrelated application instance should use this test vault. The
-    client-only StoryPath connection check does not require a separate Recap vault.
+    client-only StoryPath connection check reads its saved checkpoint from the Recap
+    vault, so that database and its initialized `character_path` table are required too.
 4. Put at least one real unprocessed choice in StoryPath for this character before
    **each** run. StoryPath must return its actual AccountManager owner on every
    page, including empty responses. Use that owner for `LIVE_TEST_ACCOUNT_ID`.

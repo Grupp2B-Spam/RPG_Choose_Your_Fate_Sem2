@@ -36,6 +36,10 @@ env:
   LIVE_TEST_ACCOUNT_ID: '42'
   LIVE_TEST_CHARACTER_ID: '7001'
   STORYPATH_GRAPHQL_URL: http://localhost:8091/graphql
+  MYSQL_ROOT_PASSWORD: recap-ci-root
+  MYSQL_URI: jdbc:mysql://localhost:3307/recap-vault
+  MYSQL_USERNAME: root
+  MYSQL_PASSWORD: recap-ci-root
 
 jobs:
   verify:
@@ -47,8 +51,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Start StoryPathManager and its dependencies
-        run: docker compose up --build -d --wait --wait-timeout 180 storypath-manager
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: microservices/recapManager/pom.xml
+
+      - name: Start StoryPathManager and both service databases
+        run: docker compose up --build -d --wait --wait-timeout 180 storypath-manager recap-vault
+
+      - name: Verify the initialized RecapManager checkpoint table
+        run: |
+          docker compose exec -T recap-vault sh -c \
+            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot recap-vault -e "SELECT summary,last_processed_sequence FROM character_path LIMIT 0"'
 
       - name: Wait for the StoryPath GraphQL listener
         shell: bash
@@ -133,8 +150,9 @@ jobs:
 
       - name: Run RecapManager's production StoryPath client against the service
         working-directory: microservices/recapManager
-        run: bash ./mvnw -B -ntp -Plive-connections \
-          '-Dit.test=RecapConnectionsLiveIT#storyPathReturnsTheActualOwnerAndIncrementalHistory' verify
+        run: |
+          bash ./mvnw -B -ntp -Plive-connections \
+            '-Dit.test=RecapConnectionsLiveIT#storyPathReturnsTheActualOwnerAndIncrementalHistory' verify
 
       - name: Upload RecapManager connection reports
         if: always()
