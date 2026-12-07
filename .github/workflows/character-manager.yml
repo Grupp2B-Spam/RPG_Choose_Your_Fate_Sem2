@@ -40,7 +40,7 @@ jobs:
           cache-dependency-path: microservices/character-manager-service/pom.xml
 
       - name: Build and run unit tests
-        run: mvn -B clean package
+        run: mvn -B clean verify
 
       - name: Build Docker image
         run: docker build -t character-manager:ci .
