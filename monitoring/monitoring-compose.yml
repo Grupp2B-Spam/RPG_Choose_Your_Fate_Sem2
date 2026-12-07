@@ -21,7 +21,14 @@ services:
       - "3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
-      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/loki.yaml:ro
+      # Provisioned, not clicked together by hand: the datasources and the
+      # dashboards are files in this repository, so a fresh Grafana comes up
+      # with all of it already there. Dashboards edited in the browser are
+      # saved in grafana-data and are not written back here -- export the JSON
+      # and replace the file to keep one.
+      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
     depends_on:
       - loki
     restart: unless-stopped

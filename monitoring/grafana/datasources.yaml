@@ -1,9 +1,42 @@
+# Both halves of what there is to look at.
+#
+# Loki is a container in this compose project, so the short name resolves.
+# Prometheus runs in the Kubernetes cluster, which this stack is outside of --
+# host.docker.internal:30909 is the NodePort in kubernetes/prometheus/.
+#
+# The uids are fixed on purpose. The provisioned dashboards reference them by
+# name, and a generated uid would change between machines and leave every panel
+# pointing at nothing.
 apiVersion: 1
+
+# Grafana cannot change the uid of a datasource it already provisioned: it
+# looks the old one up by the new uid, does not find it, and exits -- "Datasource
+# provisioning error: data source not found", in a restart loop. The Loki entry
+# here predates having a uid at all, so it has to be removed before it can be
+# created again. Deleting a provisioned datasource costs nothing; it is rebuilt
+# from this file on the same startup.
+deleteDatasources:
+  - name: Loki
+    orgId: 1
 
 datasources:
   - name: Loki
+    uid: loki
     type: loki
     access: proxy
     url: http://loki:3100
     isDefault: true
     editable: true
+
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://host.docker.internal:30909
+    isDefault: false
+    editable: true
+    jsonData:
+      # Matches scrape_interval in kubernetes/prometheus/configmap.yaml. Grafana
+      # uses it to pick a sensible step, and getting it wrong makes rate()
+      # graphs look jagged for no reason.
+      timeInterval: 10s

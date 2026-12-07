@@ -1490,6 +1490,13 @@ plus `management.endpoints.web.exposure.include=health,prometheus`. The same
 `spring-boot-starter-actuator` the probes section asks for covers the first half,
 so the two requests are really one.
 
+### Looking at Prometheus directly
+
+`kubernetes/prometheus/nodeport.yaml` publishes it on **30909**, so
+`http://localhost:30909` opens the Prometheus UI without a port-forward. Useful
+for trying a query before putting it on a dashboard, and for the Targets page
+when a scrape is not arriving.
+
 ### `metrics-server` is not installed, on purpose
 
 `kubectl top`, the CPU and memory graphs in Lens and the Dashboard, and any
@@ -1536,10 +1543,11 @@ cluster. Start that end first, or there is nothing listening:
 docker compose -f monitoring/monitoring-compose.yml up -d
 ```
 
-Grafana then answers on `http://localhost:3000` with Loki already wired up as a
-datasource. Try `{namespace="choose-your-fate"}` in Explore. If something else
-on your machine already holds 3000, publish Grafana somewhere else with a local
-override file rather than editing the committed compose file.
+Grafana then answers on `http://localhost:3000`, with both datasources and
+three dashboards already provisioned — see **Dashboards** below. If something
+else on your machine already holds 3000, publish Grafana somewhere else with a
+local override file rather than editing the committed compose file, and tell
+`verify.ps1` where it went with `-Grafana http://localhost:3001`.
 
 While Loki is down Alloy keeps tailing and retrying, and logs the failures. It
 does not crash and nothing else in the cluster notices.
@@ -1616,6 +1624,91 @@ amount of log collection produces that. There are still no application metrics
 either — see above. Loki's retention is whatever the default is in
 `monitoring/loki-config.yaml`, which sets none, so on a long-running machine it
 grows until the volume is full.
+
+---
+
+## Dashboards
+
+Grafana comes up with everything already in place: nothing is clicked together
+by hand, because nothing clicked together by hand survives a teardown. The
+files are in `monitoring/grafana/`:
+
+```
+monitoring/grafana/
+  datasources.yaml       Loki and Prometheus, with fixed uids
+  dashboards.yaml        tells Grafana where to find the JSON below
+  dashboards/
+    gateway.json         what came in through ingress-nginx
+    messaging.json       RabbitMQ per queue, and what the autoscaler acts on
+    logs.json            pod logs, rates and the lines themselves
+```
+
+They land in a **Choose Your Fate** folder. Every panel on all three was
+checked against this cluster on 7 December: 26 of 26 returned data.
+
+### How Grafana reaches Prometheus
+
+Prometheus is in the cluster; Grafana is not. `kubernetes/prometheus/nodeport.yaml`
+opens 9090 on the node as **30909**, and the datasource points at
+`host.docker.internal:30909`. The same NodePort is the quickest way to try a
+query by hand, at `http://localhost:30909`.
+
+KEDA does not use it — it reaches Prometheus by ClusterIP from inside the
+cluster — so deleting that file blanks the dashboards and changes nothing else.
+
+### What is on them
+
+**gateway** — request rate, split by service, by status and by route group;
+p95 latency overall and per service; the ten busiest paths; open connections.
+All of it from `nginx_ingress_controller_*`, which is the only place in this
+system that measures HTTP traffic, because no service of ours exposes metrics
+of its own.
+
+**messaging** — depth per queue, unacknowledged per queue, publish and deliver
+rates, and a dead-letter panel. Plus the queue the TTS autoscaler watches, with
+its threshold of 5 drawn as a line across it. KEDA reads that number from
+RabbitMQ's management API rather than from Prometheus, so the panel is a
+picture of the same number, not the number itself.
+
+**logs** — lines per second by app, stdout against stderr, an error count, and
+two log panels: errors and exceptions, and everything newest-first.
+
+### The one change this needed in the cluster
+
+`kubernetes/rabbitmq/service.yaml` now asks Prometheus to scrape
+`/metrics/per-object` instead of `/metrics`.
+
+The plain endpoint aggregates across every queue and **drops the queue label**,
+so `rabbitmq_queue_messages_ready` arrives as one number for the whole broker.
+A per-queue depth graph is not possible from it, and nothing about it looks
+broken: the scrape succeeds, the metric exists, and it is simply the wrong
+number. The per-object endpoint costs about six times the series — 4354 lines
+a scrape against roughly 700 — which on ten queues and two hours of retention
+is not worth optimising.
+
+Check 9 in `verify.ps1` asserts per-queue depth is actually there, because this
+is the kind of mistake that shows up as a flat zero rather than as an error.
+
+### Editing them
+
+`allowUiUpdates` is on, so a dashboard can be changed in the browser while
+working something out. Those edits live in Grafana's own volume and are **not**
+written back to this repository. To keep one: *Export → Save to file*, and
+replace the JSON in `monitoring/grafana/dashboards/`.
+
+### If Grafana will not start
+
+A provisioning mistake does not make Grafana return an error — it makes it exit
+and restart, so the port stops answering altogether. `docker logs grafana` has
+the reason. The one already hit and fixed here:
+
+```
+Datasource provisioning error: data source not found
+```
+
+That is Grafana refusing to change the uid of a datasource it provisioned
+earlier. `datasources.yaml` carries a `deleteDatasources` entry for exactly
+that case, so the old entry is removed and rebuilt on the same startup.
 
 ---
 
@@ -1744,11 +1837,18 @@ grows until the volume is full.
 - **The demo seed is in the content database.** `story-content-vault` is loaded
   from `db-init/`, which is a schema plus `02_seed_demo_content.sql`. Fine for a
   demo; it is not authored content and should not be mistaken for any.
-- **Metrics in the cluster are the autoscaler's, not the group's.** Prometheus
-  is configured as a scaling input and nothing more: two hours of retention, no
-  persistent storage, no alerting rules, no Alertmanager, and no Grafana
-  datasource pointing at it. The only targets up are ingress-nginx, RabbitMQ and
-  CoreDNS -- no service of ours exposes application metrics at all.
+- **Prometheus is still sized as a scaling input, not as monitoring.** It has
+  two hours of retention on an emptyDir, no alerting rules and no Alertmanager.
+  Grafana now reads from it, which makes the short window the visible limit:
+  the dashboards cannot show yesterday, because yesterday is gone. The only
+  targets up are ingress-nginx, RabbitMQ and CoreDNS -- no service of ours
+  exposes application metrics at all, so every HTTP number on the dashboards is
+  measured at the gateway rather than inside the service.
+- **Nothing alerts.** The dashboards have thresholds drawn on them -- a
+  dead-letter queue above zero, the autoscaler's queue length of 5 -- and
+  crossing one does nothing except change a colour on a screen nobody is
+  watching. Alerting needs Alertmanager and somewhere to send to, which is a
+  decision about who is on call, not a configuration gap.
 - **Logs are collected; traces are not.** `kubernetes/alloy/` ships pod logs to
   the Loki in `monitoring/`, which is covered above. There is no tracing of any
   kind, so a request crossing four services cannot be followed end to end. That

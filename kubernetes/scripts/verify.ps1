@@ -18,6 +18,8 @@
                                 Prometheus to KEDA actually carries a number
         8  Log collection       Alloy is on every node and Loki has readable
                                 lines from this cluster
+        9  Grafana              both datasources answer and the dashboards are
+                                provisioned
 
     Check 4 stops the broker for about a minute and then puts it back. It is the
     only one that proves the probes are wired to anything, which is why it is on
@@ -30,12 +32,18 @@
 .PARAMETER SkipDisruptive
     Skip check 4, which scales RabbitMQ to zero and back.
 
+.PARAMETER Grafana
+    Where Grafana is, for check 9. Defaults to http://localhost:3000, which is
+    what monitoring/monitoring-compose.yml publishes. Pass another address if
+    something else on the machine holds that port.
+
 .EXAMPLE
     .\kubernetes\scripts\verify.ps1
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipDisruptive
+    [switch]$SkipDisruptive,
+    [string]$Grafana = 'http://localhost:3000'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -862,6 +870,82 @@ if (-not $lokiReady.Reached) {
             Write-Info "example: $($line.Substring(0, [Math]::Min(100, $line.Length)))"
         } else {
             Write-Pass 'lines arrive unwrapped, not as Docker JSON'
+        }
+    }
+}
+
+# ===========================================================================
+# 9. Grafana
+# ===========================================================================
+Write-Check '9. Grafana has its datasources and dashboards'
+
+$auth = @{ Authorization = 'Basic ' + [Convert]::ToBase64String(
+              [Text.Encoding]::ASCII.GetBytes('admin:admin')) }
+
+$health = Invoke-Http "$Grafana/api/health"
+if (-not $health.Reached) {
+    Write-Flag "Grafana is not answering on $Grafana, so this check is skipped"
+    Write-Info 'It runs in docker compose, not in the cluster:'
+    Write-Info '  docker compose -f monitoring/monitoring-compose.yml up -d'
+    Write-Info 'If something else on this machine holds 3000, Grafana is published'
+    Write-Info 'somewhere else and this check needs telling:'
+    Write-Info '  .\kubernetes\scripts\verify.ps1 -Grafana http://localhost:3001'
+} else {
+    # A provisioning mistake does not make Grafana refuse a request -- it makes
+    # it exit and restart, so the port stops answering entirely. Reaching this
+    # line at all is most of the check.
+    $expected = @{
+        'prometheus' = 'the cluster Prometheus, through its NodePort'
+        'loki'       = 'the log store'
+    }
+    foreach ($uid in $expected.Keys) {
+        $ds = Invoke-Http -Uri "$Grafana/api/datasources/uid/$uid/health" -Headers $auth
+        if ($ds.Reached -and $ds.StatusCode -eq 200 -and
+            ($ds.Body | ConvertFrom-Json).status -eq 'OK') {
+            Write-Pass "datasource '$uid' answers -- $($expected[$uid])"
+        } elseif ($ds.StatusCode -eq 404) {
+            Write-Fail "datasource '$uid' is not provisioned"
+            Write-Info 'Check monitoring/grafana/datasources.yaml is mounted.'
+        } else {
+            Write-Fail "datasource '$uid' is provisioned but does not answer"
+            if ($uid -eq 'prometheus') {
+                Write-Info 'Grafana reaches it at host.docker.internal:30909. That needs'
+                Write-Info 'kubernetes/prometheus/nodeport.yaml applied:'
+                Write-Info "  kubectl -n $Namespace get svc prometheus-nodeport"
+            }
+        }
+    }
+
+    $wanted = @('cyf-gateway', 'cyf-messaging', 'cyf-logs')
+    $found  = @()
+    $search = Invoke-Http -Uri "$Grafana/api/search?type=dash-db" -Headers $auth
+    if ($search.Reached -and $search.StatusCode -eq 200) {
+        $found = ($search.Body | ConvertFrom-Json) | ForEach-Object { $_.uid }
+    }
+    $missing = $wanted | Where-Object { $_ -notin $found }
+    if ($missing.Count -eq 0) {
+        Write-Pass "all $($wanted.Count) dashboards are provisioned"
+        Write-Info ($wanted -join ', ')
+    } else {
+        Write-Fail "missing dashboard(s): $($missing -join ', ')"
+        Write-Info 'They come from monitoring/grafana/dashboards/. Check that'
+        Write-Info 'directory and dashboards.yaml are both mounted into Grafana.'
+    }
+
+    # The queue panels are the ones that silently show a flat zero if the
+    # scrape path is wrong, because the aggregated endpoint answers happily
+    # and just has no queue label.
+    $promQuery = 'count(rabbitmq_queue_messages_ready)'
+    $prom = Invoke-Http "http://localhost:30909/api/v1/query?query=$([uri]::EscapeDataString($promQuery))"
+    if ($prom.Reached -and $prom.StatusCode -eq 200) {
+        $result = ($prom.Body | ConvertFrom-Json).data.result
+        if ($result -and [int]$result[0].value[1] -gt 1) {
+            Write-Pass "Prometheus has per-queue depth for $($result[0].value[1]) queues"
+        } else {
+            Write-Fail 'Prometheus has no per-queue depth, only an aggregate'
+            Write-Info 'The rabbitmq Service must be annotated with'
+            Write-Info '  prometheus.io/path: /metrics/per-object'
+            Write-Info 'The plain /metrics endpoint drops the queue label.'
         }
     }
 }
