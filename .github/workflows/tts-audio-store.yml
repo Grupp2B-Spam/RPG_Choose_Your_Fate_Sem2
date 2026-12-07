@@ -4,15 +4,11 @@
 # release rather than pulled, because minio/minio on Docker Hub refuses to start
 # without a licence acknowledgement. The Dockerfile explains that in full.
 #
-# Two things differ from the five service workflows, and both are deliberate:
-#
-#   No Maven step. There is no code of ours here, only a Dockerfile.
-#
-#   docker/build-push-action with a GitHub Actions cache, instead of plain
-#   docker build and docker push. This build compiles MinIO from Go source, so
-#   an uncached run costs minutes of runner time every push. The cache makes a
-#   repeat build near-instant. The same change would help the service
-#   workflows; it is worth proposing to the group rather than doing quietly.
+# Same shape as the seven service workflows: build an image tagged :ci, hand it
+# to publish-image.yml as an artifact, and let that job do the tagging and the
+# push. There is no Maven step because there is no code of ours here, only a
+# Dockerfile -- this one compiles MinIO from Go source, so the build is the
+# slow part rather than any test.
 name: tts-audio-store CI
 
 on:
@@ -30,50 +26,49 @@ on:
 
 permissions:
   contents: read
-  packages: write
-
-env:
-  CONTEXT: microservices/textToSpeechManager/tools/local/minio
-  # The tag kubernetes/tts-audio-store/deployment.yaml pins. Published as well
-  # as :main and the sha so that a cluster configured to pull finds the name it
-  # was told to ask for. It is mutable -- a later push to main moves it -- so
-  # anything that needs to know exactly what it got should pin the digest.
-  PINNED_TAG: 0.1.0
 
 jobs:
-  build:
-    name: Build and publish
+  test-build:
+    name: Build tts-audio-store
     runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: microservices/textToSpeechManager/tools/local/minio
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set image name
-        id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/tts-audio-store" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to GHCR
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
       # On a pull request this builds and throws the result away, which is the
       # point: it proves the Dockerfile still builds without publishing from an
       # unreviewed branch.
-      - name: Build and publish
-        uses: docker/build-push-action@v6
+      - name: Build Docker image
+        run: docker build -t tts-audio-store:ci .
+
+      - name: Export Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save tts-audio-store:ci -o image.tar
+
+      - name: Upload Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
         with:
-          context: ${{ env.CONTEXT }}
-          push: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-          tags: |
-            ${{ steps.image.outputs.name }}:main
-            ${{ steps.image.outputs.name }}:${{ github.sha }}
-            ${{ steps.image.outputs.name }}:${{ env.PINNED_TAG }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          name: tts-audio-store-image
+          path: microservices/textToSpeechManager/tools/local/minio/image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Tag and publish tts-audio-store
+    needs: test-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: write
+      packages: write
+
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      service-name: tts-audio-store
