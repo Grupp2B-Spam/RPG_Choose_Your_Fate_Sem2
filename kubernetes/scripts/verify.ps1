@@ -16,6 +16,8 @@
                                 while liveness holds
         5  Autoscaling wiring   the chain from the gateway's counter through
                                 Prometheus to KEDA actually carries a number
+        8  Log collection       Alloy is on every node and Loki has readable
+                                lines from this cluster
 
     Check 4 stops the broker for about a minute and then puts it back. It is the
     only one that proves the probes are wired to anything, which is why it is on
@@ -793,6 +795,76 @@ Write-Info '  await fetch("/api/accounts/me", {method:"PUT", credentials:"same-o
 Write-Info '    headers:{"Content-Type":"application/json", [c.headerName]:c.token,'
 Write-Info '    "X-Requested-With":"XMLHttpRequest"}, body:JSON.stringify({displayName:"Author"})});'
 Write-Info '  await (await fetch("/admin/scenes/1", {headers:{"X-API-VERSION":"1"}})).text()'
+
+# ===========================================================================
+# 8. Log collection
+# ===========================================================================
+Write-Check '8. Logs leave the cluster and land in Loki'
+
+$loki = 'http://localhost:3100'
+
+$alloyWanted = kubectl get daemonset alloy -n $Namespace -o jsonpath='{.status.desiredNumberScheduled}' 2>$null
+$alloyReady  = kubectl get daemonset alloy -n $Namespace -o jsonpath='{.status.numberReady}' 2>$null
+
+if (-not $alloyWanted) {
+    Write-Fail 'there is no alloy DaemonSet'
+    Write-Info 'kubectl apply -R -f kubernetes creates it from kubernetes/alloy/.'
+} elseif ($alloyReady -ne $alloyWanted) {
+    Write-Fail "alloy is ready on $alloyReady of $alloyWanted node(s)"
+} else {
+    Write-Pass "alloy runs on $alloyReady of $alloyWanted node(s)"
+}
+
+# Loki is in docker compose, outside the cluster, so it is legitimately absent.
+# That is a skip and not a failure -- the cluster is fine either way.
+$lokiReady = Invoke-Http "$loki/ready"
+if (-not $lokiReady.Reached) {
+    Write-Flag 'Loki is not answering on localhost:3100, so the rest of this check is skipped'
+    Write-Info 'It runs in docker compose, not in the cluster:'
+    Write-Info '  docker compose -f monitoring/monitoring-compose.yml up -d'
+    Write-Info 'Alloy keeps tailing and retrying while it is down. Nothing in the cluster'
+    Write-Info 'breaks, and no log lines are lost -- it resumes from where it stopped.'
+} else {
+    $endNs   = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() * 1000000000
+    $startNs = ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 3600) * 1000000000
+    $selector = [uri]::EscapeDataString('{namespace="choose-your-fate", source="kubernetes"}')
+
+    $series = Invoke-Http "$loki/loki/api/v1/series?match[]=$selector&start=$startNs&end=$endNs"
+    $apps = @()
+    if ($series.Reached -and $series.StatusCode -eq 200) {
+        $apps = ($series.Body | ConvertFrom-Json).data |
+                ForEach-Object { $_.app } |
+                Where-Object { $_ } |
+                Sort-Object -Unique
+    }
+
+    if ($apps.Count -eq 0) {
+        Write-Fail 'Loki has no streams from this cluster in the last hour'
+        Write-Info 'Alloy is running but nothing arrived. Look at:'
+        Write-Info "  kubectl logs -n $Namespace -l app.kubernetes.io/name=alloy --tail=50"
+    } else {
+        Write-Pass "$($apps.Count) workload(s) are shipping logs"
+        Write-Info ($apps -join ', ')
+    }
+
+    # The lines have to be readable, not Docker's JSON envelope around them.
+    # Getting this wrong is silent: Loki fills up, Grafana shows rows, and
+    # every row is a blob with the real message buried inside it.
+    $query = [uri]::EscapeDataString('{namespace="choose-your-fate", source="kubernetes"}')
+    $range = Invoke-Http "$loki/loki/api/v1/query_range?query=$query&limit=1&start=$startNs&end=$endNs"
+    if ($range.Reached -and $range.StatusCode -eq 200) {
+        $result = ($range.Body | ConvertFrom-Json).data.result
+        $line = if ($result -and $result[0].values) { $result[0].values[0][1] } else { $null }
+        if (-not $line) {
+            Write-Flag 'no log line to inspect in the last hour'
+        } elseif ($line -match '^\s*\{"log":') {
+            Write-Fail 'lines arrive as raw Docker JSON -- stage.docker is not unwrapping them'
+            Write-Info "example: $($line.Substring(0, [Math]::Min(100, $line.Length)))"
+        } else {
+            Write-Pass 'lines arrive unwrapped, not as Docker JSON'
+        }
+    }
+}
 
 # ===========================================================================
 Write-Host ''

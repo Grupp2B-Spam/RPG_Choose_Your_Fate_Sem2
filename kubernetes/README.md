@@ -603,6 +603,8 @@ kubernetes/
   character-vault/       }  deployment, service, persistentvolume
   scene-read-model/      }
   ingress/               the two route groups
+  prometheus/            the autoscaler's metrics input, not group monitoring
+  alloy/                 DaemonSet shipping pod logs to the Loki in monitoring/
   scripts/               setup, deploy, verify, get-session, loadtest, teardown, set-registry
     lib/                 shared by the scripts: env-file.ps1 reads .local/ghcr.env and .env
 ```
@@ -1523,6 +1525,100 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
 
 ---
 
+## Logs: Alloy in the cluster, Loki outside it
+
+`kubernetes/alloy/` runs Grafana Alloy as a DaemonSet. It reads each node's own
+pod log files and pushes the lines to the Loki in
+`monitoring/monitoring-compose.yml` — which runs in docker compose, not in the
+cluster. Start that end first, or there is nothing listening:
+
+```powershell
+docker compose -f monitoring/monitoring-compose.yml up -d
+```
+
+Grafana then answers on `http://localhost:3000` with Loki already wired up as a
+datasource. Try `{namespace="choose-your-fate"}` in Explore. If something else
+on your machine already holds 3000, publish Grafana somewhere else with a local
+override file rather than editing the committed compose file.
+
+While Loki is down Alloy keeps tailing and retrying, and logs the failures. It
+does not crash and nothing else in the cluster notices.
+
+### Why a DaemonSet, and why the Alloy in `monitoring/` cannot do this
+
+That compose stack already has an Alloy, and it collects nothing from the
+cluster. Not because of its filter — because of how Docker service discovery
+works.
+
+`discovery.docker` produces one target per network a container is attached to.
+Kubernetes pod containers run with `NetworkMode=container:<sandbox>`: they share
+the pod sandbox's network namespace and have no network of their own. Zero
+networks, zero targets. Measured on 7 December: `docker ps` lists every
+container in this cluster, and Alloy's Docker discovery found five of them —
+every one an ordinary Docker container, not one a pod. No change to
+`alloy-config.alloy` can fix that.
+
+So the collector has to be inside the cluster, where it can use
+`discovery.kubernetes` and read the files directly. A DaemonSet rather than a
+Deployment because log files live on the node: one Alloy per node reads that
+node's own files. Reading files also keeps the traffic off the control plane —
+`kubectl logs` goes through the API server, so an API-based collector sends
+every log line in the cluster through it.
+
+Both Alloys push to the same Loki and tag their lines with a `source` label,
+`compose` or `kubernetes`, so the two systems stay apart in a query.
+
+### Two things the node's file layout forces
+
+**Two hostPath mounts, not one.** The files under `/var/log/pods/` are symlinks
+into `/var/lib/docker/containers/`. Mount only the first and every file resolves
+to nothing, which looks exactly like a cluster where nothing logs.
+
+**`stage.docker`, not `stage.cri`.** Docker Desktop's kubelet points those
+symlinks at dockerd's own log, so the lines are Docker JSON:
+
+```
+{"log":"...
+","stream":"stdout","time":"2026-12-07T08:54:47.536887355Z"}
+```
+
+A containerd cluster writes the CRI text format instead and needs `stage.cri`.
+Get it wrong and nothing fails — Loki fills with rows, and every row is a JSON
+blob with the real message buried in it. Check 8 in `verify.ps1` asserts a
+sampled line is not raw Docker JSON, which is the only way this gets caught.
+
+### Positions live on the node
+
+Alloy remembers how far it has read in a `hostPath`, not an `emptyDir`.
+Measured: with an `emptyDir` a restarted Alloy starts at the top of every file,
+and Loki rejects the replay — `entry too far behind`, because those timestamps
+are outside its out-of-order window. Every rollout produced a burst of
+dropped-data errors. With the `hostPath` a restart resumes where it stopped, and
+the same restart produces zero errors.
+
+### What it collects
+
+Three namespaces: `choose-your-fate`, `ingress-nginx` and `keda` — the system,
+the gateway in front of it, and the autoscaler that resizes it. `kube-system`
+and the dashboard are the platform talking to itself and are filtered out, which
+on a laptop Loki is not a cosmetic saving.
+
+Each line carries `namespace`, `pod`, `container`, `app` and `source`. Use `app`
+rather than `pod` in a query: it comes from `app.kubernetes.io/name`, so it
+survives a redeploy, while `pod` carries the ReplicaSet hash and changes on
+every rollout.
+
+### What this still is not
+
+It is logs. There is no tracing, so a request that goes gateway → scene-manager
+→ RabbitMQ → text-to-speech-manager cannot be followed as one trace, and no
+amount of log collection produces that. There are still no application metrics
+either — see above. Loki's retention is whatever the default is in
+`monitoring/loki-config.yaml`, which sets none, so on a long-running machine it
+grows until the volume is full.
+
+---
+
 ## Known gaps
 
 - **The public routes carry no identity at all, and routing cannot fix it.**
@@ -1648,12 +1744,19 @@ with the x509 error above. To undo both, `kubectl delete -f` the same URL.
 - **The demo seed is in the content database.** `story-content-vault` is loaded
   from `db-init/`, which is a schema plus `02_seed_demo_content.sql`. Fine for a
   demo; it is not authored content and should not be mistaken for any.
-- **No monitoring in the cluster.** There is a Prometheus, but it is the
-  autoscaler's input and is configured as such -- two hours of retention, no
-  storage, no Grafana, no alerting, no logs. A `monitoring/` directory arrived
-  on main on 4 December with Alloy, Loki and Grafana wired up for Compose.
-  Nothing of it is installed here and none of it has been tried from this
-  tree.
+- **Metrics in the cluster are the autoscaler's, not the group's.** Prometheus
+  is configured as a scaling input and nothing more: two hours of retention, no
+  persistent storage, no alerting rules, no Alertmanager, and no Grafana
+  datasource pointing at it. The only targets up are ingress-nginx, RabbitMQ and
+  CoreDNS -- no service of ours exposes application metrics at all.
+- **Logs are collected; traces are not.** `kubernetes/alloy/` ships pod logs to
+  the Loki in `monitoring/`, which is covered above. There is no tracing of any
+  kind, so a request crossing four services cannot be followed end to end. That
+  needs instrumentation in each service, not cluster configuration.
+- **The observability stack runs outside the cluster.** Loki and Grafana are
+  docker compose containers and the cluster reaches them over
+  `host.docker.internal`. That works on Docker Desktop and nowhere else, and it
+  means the logs survive only as long as that compose project does.
 - **`scene-indexer` still does not autoscale**, and now it could. The exchange
   mismatch that kept its queue permanently empty was fixed on `main`, and its
   handler is guarded by an atomic `version < sceneVersion` predicate, which is

@@ -1,0 +1,50 @@
+# Alloy asks the Kubernetes API which pods exist on its own node, so that it
+# can turn each one into a log file path and the labels to tag it with. Read
+# only: it never creates or changes anything.
+#
+# A ClusterRole rather than a Role because the pod list is not namespaced from
+# the API's point of view -- a field selector on spec.nodeName is a filter, not
+# a permission -- and because the same DaemonSet should keep working if the
+# group ever collects logs from kube-system too.
+#
+# Named 00- so a recursive apply creates the account before the DaemonSet that
+# uses it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alloy
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/component: logs
+    app.kubernetes.io/part-of: choose-your-fate
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: choose-your-fate-alloy
+  labels:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/component: logs
+    app.kubernetes.io/part-of: choose-your-fate
+rules:
+  - apiGroups: [""]
+    resources: [pods, namespaces, nodes]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: choose-your-fate-alloy
+  labels:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/component: logs
+    app.kubernetes.io/part-of: choose-your-fate
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: choose-your-fate-alloy
+subjects:
+  - kind: ServiceAccount
+    name: alloy
+    namespace: choose-your-fate
