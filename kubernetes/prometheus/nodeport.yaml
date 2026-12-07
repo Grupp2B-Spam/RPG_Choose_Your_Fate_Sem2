@@ -1,0 +1,32 @@
+# Debugging, and the one way Grafana can reach Prometheus.
+#
+# Grafana and Loki run in docker compose, outside the cluster, so a ClusterIP
+# is invisible to them. This opens 9090 on the node, which on Docker Desktop is
+# the machine itself, and the Grafana datasource points at
+# host.docker.internal:30909.
+#
+# It is also how you open the Prometheus UI by hand, at http://localhost:30909,
+# to check a query before putting it on a dashboard.
+#
+# Delete this file to close it. The autoscaler does not use it -- KEDA reaches
+# Prometheus by its ClusterIP from inside the cluster -- so nothing in the
+# system stops working, only the dashboards go blank.
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-nodeport
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/part-of: choose-your-fate
+    choose-your-fate/purpose: debug
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http
+      nodePort: 30909
