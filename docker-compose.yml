@@ -12,7 +12,7 @@ include:
   - microservices/textToSpeechManager/compose.yaml
   - microservices/accountManager/compose.yaml
   - microservices/character-manager-service/docker-compose-character-manager.yml
-  - microservices/storypathManager/compose.yaml
+  - microservices/storyPathManager/compose.yaml
   - microservices/Scenes/compose.yaml
 
 services:
