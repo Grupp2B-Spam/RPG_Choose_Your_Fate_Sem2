@@ -19,7 +19,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.*;
 
-/** Real HTTP round trips; the absent StoryPath service is represented only inside this test. */
+/** Real HTTP round trips with test-only boundary responses, independent of deployed services. */
 class GraphQlClientsCT {
     private final JsonMapper json = JsonMapper.builder().build();
     private final HttpClient http = HttpClient.newHttpClient();
@@ -36,6 +36,7 @@ class GraphQlClientsCT {
             assertThat(exchange.getRequestMethod()).isEqualTo("POST");
             assertThat(exchange.getRequestHeaders().getFirst("Authorization")).isEqualTo("Bearer verified-test-token-" + expectedAccount);
             assertThat(exchange.getRequestHeaders().containsKey("X-Account-Manager-Id")).isFalse();
+            assertThat(exchange.getRequestHeaders().containsKey("X-Gateway-Secret")).isFalse();
             var body = json.readTree(exchange.getRequestBody()); requests.add(body);
             try { Thread.sleep(delay); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
             byte[] bytes = response.apply(body).getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -87,6 +88,17 @@ class GraphQlClientsCT {
         response = body -> page("42", 0, false, 2);
         var result = history().fetchAfter(1, 2);
         assertThat(result.ownerSubject()).isEqualTo("42"); assertThat(result.choices()).isEmpty();
+    }
+    @Test void keycloakSubjectIsPreservedAndLegacyAccountResponseIsRejected() {
+        expectedAccount = "8c91237f-a039-40cf-8233-4488542f0ae7";
+        SecurityContextHolder.getContext().setAuthentication(dk.ek.gruppe2.recapmanager.support.KeycloakTestTokens.authentication(expectedAccount, "USER"));
+        response = body -> {
+            assertThat(body.path("query").asString()).contains("ownerSubject").doesNotContain("accountId");
+            return page(expectedAccount, 0, false, 0);
+        };
+        assertThat(history().fetchAfter(1, 0).ownerSubject()).isEqualTo(expectedAccount);
+        response = body -> page(expectedAccount, 0, false, 0).replace("ownerSubject", "accountId");
+        assertThatThrownBy(() -> history().fetchAfter(1, 0)).isInstanceOf(StoryPathException.class);
     }
     @Test void sharedClientsForwardTheCurrentAccountRatherThanCachingTheFirstCaller() {
         response = body -> page(expectedAccount, 0, false, 0);

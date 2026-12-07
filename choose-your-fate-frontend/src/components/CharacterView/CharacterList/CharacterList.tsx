@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { apiGet } from "../../../api/authApi";
-import type { CharacterView, CharacterListProps, CharacterViewResponse } from "../../../types/general";
+import { loadCharacters } from "../../../api/gameApi";
+import type { CharacterView, CharacterListProps } from "../../../types/general";
 import CharacterWindow from "./CharacterWindow/CharacterWindow";
 import NewCharacterWindow from "./NewCharacterWindow/NewCharacterWindow";
 
@@ -10,29 +10,34 @@ export default function CharacterList({ onSelect, refreshKey }: CharacterListPro
   const [characters, setCharacters] = useState<CharacterView[]>([]);
   const [canCreateMoreCharacters, setCanCreateMoreCharacters] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchCharacters() {
       try {
-        const data: CharacterViewResponse = await apiGet(`characters/all/view`);
-        
-
+        setLoading(true);
+        setError("");
+        const data = await loadCharacters(controller.signal);
         setCharacters(data.views);
-        setCanCreateMoreCharacters(data.canCreateMoreCharacters);
+        // The current service has no published limit when this optional value is null.
+        // Creation is still authorized and validated by CharacterManager.
+        setCanCreateMoreCharacters(data.canCreateMoreCharacters !== false);
       } catch (err) {
-        console.error(err);
-        alert("Failed to load character");
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load characters.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     fetchCharacters();
+    return () => controller.abort();
   }, [refreshKey]);
 
   if (loading) {
     return <div>Loading...</div>;
   }
+  if (error) return <p role="alert">{error}</p>;
 
   return (
     <div id="character-list-view">

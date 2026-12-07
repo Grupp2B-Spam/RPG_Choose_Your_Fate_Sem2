@@ -34,37 +34,29 @@ Start the required containers from the repository root:
 docker compose up --build -d --wait --wait-timeout 180 storypath-manager recap-vault
 ```
 
-Use a character already bound to the asserted account in StoryPathManager. The
-local run on 2026-12-07 created character `190007001`, owned by account `42`, with
-two choices. This fixture remains available in that local StoryPath database.
-The following commands reuse the running containers' credentials without printing
-or saving them. Run them from the repository root after startup completes:
+Use a dedicated character with a trusted Keycloak issuer/subject binding in
+StoryPathManager. The former numeric account-only fixture is no longer an
+ownership credential. Prepare private test settings through environment variables
+or the ignored configuration file described below:
+
+- `LIVE_TEST_ACCESS_TOKEN`: a current Keycloak access token for the test owner.
+- `LIVE_TEST_SUBJECT`: the exact `sub` in that token and the StoryPath ownership binding.
+- `LIVE_TEST_CHARACTER_ID`: the numeric character ID present in that binding.
+- `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI`, `KEYCLOAK_AUDIENCE`: the same realm
+  and API audience as both services, with a JWKS address reachable from the test process.
+- `STORYPATH_GRAPHQL_URL`: `http://localhost:8091/graphql` for a host-based test.
+- Recap vault connection settings as listed in the full prerequisites.
+
+Do not supply `X-Account-Manager-Id` or `INTERNAL_GATEWAY_SECRET`; the production
+client forwards the validated bearer token. From the RecapManager directory:
 
 ```powershell
-$storyContainer = docker compose ps -q storypath-manager
-$recapContainer = docker compose ps -q recap-vault
-$storyEnvironment = (docker inspect $storyContainer | ConvertFrom-Json).Config.Env
-$recapEnvironment = (docker inspect $recapContainer | ConvertFrom-Json).Config.Env
-$env:INTERNAL_GATEWAY_SECRET = ($storyEnvironment | Where-Object { $_ -like 'INTERNAL_GATEWAY_SECRET=*' }) -replace '^INTERNAL_GATEWAY_SECRET=', ''
-$env:MYSQL_PASSWORD = ($recapEnvironment | Where-Object { $_ -like 'MYSQL_ROOT_PASSWORD=*' }) -replace '^MYSQL_ROOT_PASSWORD=', ''
-$env:MYSQL_USERNAME = 'root'
-$env:MYSQL_URI = 'jdbc:mysql://localhost:3307/recap-vault'
-$env:STORYPATH_GRAPHQL_URL = 'http://localhost:8091/graphql'
-$env:LIVE_TEST_ACCOUNT_ID = '42'
-$env:LIVE_TEST_CHARACTER_ID = '190007001'
-
-Push-Location microservices/recapManager
-try {
-    .\mvnw.cmd -B -ntp -Plive-connections '-Dit.test=RecapConnectionsLiveIT#storyPathReturnsTheActualOwnerAndIncrementalHistory' verify
-} finally {
-    Pop-Location
-}
+.\mvnw.cmd -B -ntp -Plive-connections '-Dit.test=RecapConnectionsLiveIT#storyPathReturnsTheActualOwnerAndIncrementalHistory' verify
 ```
 
-Expected result: `BUILD SUCCESS` and one live test with no failures or errors.
-This check reads the saved Recap checkpoint and calls the real StoryPath endpoint
-using RecapManager's production client. It does not generate a narrative or call
-TTS. Reports are written under `target/live-connection-reports` in RecapManager.
+This check reads Recap's saved checkpoint and uses its actual GraphQL client
+against the running StoryPath endpoint. It does not generate a narrative or call
+TTS. Reports are written under `target/live-connection-reports`.
 
 ### Full live suite prerequisites
 

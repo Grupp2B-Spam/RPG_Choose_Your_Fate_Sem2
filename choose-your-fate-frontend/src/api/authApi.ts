@@ -1,11 +1,16 @@
 // Browser authentication is the AccountManager session cookie. The gateway verifies
 // that session and forwards the Keycloak access token to supported services.
-type ApiOptions = { version?: string };
+type ApiOptions = { version?: string; signal?: AbortSignal };
 
 async function request(apiPath: string, method: string, body?: unknown, options?: ApiOptions): Promise<Response> {
-  const response = await fetch(`/choose-your-fate/${apiPath}`, {
+  // Domain paths keep their existing prefix; SceneManager exposes /scenes directly.
+  const path = apiPath.startsWith("/") ? apiPath : `/choose-your-fate/${apiPath}`;
+  if (path.startsWith("//") || path.includes("://")) throw new Error("Use a same-origin API path.");
+  const response = await fetch(path, {
     method,
     credentials: "same-origin",
+    redirect: "error",
+    signal: options?.signal,
     headers: {
       "Content-Type": "application/json",
       "X-Requested-With": "XMLHttpRequest",
@@ -22,19 +27,17 @@ async function request(apiPath: string, method: string, body?: unknown, options?
   return response;
 }
 
-export async function apiGet(apiPath: string) {
-  return (await request(apiPath, "GET")).json();
+export async function apiGet<T>(apiPath: string, options?: ApiOptions): Promise<T> {
+  return readJson<T>(await request(apiPath, "GET", undefined, options));
 }
 
-export async function apiPost(apiPath: string, body: unknown, options?: ApiOptions) {
-  return (await request(apiPath, "POST", body, options)).json();
+export async function apiPost<T>(apiPath: string, body: unknown, options?: ApiOptions): Promise<T> {
+  return readJson<T>(await request(apiPath, "POST", body, options));
 }
 
-export async function apiPut(apiPath: string, body?: unknown) {
-  return (await request(apiPath, "PUT", body)).json();
-}
-
-// The legacy registration screen is no longer routed; registration belongs to Keycloak.
-export async function register(_username: string, _email: string, _password: string): Promise<void> {
-  throw new Error("Register through Keycloak.");
+async function readJson<T>(response: Response): Promise<T> {
+  if (!response.headers.get("Content-Type")?.includes("application/json")) {
+    throw new Error("The API returned an unexpected response. Check that the gateway is running.");
+  }
+  return response.json();
 }

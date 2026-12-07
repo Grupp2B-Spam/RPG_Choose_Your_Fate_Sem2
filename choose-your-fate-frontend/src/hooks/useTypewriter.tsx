@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
 
 export function useTypewriter(text: string, speed = 30) {
-  const [displayed, setDisplayed] = useState("");
+  const [progress, setProgress] = useState({ text, speed, length: 0 });
 
   useEffect(() => {
-    setDisplayed("");
-
     let i = 0;
 
     const interval = setInterval(() => {
-      setDisplayed(text.slice(0, i));
       i++;
+      setProgress({ text, speed, length: i });
 
       if (i > text.length) {
         clearInterval(interval);
@@ -20,5 +18,5 @@ export function useTypewriter(text: string, speed = 30) {
     return () => clearInterval(interval);
   }, [text, speed]);
 
-  return displayed;
+  return progress.text === text && progress.speed === speed ? text.slice(0, progress.length) : "";
 }

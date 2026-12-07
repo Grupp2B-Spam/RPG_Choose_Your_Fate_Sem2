@@ -59,11 +59,15 @@ services:
 
   gateway:
     mem_limit: 768m
-    profiles: ["gateway"]
+    profiles: ["prod", "gateway"]
     image: nginx:alpine
     environment:
-      ACCOUNT_GATEWAY_SECRET:
+      ACCOUNT_GATEWAY_SECRET: "${ACCOUNT_GATEWAY_SECRET:-}"
       NGINX_ENVSUBST_FILTER: "^ACCOUNT_GATEWAY_SECRET$"
+    command:
+      - /bin/sh
+      - -ec
+      - 'test -n "$$ACCOUNT_GATEWAY_SECRET" || { echo "Set ACCOUNT_GATEWAY_SECRET in the root .env for both Gateway and AccountManager" >&2; exit 1; }; exec nginx -g "daemon off;"'
     ports:
       - "127.0.0.1:8083:8080"
     volumes:

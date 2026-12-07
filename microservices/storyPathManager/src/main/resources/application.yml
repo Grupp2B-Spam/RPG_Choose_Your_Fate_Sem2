@@ -29,7 +29,8 @@ storypath:
   rabbit:
     queue: ${STORYPATH_CHOICE_QUEUE:storypathmanager.history}
   security:
-    gateway-secret: ${INTERNAL_GATEWAY_SECRET:}
-    issuer: ${STORYPATH_JWT_ISSUER:}
-    audience: ${STORYPATH_JWT_AUDIENCE:storypathmanager}
-    jwk-set-uri: ${STORYPATH_JWK_SET_URI:}
+    issuer: ${KEYCLOAK_ISSUER_URI:}
+    audience: ${KEYCLOAK_AUDIENCE:}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+    role-source: ${KEYCLOAK_ROLE_SOURCE:realm}
+    role-client-id: ${KEYCLOAK_ROLE_CLIENT_ID:}

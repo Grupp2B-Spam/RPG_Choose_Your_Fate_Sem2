@@ -1,133 +1,128 @@
-import { useEffect, useRef, useState } from "react";
-import { apiGet, apiPut } from "../api/authApi";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { chooseOption, loadCharacter, loadNextScenes, loadScene } from "../api/gameApi";
 import { ShowDialog } from "../components/ShowDialog/ShowDialog";
 import { useAuth } from "../context/AuthContext";
-import type { Character, ChoiceResponse, Scene, SceneLookaheadResponse, SceneResponse } from "../types/general";
+import type { Scene, SceneResponse } from "../types/general";
 
-function toDialogScene(scene: SceneResponse, choices: ChoiceResponse[] = []): Scene {
+function toDialogScene(scene: SceneResponse): Scene {
     return {
         id: scene.id,
-        dialog: [scene.name],
+        dialog: scene.title ? [scene.title, scene.text] : [scene.text],
         img: "/images/Welcome.png",
-        choices: choices.map((choice) => ({
+        choices: scene.choices.map((choice) => ({
             id: choice.id,
-            name: choice.description,
-            destination_id: choice.destinationSceneId
-        }))
+            name: choice.text,
+            destination_id: choice.nextSceneId ?? scene.id,
+        })),
     };
-}
-
-function sceneIdsMatch(left: string | number, right: string | number) {
-    return left.toString() === right.toString();
 }
 
 export default function Game() {
     const { loading: authLoading } = useAuth();
     const [scene, setScene] = useState<Scene | null>(null);
     const [loading, setLoading] = useState(true);
+    const [transitioning, setTransitioning] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const lookaheadRef = useRef<SceneLookaheadResponse | null>(null);
-    const activeLookaheadRequest = useRef(0);
+    const [retryScene, setRetryScene] = useState<string | null>(null);
+    const [finished, setFinished] = useState(false);
+    const [visit, setVisit] = useState(0);
+    const choosing = useRef(false);
+    const cache = useRef(new Map<string, SceneResponse>());
+    const lifetime = useRef<AbortController | null>(null);
 
-    async function loadLookahead(sceneId: number | string) {
-        const lookahead: SceneLookaheadResponse = await apiGet(`scene/${sceneId}/lookahead`);
-        lookaheadRef.current = lookahead;
-        setScene(toDialogScene(lookahead.scene, lookahead.choices));
-        return lookahead;
-    }
+    const prefetchDestinations = useCallback(async (sceneId: string, signal: AbortSignal) => {
+        try {
+            const destinations = await loadNextScenes(sceneId, signal);
+            await Promise.allSettled(destinations.map(async ({ id }) => {
+                const next = await loadScene(id, signal);
+                if (!signal.aborted) cache.current.set(String(id), next);
+            }));
+        } catch {
+            // Prefetch is optional. A selected destination is loaded normally if absent.
+        }
+    }, []);
+
+    const showScene = useCallback(async (id: string | number, signal: AbortSignal) => {
+        const next = cache.current.get(String(id)) ?? await loadScene(id, signal);
+        if (signal.aborted) return;
+        setScene(toDialogScene(next));
+        setVisit((current) => current + 1);
+        void prefetchDestinations(String(id), signal);
+    }, [prefetchDestinations]);
 
     useEffect(() => {
-        async function loadCharacterScene() {
-            if (authLoading) {
-                return;
-            }
-
-            const characterId = localStorage.getItem("characterId");
-
-            if (!characterId) {
-                setError("No character selected.");
-                setLoading(false);
-                return;
-            }
-
+        if (authLoading) return;
+        const controller = new AbortController();
+        lifetime.current = controller;
+        void (async () => {
             try {
-                setLoading(true);
-                setError(null);
-                const character: Character = await apiGet(`characters/${characterId}`);
-                await loadLookahead(character.sceneId);
-            } catch (err) {
-                console.error(err);
-                setError("Failed to load game.");
+                const characterId = Number(sessionStorage.getItem("characterId"));
+                if (!Number.isSafeInteger(characterId) || characterId <= 0) throw new Error("No character selected.");
+                const character = await loadCharacter(characterId, controller.signal);
+                if (character.sceneId === "") throw new Error("The character has no current scene.");
+                await showScene(character.sceneId, controller.signal);
+            } catch (reason) {
+                if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Failed to load game.");
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
-        }
+        })();
+        return () => controller.abort();
+    }, [authLoading, showScene]);
 
-        loadCharacterScene();
-    }, [authLoading]);
-
-    async function prefetchLookahead(sceneId: string | number) {
-        const requestId = activeLookaheadRequest.current + 1;
-        activeLookaheadRequest.current = requestId;
-
-        const lookahead: SceneLookaheadResponse = await apiGet(`scene/${sceneId}/lookahead`);
-
-        if (activeLookaheadRequest.current !== requestId) {
-            return;
-        }
-
-        lookaheadRef.current = lookahead;
-        setScene(toDialogScene(lookahead.scene, lookahead.choices));
-    }
-
-    async function goTo(destinationSceneId: string | number, choiceId: string | number) {
-        const characterId = localStorage.getItem("characterId");
-
-        if (!characterId) {
-            setError("No character selected.");
-            return;
-        }
-
+    async function goTo(_destinationSceneId: string | number, choiceId: string | number) {
+        const signal = lifetime.current?.signal;
+        if (!scene || !signal || choosing.current || retryScene || finished) return;
+        choosing.current = true;
+        setTransitioning(true);
+        setError(null);
         try {
-            setError(null);
-            const destinationScene = lookaheadRef.current?.destinationScenes.find((scene) =>
-                sceneIdsMatch(scene.id, destinationSceneId)
-            );
-
-            if (destinationScene) {
-                setScene(toDialogScene(destinationScene));
-            } else {
-                setLoading(true);
+            const characterId = Number(sessionStorage.getItem("characterId"));
+            if (!Number.isSafeInteger(characterId) || characterId <= 0) throw new Error("No character selected.");
+            // Publish the choice first. Only the server's receipt decides the destination.
+            const receipt = await chooseOption(scene.id, choiceId, characterId);
+            if (signal.aborted) return;
+            if (!receipt.nextSceneId) {
+                setFinished(true);
+                return;
             }
-
-            const [choiceResult, lookaheadResult] = await Promise.allSettled([
-                apiPut(`character-paths/${characterId}/chosen/${choiceId}`, undefined),
-                prefetchLookahead(destinationSceneId)
-            ]);
-
-            if (choiceResult.status === "rejected") {
-                throw choiceResult.reason;
-            }
-
-            if (lookaheadResult.status === "rejected") {
-                console.error(lookaheadResult.reason);
-                alert("Scene loaded, but the next choices failed to load. Please try again.");
-            }
-        } catch (err) {
-            console.error(err);
-            alert("Choice failed. Please try again.");
+            setRetryScene(receipt.nextSceneId);
+            await showScene(receipt.nextSceneId, signal);
+            setRetryScene(null);
+        } catch (reason) {
+            if (!signal.aborted) setError(reason instanceof Error ? reason.message : "The choice could not be completed.");
         } finally {
-            setLoading(false);
+            choosing.current = false;
+            if (!signal.aborted) setTransitioning(false);
         }
     }
 
-    if (loading) {
-        return <div>Loading game...</div>;
+    async function retryDestination() {
+        const signal = lifetime.current?.signal;
+        if (!retryScene || !signal || choosing.current) return;
+        choosing.current = true;
+        setTransitioning(true);
+        try {
+            // The choice was already accepted: retry the read, never republish the action.
+            await showScene(retryScene, signal);
+            setRetryScene(null);
+            setError(null);
+        } catch (reason) {
+            if (!signal.aborted) setError(reason instanceof Error ? reason.message : "The next scene could not be loaded.");
+        } finally {
+            choosing.current = false;
+            if (!signal.aborted) setTransitioning(false);
+        }
     }
 
-    if (error || !scene) {
-        return <div>{error ?? "No scene loaded."}</div>;
-    }
+    if (loading) return <p role="status">Loading game...</p>;
+    if (!scene) return <div><p role="alert">{error ?? "No scene loaded."}</p><Link to="/account">Back to characters</Link></div>;
 
-    return <ShowDialog nextscene={scene} changeScene={goTo} />;
+    return <>
+        {error && <p role="alert">{error}</p>}
+        {retryScene && <button disabled={transitioning} onClick={() => { void retryDestination(); }}>Load next scene</button>}
+        {finished && <p>Your journey has reached its end. <Link to="/account">Back to characters</Link></p>}
+        <ShowDialog key={visit} nextscene={scene} changeScene={goTo} disabled={transitioning || Boolean(retryScene) || finished} />
+    </>;
 }

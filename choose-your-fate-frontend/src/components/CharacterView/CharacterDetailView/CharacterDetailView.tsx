@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { CharacterDetailViewProps, InventoryLoadoutItem, Item, Loadout } from "../../../types/general";
-import { apiGet } from "../../../api/authApi";
+import type { CharacterDetailViewProps, InventoryLoadoutItem, Item } from "../../../types/general";
+import { loadLoadout } from "../../../api/gameApi";
 
 import InventoryView from "./InventoryView/InventoryView";
 import EquipmentView from "./EquipmentView/EquipmentView";
@@ -11,33 +11,37 @@ export default function CharacterDetailView({ character }: CharacterDetailViewPr
   const [inventory, setInventory] = useState<InventoryLoadoutItem[]>([]);
   const [equipment, setEquipment] = useState<(Item | null)[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchData() {
       try {
         setLoading(true);
+        setError("");
 
-        const loadoutData: Loadout = await apiGet(`loadout/${character.characterId}`);
+        const loadoutData = await loadLoadout(character.characterId, controller.signal);
 
         setInventory(loadoutData.itemsInInventory);
         setEquipment(loadoutData.equippedItems);
 
       } catch (err) {
-        console.error(err);
-        alert("Failed to load character details");
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load character details.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     if (character?.characterId) {
       fetchData();
     }
-  }, [character]);
+    return () => controller.abort();
+  }, [character.characterId]);
 
   if (loading) {
     return <div>Loading character details...</div>;
   }
+  if (error) return <p role="alert">{error}</p>;
 
   return (
     <div
@@ -56,7 +60,7 @@ export default function CharacterDetailView({ character }: CharacterDetailViewPr
                     <br />
                     <p>Race: {character.raceName}</p>
                     <br />
-                    <p>Current chapter: {character.chapterName}</p>
+                    <p>Current chapter: {character.chapterName ?? character.chapterId}</p>
                     <br />
                     <p>Intelligence: {character.stats.intelligence}</p>
                     <br />

@@ -57,7 +57,6 @@ class StoryPathFlowTest {
     private static final String AUDIENCE = "storypathmanager";
     private static final String QUEUE = "storypathmanager.history";
     private static final String GATEWAY_SECRET = "storypath-recap-integration-secret";
-    private static final String RECAP_ACCOUNT = "42";
     private static final String QUERY = """
             query History($character: ID!, $after: ID!, $snapshot: ID, $limit: Int!) {
               storyPath(characterId: $character, afterSequence: $after, snapshotSequence: $snapshot, limit: $limit) {
@@ -71,7 +70,7 @@ class StoryPathFlowTest {
             query GetChoicesAfter($characterId: Int!, $afterSequence: Long!, $pageSize: Int!, $snapshotSequence: Long!) {
               getChoicesAfter(characterId: $characterId, afterSequence: $afterSequence,
                               pageSize: $pageSize, snapshotSequence: $snapshotSequence) {
-                characterId accountId snapshotSequence hasMore
+                characterId ownerSubject snapshotSequence hasMore
                 choices { sequence choiceId fromScene toScene description consequence storyWeight }
               }
             }
@@ -102,7 +101,7 @@ class StoryPathFlowTest {
         jwks.start();
         registry.add("storypath.security.issuer", () -> ISSUER);
         registry.add("storypath.security.jwk-set-uri", () -> "http://127.0.0.1:" + jwks.getAddress().getPort() + "/keys");
-        registry.add("storypath.security.gateway-secret", () -> GATEWAY_SECRET);
+        registry.add("storypath.security.audience", () -> AUDIENCE);
     }
 
     @AfterAll
@@ -194,7 +193,7 @@ class StoryPathFlowTest {
     @Test
     void recapContractReturnsStablePagesAndIncrementalHistory() throws Exception {
         int character = 701;
-        bindRecapAccount(character);
+        bindRecapOwner(character);
         assertThat(recapPage(character, "0", "0").at("/choices").size()).isZero();
         publish(event(UUID.randomUUID().toString(), "701", "17", "2026-11-17T13:42:01Z", "\"forest\""));
         publish(event(UUID.randomUUID().toString(), "701", "17", "2026-11-17T13:42:02Z", "\"forest\"", ""));
@@ -202,7 +201,7 @@ class StoryPathFlowTest {
 
         JsonNode first = recapPage(character, "0", "0");
         assertThat(first).isEqualTo(json.readTree("""
-                {"characterId":701,"accountId":"42","snapshotSequence":"2","hasMore":true,
+                {"characterId":701,"ownerSubject":"alice","snapshotSequence":"2","hasMore":true,
                  "choices":[{"sequence":"1","choiceId":17,"fromScene":"","toScene":"",
                              "description":"You chose a path.","consequence":"","storyWeight":0}]}
                 """));
@@ -213,7 +212,7 @@ class StoryPathFlowTest {
         JsonNode second = recapPage(character, first.at("/choices/0/sequence").stringValue(),
                 first.at("/snapshotSequence").stringValue());
         assertThat(second).isEqualTo(json.readTree("""
-                {"characterId":701,"accountId":"42","snapshotSequence":"2","hasMore":false,
+                {"characterId":701,"ownerSubject":"alice","snapshotSequence":"2","hasMore":false,
                  "choices":[{"sequence":"2","choiceId":17,"fromScene":"","toScene":"",
                              "description":"Choose a path","consequence":"","storyWeight":0}]}
                 """));
@@ -221,44 +220,41 @@ class StoryPathFlowTest {
         assertThat(newer.at("/snapshotSequence").stringValue()).isEqualTo("3");
         assertThat(newer.at("/choices/0/choiceId").intValue()).isEqualTo(18);
         assertThat(recapPage(character, "3", "0")).isEqualTo(json.readTree("""
-                {"characterId":701,"accountId":"42","snapshotSequence":"3","hasMore":false,"choices":[]}
+                {"characterId":701,"ownerSubject":"alice","snapshotSequence":"3","hasMore":false,"choices":[]}
                 """));
     }
 
     @Test
-    void recapContractRequiresAnInternalCredentialAndVerifiedOwner() throws Exception {
-        bindRecapAccount(702);
+    void recapContractRequiresAKeycloakTokenAndVerifiedOwner() throws Exception {
+        bindRecapOwner(702);
         publish(event(UUID.randomUUID().toString(), "704", "17", "2026-11-17T13:42:01Z", "\"forest\""));
         awaitSequence("704", 1);
         assertThat(recapRequest(702, "0", "0", Map.of()).statusCode()).isEqualTo(401);
-        assertThat(recapRequest(702, "0", "0", recapHeaders("wrong-secret", RECAP_ACCOUNT)).statusCode()).isEqualTo(401);
-        assertThat(recapRequest(702, "0", "0", Map.of("X-Gateway-Secret", GATEWAY_SECRET)).statusCode()).isEqualTo(403);
-        assertThat(response(recapRequest(702, "0", "0", recapHeaders(GATEWAY_SECRET, "43")))
+        assertThat(recapRequest(702, "0", "0", Map.of("Authorization", "Bearer invalid-token")).statusCode()).isEqualTo(401);
+        assertThat(recapRequest(702, "0", "0", Map.of("X-Gateway-Secret", GATEWAY_SECRET, "X-Account-Manager-Id", "42")).statusCode()).isEqualTo(401);
+        assertThat(response(recapRequest(702, "0", "0", recapHeaders("bob")))
                 .at("/errors/0/extensions/code").stringValue()).isEqualTo("FORBIDDEN");
-        assertThat(response(recapRequest(704, "0", "0", recapHeaders(GATEWAY_SECRET, RECAP_ACCOUNT)))
+        assertThat(response(recapRequest(704, "0", "0", recapHeaders("alice")))
                 .at("/errors/0/extensions/code").stringValue()).isEqualTo("FORBIDDEN");
         assertThat(recapPage(702, "0", "0")).isEqualTo(json.readTree("""
-                {"characterId":702,"accountId":"42","snapshotSequence":"0","hasMore":false,"choices":[]}
+                {"characterId":702,"ownerSubject":"alice","snapshotSequence":"0","hasMore":false,"choices":[]}
                 """));
     }
 
     @Test
     void recapContractReportsAnUnsupportedChoiceIdAndPreservesTheRawEntry() throws Exception {
         bind("703", "alice");
-        db.sql("UPDATE character_owner SET account_id = :account WHERE character_id = '703'")
-                .param("account", Long.parseLong(RECAP_ACCOUNT)).update();
         publish(event(UUID.randomUUID().toString(), "703", "left", "2026-11-17T13:42:01Z", "\"forest\""));
         awaitSequence("703", 1);
 
-        JsonNode incompatible = response(recapRequest(703, "0", "0", recapHeaders(GATEWAY_SECRET, RECAP_ACCOUNT)));
+        JsonNode incompatible = response(recapRequest(703, "0", "0", recapHeaders("alice")));
         assertThat(incompatible.at("/errors/0/extensions/code").stringValue()).isEqualTo("FAILED_PRECONDITION");
         assertThat(page(token("alice", AUDIENCE), "703", "0", null, 100)
                 .at("/choices/0/choiceId").stringValue()).isEqualTo("left");
     }
 
-    private void bindRecapAccount(int character) {
-        db.sql("INSERT INTO character_owner (character_id, account_id) VALUES (:id, :account)")
-                .param("id", Integer.toString(character)).param("account", Long.parseLong(RECAP_ACCOUNT)).update();
+    private void bindRecapOwner(int character) {
+        bind(Integer.toString(character), "alice");
     }
 
     private void bind(String character, String subject) {
@@ -293,7 +289,7 @@ class StoryPathFlowTest {
 
     private static String token(String subject, String audience) throws Exception {
         var claims = new JWTClaimsSet.Builder().subject(subject).issuer(ISSUER).audience(audience)
-                .claim("typ", "Bearer").expirationTime(Date.from(Instant.now().plusSeconds(120))).build();
+                .claim("typ", "Bearer").claim("realm_access", Map.of("roles", java.util.List.of("USER"))).expirationTime(Date.from(Instant.now().plusSeconds(120))).build();
         var token = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(), claims);
         token.sign(new RSASSASigner(signingKey));
         return token.serialize();
@@ -327,12 +323,12 @@ class StoryPathFlowTest {
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    private static Map<String, String> recapHeaders(String secret, String account) {
-        return Map.of("X-Gateway-Secret", secret, "X-Account-Manager-Id", account);
+    private static Map<String, String> recapHeaders(String subject) throws Exception {
+        return Map.of("Authorization", "Bearer " + token(subject, AUDIENCE));
     }
 
     private JsonNode recapPage(int character, String after, String snapshot) throws Exception {
-        JsonNode body = response(recapRequest(character, after, snapshot, recapHeaders(GATEWAY_SECRET, RECAP_ACCOUNT)));
+        JsonNode body = response(recapRequest(character, after, snapshot, recapHeaders("alice")));
         assertThat(body.has("errors")).as(body.toString()).isFalse();
         assertThat(body.at("/data/getChoicesAfter").isObject()).as(body.toString()).isTrue();
         return body.at("/data/getChoicesAfter");

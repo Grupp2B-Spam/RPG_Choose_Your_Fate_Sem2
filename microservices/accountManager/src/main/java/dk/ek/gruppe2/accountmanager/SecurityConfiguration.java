@@ -42,7 +42,7 @@ class SecurityConfiguration {
                 .authorizationUri(issuer + OIDC_ENDPOINTS + "/auth")
                 .tokenUri(backchannelIssuer + OIDC_ENDPOINTS + "/token")
                 .jwkSetUri(backchannelIssuer + OIDC_ENDPOINTS + "/certs")
-                .scope("openid", "profile")
+                .scope("openid", "profile", "email")
                 .build();
         return new InMemoryClientRegistrationRepository(registration);
     }
@@ -68,8 +68,8 @@ class SecurityConfiguration {
                         exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
                 .oauth2Login(login -> login
-                        .defaultSuccessUrl(webOrigin + "/player-profile", true)
-                        .failureUrl(webOrigin + "/player-profile?login=failed"))
+                        .defaultSuccessUrl(webOrigin + "/account", true)
+                        .failureUrl(webOrigin + "/?login=failed"))
                 .logout(logout -> logout
                         .logoutUrl("/auth/keycloak/logout")
                         .deleteCookies("ACCOUNT_SESSION")

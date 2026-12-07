@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { NewCharacterViewProps, Racedetails } from "../../../types/general";
-import { apiGet, apiPost } from "../../../api/authApi";
+import { createCharacter, loadRaces } from "../../../api/gameApi";
 
 import "./NewCharacterView.css";
 import React from "react";
@@ -11,6 +11,7 @@ export default function NewCharacterView({ character, onCharacterCreated }: NewC
   const [loading, setLoading] = useState(true);
   const [selectedRaceDetailsId, setSelectedRaceDetailsId] = React.useState("");
   const [creating, setCreating] = React.useState(false);
+  const [error, setError] = useState("");
 
   async function handleCreateCharacter() {
     if (!name.trim() || !selectedRaceDetailsId) {
@@ -20,49 +21,40 @@ export default function NewCharacterView({ character, onCharacterCreated }: NewC
 
     try {
       setCreating(true);
-
-      await apiPost(
-        "characters",
-        {
-          raceDetailsId: Number(selectedRaceDetailsId),
-          name: name.trim(),
-        }
-      );
+      setError("");
+      await createCharacter(name.trim(), Number(selectedRaceDetailsId));
 
       setName("");
       setSelectedRaceDetailsId("");
       onCharacterCreated();
     } catch (err) {
-      console.error(err);
-      alert("Failed to create character");
+      setError(err instanceof Error ? err.message : "Failed to create character.");
     } finally {
       setCreating(false);
     }
   }
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchData() {
       try {
         setLoading(true);
 
-        const [raceDetailsData] = await Promise.all([
-          apiGet(`race-details`),
-        ]);
-
+        const raceDetailsData = await loadRaces(controller.signal);
         setraceDetails(raceDetailsData);
 
       } catch (err) {
-        console.error(err);
-        alert("Failed to load character details");
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load races.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     if (character?.id) {
       fetchData();
     }
-  }, [character]);
+    return () => controller.abort();
+  }, [character.id]);
 
   if (loading) {
     return <div>Loading character details...</div>;
@@ -74,6 +66,7 @@ export default function NewCharacterView({ character, onCharacterCreated }: NewC
       className="cw-container auto-width auto-height margin-top-bot-10 margin-left-5"
     >
         <div id="character-detail-grid" className="new-character-detail-grid-container-row">
+            {error && <p role="alert">{error}</p>}
             
             <input
                 name="name"

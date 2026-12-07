@@ -12,7 +12,7 @@ export default function CharacterWindow({ character, onSelect }: CharacterWindow
     <div id="character-window" onClick={handleOpenCharacterView}>
       <div className="character-info">
         <p>{character?.characterName ?? "Name"}</p>
-        <p>{character?.chapterName ?? "Chapter"}</p>
+        <p>{character.chapterName ?? `Chapter ${character.chapterId}`}</p>
         <p>{character?.raceName ?? "Race"}</p>
       </div>
 
