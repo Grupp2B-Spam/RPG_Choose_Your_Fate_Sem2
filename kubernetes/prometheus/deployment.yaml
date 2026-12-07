@@ -1,0 +1,92 @@
+# Prometheus, as the input to autoscaling.
+#
+# Storage is an emptyDir, not a PersistentVolume, and that is the point: with a
+# two hour retention there is nothing here worth keeping across a restart. The
+# autoscaler asks about the last minute. Losing the data costs one scrape
+# interval of blindness, after which KEDA has numbers again.
+#
+# If this ever becomes the group's monitoring Prometheus, this is the first
+# thing that has to change -- along with retention, resources and the
+# namespace.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: prometheus
+        app.kubernetes.io/component: metrics
+        app.kubernetes.io/part-of: choose-your-fate
+      annotations:
+        # Restart when the scrape config changes. Without this the ConfigMap is
+        # updated in place and the running Prometheus keeps the old one, which
+        # looks exactly like a scrape config that does not work.
+        choose-your-fate/config-hash: "v1"
+    spec:
+      serviceAccountName: prometheus
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.16.0
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=2h
+            # Needed so a changed ConfigMap can be applied with a POST to
+            # /-/reload instead of a pod restart.
+            - --web.enable-lifecycle
+          ports:
+            - name: http
+              containerPort: 9090
+          # Prometheus serves these two itself. /-/ready goes false while it
+          # replays its write-ahead log on startup, which is the one moment it
+          # is running but cannot answer a query -- exactly what readiness is
+          # for.
+          startupProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: data
+              mountPath: /prometheus
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+        - name: data
+          emptyDir: {}

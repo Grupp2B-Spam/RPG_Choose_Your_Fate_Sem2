@@ -1,0 +1,125 @@
+# Alloy's pipeline for pod logs: ask the API what is running, turn that into
+# file paths under /var/log/pods, read the files, and push the lines to Loki.
+#
+# Reading files rather than asking the API for logs is deliberate. kubectl logs
+# goes through the API server, which means every log line in the cluster
+# crosses the control plane. Reading the node's own files keeps that traffic on
+# the node, which is why this is a DaemonSet and not a Deployment.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-config
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/component: logs
+    app.kubernetes.io/part-of: choose-your-fate
+data:
+  config.alloy: |
+    logging {
+      level  = "info"
+      format = "logfmt"
+    }
+
+    // Only this node's pods. On a one-node cluster the filter changes
+    // nothing, but without it every Alloy on a real cluster would watch
+    // every pod and then find no files for almost all of them.
+    //
+    // NODE_NAME comes from the pod's own spec.nodeName -- see the DaemonSet.
+    discovery.kubernetes "pods" {
+      role = "pod"
+
+      selectors {
+        role  = "pod"
+        field = "spec.nodeName=" + sys.env("NODE_NAME")
+      }
+    }
+
+    discovery.relabel "pod_logs" {
+      targets = discovery.kubernetes.pods.targets
+
+      // Our own namespace, the gateway that fronts it, and the autoscaler
+      // that resizes it. Everything else on this cluster -- kube-system, the
+      // dashboard -- is the platform's own noise, and on a laptop Loki the
+      // volume is not free.
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        regex         = "choose-your-fate|ingress-nginx|keda"
+        action        = "keep"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_name"]
+        target_label  = "container"
+      }
+
+      // Our own manifests all set app.kubernetes.io/name, so this gives a
+      // label that survives a redeploy -- unlike pod, which carries the
+      // ReplicaSet hash and changes every rollout.
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+        target_label  = "app"
+      }
+
+      // Tells these apart from the docker compose logs that the Alloy in
+      // monitoring/monitoring-compose.yml sends to the same Loki.
+      rule {
+        target_label = "source"
+        replacement  = "kubernetes"
+      }
+
+      // The kubelet lays the files out as
+      //   /var/log/pods/<namespace>_<pod>_<uid>/<container>/<restart>.log
+      // and the leading * here stands in for "<namespace>_<pod>_".
+      rule {
+        source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+        separator     = "/"
+        action        = "replace"
+        replacement   = "/var/log/pods/*$1/*.log"
+        target_label  = "__path__"
+      }
+    }
+
+    local.file_match "pod_logs" {
+      path_targets = discovery.relabel.pod_logs.output
+    }
+
+    loki.source.file "pod_logs" {
+      targets    = local.file_match.pod_logs.targets
+      forward_to = [loki.process.unwrap.receiver]
+    }
+
+    // Measured, not assumed: on Docker Desktop the kubelet symlinks each pod
+    // log to dockerd's own file, so the lines are Docker JSON
+    //   {"log":"...","stream":"stdout","time":"..."}
+    // and not the CRI text format a containerd cluster would write. Use
+    // stage.cri instead of stage.docker there, or every line arrives as a
+    // JSON blob with the real message buried inside it.
+    loki.process "unwrap" {
+      stage.docker {}
+
+      forward_to = [loki.write.default.receiver]
+    }
+
+    // Loki runs in docker compose, outside the cluster, so this leaves the
+    // cluster to reach it. host.docker.internal resolves from a pod on Docker
+    // Desktop and 3100 is the port monitoring-compose.yml publishes.
+    //
+    // If the monitoring stack is not running, Alloy keeps tailing and retrying
+    // and logs the failures -- it does not crash, and it does not block
+    // anything else in the cluster.
+    loki.write "default" {
+      endpoint {
+        url = "http://host.docker.internal:3100/loki/api/v1/push"
+      }
+    }

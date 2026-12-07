@@ -1,0 +1,96 @@
+# The browser session route group: signing in, signing out, and the two small
+# endpoints the frontend uses to find out who it is talking to.
+#
+# None of this was routed before. The cluster ran account-manager as a pod from
+# the start, but the only path that reached it was /ws, so there was no way to
+# log in through the front door at all.
+#
+# Every path here goes to the BFF rather than straight to account-manager, and
+# that is a security decision, not a routing convenience. AccountManager also
+# serves /api/accounts/gateway-session, which hands out a real access token to
+# anyone who presents the shared gateway secret. The BFF answers 404 for that
+# path, so it stays reachable only from inside the cluster. Routing
+# /api/accounts as a prefix straight to the service would publish it.
+#
+# That is also why these are Exact and not Prefix. The BFF matches exactly
+# these five paths and sends everything else to the frontend, so a prefix here
+# would route paths it has no rule for and get a 502 back.
+#
+# /auth/keycloak/logout is the odd one. /auth belongs to Keycloak (see
+# ingress-auth.yaml), but Spring Security's logout URL on AccountManager sits
+# under the same prefix. An Exact path wins over a Prefix path in nginx, so
+# this one entry reaches the BFF while the rest of /auth still reaches
+# Keycloak. It works, but the collision is the application's, not the
+# cluster's, and it would be clearer if that endpoint moved.
+#
+# No rate limit, deliberately: the authorization-code callback is a single
+# request in the middle of a redirect chain the user cannot retry by hand, and
+# throttling it turns a slow network into a failed login. Keycloak does its own
+# brute-force protection on the credential itself.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: choose-your-fate-session
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/part-of: choose-your-fate
+    choose-your-fate/route-group: session
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    # The authorization-code callback carries the code and state in the query
+    # string, and the reply sets a session cookie. Both are larger than the
+    # default buffers, and overflowing them fails as "upstream sent too big
+    # header", which reads like anything but a login problem.
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    nginx.ingress.kubernetes.io/proxy-buffers-number: "8"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - localhost
+      secretName: choose-your-fate-tls
+  rules:
+    - host: localhost
+      http:
+        paths:
+          # Starts the login: redirects the browser to Keycloak.
+          - path: /oauth2/authorization/keycloak
+            pathType: Exact
+            backend:
+              service:
+                name: gateway
+                port:
+                  name: http
+          # Keycloak redirects back here with the authorization code.
+          - path: /login/oauth2/code/keycloak
+            pathType: Exact
+            backend:
+              service:
+                name: gateway
+                port:
+                  name: http
+          # Spring Security's logout URL; clears ACCOUNT_SESSION and then
+          # redirects on to Keycloak's end-session endpoint.
+          - path: /auth/keycloak/logout
+            pathType: Exact
+            backend:
+              service:
+                name: gateway
+                port:
+                  name: http
+          # The profile of whoever the session belongs to, and the CSRF token
+          # the frontend needs before it can write.
+          - path: /api/accounts/me
+            pathType: Exact
+            backend:
+              service:
+                name: gateway
+                port:
+                  name: http
+          - path: /api/accounts/csrf
+            pathType: Exact
+            backend:
+              service:
+                name: gateway
+                port:
+                  name: http

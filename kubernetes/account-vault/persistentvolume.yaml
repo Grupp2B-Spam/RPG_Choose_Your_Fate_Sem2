@@ -1,0 +1,43 @@
+# Storage for the database AccountManager owns.
+#
+# New on 4 December. Before that merge AccountManager held no state of its own
+# -- it verified tokens and answered a SOAP contract -- and needed no database.
+# It now stores an account profile per identity: the OIDC issuer and subject it
+# was created from, a display name, and the legacy numeric id that the rest of
+# the system still passes around.
+#
+# That makes this the row every other service's account id points at, so
+# Retain, like the other four. A teardown that dropped it would orphan every
+# character, scene and recap in the cluster.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: account-vault-data
+  labels:
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: choose-your-fate-local
+  claimRef:
+    namespace: choose-your-fate
+    name: account-vault-data
+  hostPath:
+    path: /var/lib/choose-your-fate/account-vault
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: account-vault-data
+  namespace: choose-your-fate
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: choose-your-fate-local
+  resources:
+    requests:
+      storage: 1Gi

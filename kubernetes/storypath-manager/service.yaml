@@ -1,0 +1,25 @@
+# Port 9091 rather than 80, because recap-manager already expects it there:
+# STORYPATH_GRAPHQL_URL has read http://storypath-manager:9091/graphql since
+# the service was still only a name. The container listens on 8080; the Service
+# is where the two meet, so neither side had to change.
+#
+# ClusterIP with no ingress route. Nothing outside the cluster is a legitimate
+# caller: a player reads their history through the gateway and recap-manager
+# calls it from inside. nodeport.yaml opens a debugging door separately.
+apiVersion: v1
+kind: Service
+metadata:
+  name: storypath-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: storypath-manager
+    app.kubernetes.io/component: service
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: storypath-manager
+  ports:
+    - name: http
+      port: 9091
+      targetPort: http

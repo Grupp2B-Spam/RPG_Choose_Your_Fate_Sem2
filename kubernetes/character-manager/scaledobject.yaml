@@ -1,0 +1,42 @@
+# Autoscaling for character-manager. Same signal and the same reasoning as
+# scene-manager's ScaledObject, which carries the full argument.
+#
+# Two differences, both deliberate:
+#
+#   minReplicaCount is 1, not 2. Nothing says this service has to survive a
+#   single pod restarting, and it had one replica before. If that changes, this
+#   is the line to change.
+#
+#   The query matches on the service label alone, with no path filter, because
+#   this service answers eight unrelated prefixes -- /choose-your-fate/items,
+#   /api/equipment and so on. What matters for scaling is the total arriving at
+#   the service, not which door it came through.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: character-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: character-manager
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  scaleTargetRef:
+    name: character-manager
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 15
+  cooldownPeriod: 60
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 60
+        scaleUp:
+          stabilizationWindowSeconds: 0
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.choose-your-fate.svc.cluster.local:9090
+        query: |
+          sum(rate(nginx_ingress_controller_requests{namespace="choose-your-fate",service="character-manager"}[1m]))
+        threshold: "10"

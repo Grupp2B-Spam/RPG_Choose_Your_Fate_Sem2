@@ -1,0 +1,41 @@
+# Storage for the metadata database TextToSpeechManager owns.
+#
+# The service keeps audio in MinIO and only the job row -- inputs, status,
+# attempts, lease token, timestamps -- here. SERVERLESS_GUIDE.md explains why
+# they are separate stores: MySQL gives uniqueness and atomic conditional
+# updates, which is what the lease needs, and no audio bytes are ever written
+# into it.
+#
+# Retain, like the other four, so a teardown does not destroy generated work.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: tts-vault-data
+  labels:
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: choose-your-fate-local
+  claimRef:
+    namespace: choose-your-fate
+    name: tts-vault-data
+  hostPath:
+    path: /var/lib/choose-your-fate/tts-vault
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tts-vault-data
+  namespace: choose-your-fate
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: choose-your-fate-local
+  resources:
+    requests:
+      storage: 1Gi

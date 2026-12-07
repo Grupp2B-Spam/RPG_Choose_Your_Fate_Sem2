@@ -1,0 +1,106 @@
+# The BFF -- the piece that turns a browser session into a bearer token.
+#
+# Why this runs at all, when the cluster already has an ingress controller in
+# front of it: the two are not the same kind of proxy. The ingress controller
+# belongs to the platform and knows where services live. This one belongs to
+# the application and knows how a session becomes a token. Under compose this
+# config was the front door; here it sits behind the ingress controller, which
+# routes to it.
+#
+# The obvious alternative was to express the token exchange as ingress
+# annotations and drop this container. It does not work. The exchange needs
+# auth_request plus a rewrite of the response header into Authorization, and
+# both need nginx.ingress.kubernetes.io/configuration-snippet. The admission
+# webhook rejects it:
+#
+#   admission webhook "validate.nginx.ingress.kubernetes.io" denied the
+#   request: nginx.ingress.kubernetes.io/configuration-snippet annotation
+#   cannot be used. Snippet directives are disabled by the Ingress
+#   administrator
+#
+# Snippets have been off by default since ingress-nginx 1.9. Turning them on
+# cluster-wide to avoid running a container that already exists would be a
+# poor trade.
+#
+# The config is not kept here. setup.ps1 builds the gateway-config ConfigMap
+# from microservices\gateway\gateway.conf.template, so the service's owner
+# stays its author and the two cannot drift.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gateway
+        app.kubernetes.io/component: gateway
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      containers:
+        - name: gateway
+          # Stock nginx, so nothing is built for this service -- it is not in
+          # deploy.ps1's build table for that reason. Pinned rather than
+          # :alpine so a rebuild of the cluster months from now gets the same
+          # proxy; compose leaves it floating.
+          image: nginx:1.27-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # The shared secret that proves to AccountManager that a call to
+            # /api/accounts/gateway-session came from here and not from any
+            # other pod in the namespace. Read from the same secret and key
+            # that account-manager reads, so the two cannot be set to
+            # different values.
+            - name: ACCOUNT_GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: internal-gateway-credentials
+                  key: gateway-secret
+            # Without this filter the official image's entrypoint runs envsubst
+            # over every $name in the template, and nginx's own variables --
+            # $cookie_ACCOUNT_SESSION, $access_token, $request_method, all of
+            # them -- are substituted to the empty string. The result is a
+            # config that still parses and authenticates nobody.
+            - name: NGINX_ENVSUBST_FILTER
+              value: ^ACCOUNT_GATEWAY_SECRET$
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/templates
+              readOnly: true
+          # A TCP probe, because the config has no health endpoint of its own
+          # and adding one would mean editing the owner's file. Same treatment
+          # as the services without actuator; see the README.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: config
+          configMap:
+            name: gateway-config

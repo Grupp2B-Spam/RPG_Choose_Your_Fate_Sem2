@@ -1,0 +1,26 @@
+# The S3 API on 9000 and the browser console on 9001.
+#
+# Both are ClusterIP. The console is useful for showing the group that an object
+# really landed, but it is reached with "kubectl port-forward" rather than an
+# ingress route: it is an administrative interface over the audio store, and the
+# gateway's public route group is not the place for it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tts-audio-store
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: tts-audio-store
+    app.kubernetes.io/component: object-storage
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: tts-audio-store
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: s3
+    - name: console
+      port: 9001
+      targetPort: console

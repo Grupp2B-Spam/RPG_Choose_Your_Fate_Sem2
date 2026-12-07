@@ -1,0 +1,22 @@
+# How KEDA authenticates to RabbitMQ when it measures a queue.
+#
+# The broker scaler needs one value -- a whole AMQP URI with the credentials in
+# it -- and the credentials already exist, split across two keys of
+# rabbitmq-credentials. A TriggerAuthentication cannot join two keys into one
+# string, so scripts/setup.ps1 reads that secret and writes the assembled URI
+# into keda-rabbitmq-credentials. That is the only reason the second secret
+# exists; it holds no password the first one does not already hold.
+#
+# This is namespaced on purpose. A ClusterTriggerAuthentication would let a
+# ScaledObject in any namespace borrow these broker credentials, which is a
+# wider grant than anything here needs.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: rabbitmq
+  namespace: choose-your-fate
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: keda-rabbitmq-credentials
+      key: host

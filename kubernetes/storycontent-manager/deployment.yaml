@@ -1,0 +1,160 @@
+# StoryContentManager -- the authoring side of the content model.
+#
+# The only service with spring-boot-starter-actuator in its pom, so the only one
+# with real HTTP probes. The others are probed on their TCP port; see the README.
+#
+# Everything below is set as an environment variable, so the same image runs under
+# compose and here with no change to the service's source.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storycontent-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: storycontent-manager
+    app.kubernetes.io/component: service
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: storycontent-manager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: storycontent-manager
+        app.kubernetes.io/component: service
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      # Must exceed the Spring shutdown timeout below, or Kubernetes kills the
+      # process in the middle of the work it was given time to finish.
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        # The pod waits for the broker, so "apply everything at once" needs no
+        # ordering a human has to remember. Without it the service crash-loops
+        # until the broker happens to be up, which looks like a fault.
+        - name: wait-for-rabbitmq
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - until nc -z rabbitmq 5672; do echo "waiting for rabbitmq:5672"; sleep 2; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+      containers:
+        - name: storycontent-manager
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/storycontent-manager:0.1.0
+          # An explicit version tag, never :latest. With IfNotPresent, an image
+          # built locally on Docker Desktop runs without a registry. :latest would
+          # default the policy to Always and force a registry lookup.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8081
+          env:
+            - name: SERVER_PORT
+              value: "8081"
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USER
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: password
+            # In use since the merge on 1 December. These were set while main
+            # still carried the skeleton, so that adding persistence would be a
+            # change to the service and not also a change to this file.
+            - name: MYSQL_URI
+              value: jdbc:mysql://story-content-vault:3306/story_content
+            - name: MYSQL_USERNAME
+              value: root
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: story-content-vault-credentials
+                  key: root-password
+            # Every write here both persists and publishes, so without either the
+            # database or the broker the service would accept a write and lose
+            # half of it. Both belong in readiness and neither in liveness:
+            # restarting the process brings back neither dependency.
+            #
+            # "db" was deliberately left out while main had no datasource --
+            # asking for a database health check with no DataSource configured
+            # makes the readiness group reference a component that does not
+            # exist. It is in now, which is what makes "the schema is loaded"
+            # something the cluster checks rather than something you remember.
+            # The service's own application.yml asks for the same three.
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE
+              value: readinessState,rabbit,db
+            # The merge on 4 December turned this service into an OAuth2
+            # resource server: /admin/** requires the ADMIN role from
+            # realm_access.roles in a Keycloak token.
+            #
+            # These two URLs must differ, and setting them equal is the usual
+            # way this breaks. The issuer is compared as a plain string against
+            # the token's iss claim, so it has to be exactly what Keycloak
+            # minted -- which follows its KC_HOSTNAME, the address outside the
+            # cluster. The JWKS URI is fetched over the network, so it has to
+            # resolve from inside it. One is a label, the other is a route, and
+            # they are not interchangeable. Equal values fail every request with
+            # "An error occurred while attempting to decode the Jwt", which
+            # names neither setting.
+            #
+            # The /auth prefix in both is Keycloak's KC_HTTP_RELATIVE_PATH. It
+            # is addressed under that prefix through the gateway and expects to
+            # be, so it appears in the in-cluster URL too.
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate/protocol/openid-connect/certs
+            - name: KEYCLOAK_AUDIENCE
+              value: choose-your-fate-api
+            - name: KEYCLOAK_ADMIN_ROLE
+              value: ADMIN
+            # Finish the in-flight request before exiting, on every deploy and
+            # scale-down.
+            - name: SERVER_SHUTDOWN
+              value: graceful
+            - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+              value: 30s
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          resources:
+            requests:
+              # A request, not just a limit: without it an HPA has no
+              # denominator and sits at <unknown>/70% forever.
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              memory: 1Gi

@@ -1,0 +1,158 @@
+# AccountManager -- serves the RS256 public key over a versioned SOAP contract.
+#
+# It only distributes the verification key so far; account storage, login and
+# token signing are still to be written. The ingress does not call it to
+# authenticate requests and must not start to: every protected service verifies
+# tokens locally against this key.
+#
+# ACCOUNT_MANAGER_BIND_ADDRESS is the setting to notice. The service defaults to
+# 127.0.0.1, which inside a pod means every request is refused while the pod
+# still looks healthy. The Dockerfile overrides it; it is set here too so the
+# manifest states the requirement rather than inheriting it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: account-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: account-manager
+    app.kubernetes.io/component: service
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: account-manager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: account-manager
+        app.kubernetes.io/component: service
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        # The service creates its own table at startup and exits if the
+        # database is not there. Waiting here turns "apply everything at once"
+        # into something that works rather than a crash loop that resolves
+        # itself eventually.
+        - name: wait-for-account-vault
+          image: busybox:1.37.0
+          command:
+            - sh
+            - -c
+            - until nc -z account-vault 3306; do echo "waiting for account-vault:3306"; sleep 2; done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+      containers:
+        - name: account-manager
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/account-manager:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8092
+          env:
+            - name: ACCOUNT_MANAGER_BIND_ADDRESS
+              value: 0.0.0.0
+            - name: ACCOUNT_MANAGER_PORT
+              value: "8092"
+            # The RSA keypair this service used to hand out is gone. The merge
+            # on 4 December deleted VerificationKey and its endpoint: the
+            # system's tokens come from Keycloak now, and this service's job
+            # changed from issuing them to holding a session and an account
+            # profile. JWT_PUBLIC_KEY_FILE, JWT_ISSUER and JWT_AUDIENCE are no
+            # longer read by anything here.
+            #
+            # It gained a database in the same merge, which is new: before it,
+            # AccountManager was the one service with no state of its own.
+            - name: ACCOUNT_DB_URL
+              value: jdbc:mysql://account-vault:3306/account_vault
+            - name: ACCOUNT_DB_USERNAME
+              value: account_manager
+            - name: ACCOUNT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: account-vault-credentials
+                  key: app-password
+
+            # The session cookie defaults to Secure, which a browser then
+            # refuses to send over plain HTTP. Traffic reaches this pod from
+            # the gateway as HTTP inside the cluster, so left at the default
+            # the session would be set and never come back.
+            - name: ACCOUNT_SESSION_SECURE
+              value: "false"
+
+            # The credential the nginx BFF presents when it asks this service
+            # to turn a session cookie into an access token. Empty here means
+            # that exchange cannot happen -- which is the state this cluster is
+            # in, since the BFF is not deployed. It is wired up so that
+            # deploying the BFF is a manifest change and not an archaeology
+            # exercise.
+            - name: ACCOUNT_GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: internal-gateway-credentials
+                  key: gateway-secret
+
+            # Not optional: the client registration is built at startup and
+            # the service exits with "Set ACCOUNT_OIDC_CLIENT_SECRET to the
+            # Keycloak client secret" without it. The value is arbitrary as
+            # long as the realm agrees, so setup.ps1 generates one and Keycloak
+            # reads the same Secret when it imports the realm.
+            - name: ACCOUNT_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: account-oidc-credentials
+                  key: client-secret
+
+            # Keycloak, deployed 4 December. The issuer is the string compared
+            # against the token's iss claim, so it is the address outside the
+            # cluster; the backchannel issuer is the one actually fetched over
+            # the network, so it has to resolve inside it. Deliberately
+            # different values -- setting them equal is the usual way this
+            # breaks, and the error names neither.
+            #
+            # The /auth prefix is Keycloak's KC_HTTP_RELATIVE_PATH.
+            - name: OIDC_ISSUER_URI
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: OIDC_BACKCHANNEL_ISSUER_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate
+            # The one address the browser reaches this system on. Three things
+            # are built from it: the redirect URI asked of Keycloak, the page
+            # the browser lands on after a successful login, and the
+            # post-logout redirect. It must be byte-for-byte what the realm
+            # whitelisted, which is why Keycloak's deployment sets the same
+            # variable to the same value.
+            #
+            # Without it the service falls back to the Compose default of
+            # http://localhost:5173 and every login fails at Keycloak with
+            # "Invalid parameter: redirect_uri".
+            #
+            # The landing page after login is /player-profile, which belongs
+            # to the frontend. No frontend is deployed, so a browser login
+            # succeeds and then lands on a 404 from the ingress controller.
+            # The session cookie is set correctly on the way, so /admin works
+            # from that point on.
+            - name: ACCOUNT_WEB_ORIGIN
+              value: http://localhost
+            - name: SERVER_SHUTDOWN
+              value: graceful
+            - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+              value: 30s
+          # TCP, no Actuator in the pom. See the README on probes.
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }

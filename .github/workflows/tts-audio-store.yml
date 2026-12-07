@@ -1,0 +1,74 @@
+# tts-audio-store: the object store TextToSpeechManager writes audio into.
+#
+# Not one of the group's services. It is MinIO, built from the tagged source
+# release rather than pulled, because minio/minio on Docker Hub refuses to start
+# without a licence acknowledgement. The Dockerfile explains that in full.
+#
+# Same shape as the seven service workflows: build an image tagged :ci, hand it
+# to publish-image.yml as an artifact, and let that job do the tagging and the
+# push. There is no Maven step because there is no code of ours here, only a
+# Dockerfile -- this one compiles MinIO from Go source, so the build is the
+# slow part rather than any test.
+name: tts-audio-store CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'microservices/textToSpeechManager/tools/local/minio/**'
+      - '.github/workflows/tts-audio-store.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'microservices/textToSpeechManager/tools/local/minio/**'
+      - '.github/workflows/tts-audio-store.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    name: Build tts-audio-store
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: microservices/textToSpeechManager/tools/local/minio
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # On a pull request this builds and throws the result away, which is the
+      # point: it proves the Dockerfile still builds without publishing from an
+      # unreviewed branch.
+      - name: Build Docker image
+        run: docker build -t tts-audio-store:ci .
+
+      - name: Export Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save tts-audio-store:ci -o image.tar
+
+      - name: Upload Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tts-audio-store-image
+          path: microservices/textToSpeechManager/tools/local/minio/image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Tag and publish tts-audio-store
+    needs: test-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: write
+      packages: write
+
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      service-name: tts-audio-store

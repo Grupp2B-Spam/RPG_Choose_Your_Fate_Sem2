@@ -1,0 +1,174 @@
+# RecapManager -- generates and stores per-character journey summaries.
+#
+# The service does not enable graceful shutdown; this manifest turns it on from
+# the environment without touching its source. The probes are the remaining gap
+# -- see the comment on them.
+#
+# StoryPathManager exists now -- pull request #39 merged it to main on
+# 7 December -- and kubernetes/storypath-manager/ deploys it. The call still
+# does not succeed, for a reason that is no longer about a missing service:
+# see the comment on STORYPATH_GRAPHQL_URL.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recap-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: recap-manager
+    app.kubernetes.io/component: service
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: recap-manager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: recap-manager
+        app.kubernetes.io/component: service
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        - name: wait-for-recap-vault
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - until nc -z recap-vault 3306; do echo "waiting for recap-vault:3306"; sleep 2; done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+      containers:
+        - name: recap-manager
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/recap-manager:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            - name: MYSQL_URI
+              value: jdbc:mysql://recap-vault:3306/recap-vault
+            - name: MYSQL_USERNAME
+              value: root
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: recap-vault-credentials
+                  key: root-password
+            # There is no Ollama in this cluster. Left at true, the AI path would
+            # fail at call time with a connection error instead of being off.
+            - name: AI_ENABLED
+              value: "false"
+
+            # The realignment this block used to predict has landed. The
+            # service's own decision record dates it 4 December -- "Keycloak
+            # resource-server authentication ... supersedes the shared internal
+            # credential/identity-header setup" -- and application.properties
+            # agrees: app.security.internal-secret is gone, and the service now
+            # reads KEYCLOAK_ISSUER_URI, KEYCLOAK_JWK_SET_URI and
+            # KEYCLOAK_AUDIENCE, exactly as storycontent-manager does.
+            #
+            # So INTERNAL_GATEWAY_SECRET is set no longer: nothing in the
+            # service reads it. It was still here on 7 December because the
+            # image running in this cluster predates the change, which is the
+            # quiet kind of drift -- the cluster kept working, and the first
+            # rebuild would have started answering 401 to everything with a
+            # manifest that looked deliberate.
+            #
+            # An empty issuer means no token can be validated, so all three are
+            # required rather than optional.
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate/protocol/openid-connect/certs
+            - name: KEYCLOAK_AUDIENCE
+              value: choose-your-fate-api
+
+            # The speech client. SPEECH_MODE, SPEECH_GRPC_TARGET and
+            # SPEECH_GRPC_PLAINTEXT are gone with the same merge: main deleted
+            # GrpcSpeechClient.java and speech.proto and replaced them with a
+            # GraphQL client that takes one URL. The default is https on
+            # localhost, which resolves to nothing in a pod.
+            - name: SPEECH_GRAPHQL_URL
+              value: http://text-to-speech-manager:9093/graphql
+
+            # StoryPathManager is deployed now, and this name resolves. The
+            # port is 9091 because this line already said so while the service
+            # was only a name; kubernetes/storypath-manager/service.yaml
+            # publishes it there and maps it onto the container's 8080.
+            #
+            # The call still fails, and the reason is a disagreement between
+            # two services rather than anything this manifest can set.
+            # RecapManager forwards the player's Keycloak token unchanged --
+            # its 4 December decision says so, and its connection test asserts
+            # that no X-Account-Manager-Id is sent. StoryPathManager's
+            # getChoicesAfter requires exactly that header together with
+            # X-Gateway-Secret, and refuses any request that also carries an
+            # Authorization header. Whichever side moves, both owners have to
+            # agree first, so nothing here is changed to paper over it. The
+            # README writes it up for the group.
+            - name: STORYPATH_GRAPHQL_URL
+              value: http://storypath-manager:9091/graphql
+            # Added when main brought in the recap event publisher.
+            #
+            # RABBITMQ_PORT is the one that matters and it is not redundant.
+            # Kubernetes injects Docker-link compatibility variables for every
+            # Service in the namespace, so a Service named "rabbitmq" gives
+            # every pod RABBITMQ_PORT=tcp://10.x.x.x:5672. The service reads
+            # ${RABBITMQ_PORT:5672} expecting a number, binds the injected URL
+            # instead, and dies with
+            #   NumberFormatException: For input string: "tcp://10.98.153.38:5672"
+            # before anything else gets a chance to fail. Setting it here wins,
+            # because a container's own env overrides the injected one.
+            #
+            # The same trap is waiting for any service that reads a variable
+            # named <SERVICE>_PORT or <SERVICE>_HOST. enableServiceLinks: false
+            # would disable the injection wholesale; it is not set because the
+            # explicit value is narrower and says why it exists.
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: password
+            - name: SERVER_SHUTDOWN
+              value: graceful
+            - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+              value: 30s
+          # TCP probes, not HTTP, and that is weaker: the pom has no
+          # spring-boot-starter-actuator, so there is no /actuator/health to ask,
+          # and a pod with an exhausted connection pool still accepts TCP and
+          # still gets traffic.
+          #
+          # Adding the dependency alone would not fix it: this service's
+          # SecurityConfig ends in anyRequest().authenticated(), so an
+          # unauthenticated probe would get 401. The README writes up both halves
+          # for the group; the change is not made here, in somebody else's service.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: { cpu: 200m, memory: 384Mi }
+            limits: { memory: 1Gi }

@@ -1,0 +1,18 @@
+# Cluster-internal only. TextToSpeechManager is the only thing that may reach it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tts-vault
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: tts-vault
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: tts-vault
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql

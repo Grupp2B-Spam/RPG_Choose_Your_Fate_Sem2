@@ -1,0 +1,38 @@
+# Storage for the generated audio.
+#
+# Audio is the expensive thing in this system: every object in here cost a paid
+# ElevenLabs call to produce (or, with TTS_PROVIDER_MODE=mock, stands in for one).
+# Retain matters more here than for any other volume -- losing it means paying to
+# regenerate everything.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: tts-audio-store-data
+  labels:
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: choose-your-fate-local
+  claimRef:
+    namespace: choose-your-fate
+    name: tts-audio-store-data
+  hostPath:
+    path: /var/lib/choose-your-fate/tts-audio-store
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tts-audio-store-data
+  namespace: choose-your-fate
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: choose-your-fate-local
+  resources:
+    requests:
+      storage: 2Gi

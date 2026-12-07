@@ -1,0 +1,119 @@
+# MinIO: the private bucket TextToSpeechManager writes generated audio into.
+#
+# The image is built locally from the service's own
+# tools/local/minio/Dockerfile, not pulled. "minio/minio" on Docker Hub refuses
+# anonymous pulls from here -- verified on 1 December 2026, while alpine pulled
+# fine on the same run -- which is presumably why the service ships a Dockerfile
+# that builds it from the tagged source release. scripts/deploy.ps1 builds it.
+#
+# That is also why imagePullPolicy is IfNotPresent: with "Always" the kubelet
+# would go looking for a registry copy that cannot be fetched, and the pod would
+# sit in ImagePullBackOff next to a perfectly good local image.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tts-audio-store
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: tts-audio-store
+    app.kubernetes.io/component: object-storage
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  strategy:
+    # Single ReadWriteOnce volume, same reason as the databases.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tts-audio-store
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tts-audio-store
+        app.kubernetes.io/component: object-storage
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        # The image creates /data owned by its own unprivileged minio user
+        # (uid 100, gid 101), and then the hostPath volume is mounted over it.
+        # A hostPath directory is created by the kubelet owned by root, so MinIO
+        # arrives at a directory it cannot write and exits with
+        #   Unable to initialize backend: file access denied
+        # pointing at /data/.minio.sys/tmp, which reads like a corrupt disk
+        # rather than a permission problem.
+        #
+        # fsGroup would be the tidy answer, but the kubelet does not apply group
+        # ownership to hostPath volumes, so it changes nothing here. Running
+        # MinIO as root would also work and is what most examples do; this keeps
+        # the server unprivileged and moves the one privileged operation into a
+        # container that does nothing else.
+        - name: fix-data-permissions
+          image: busybox:1.37.0
+          command: ["sh", "-c", "chown -R 100:101 /data"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+      containers:
+        - name: minio
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/tts-audio-store:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: ["server", "/data", "--console-address", ":9001"]
+          ports:
+            - name: s3
+              containerPort: 9000
+            - name: console
+              containerPort: 9001
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: tts-audio-store-credentials
+                  key: access-key
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tts-audio-store-credentials
+                  key: secret-key
+          # MinIO answers /minio/health/live as soon as the server is up and
+          # /minio/health/ready once it will serve object requests. The split is
+          # the same idea as the Spring services' liveness/readiness pair.
+          startupProbe:
+            httpGet:
+              path: /minio/health/live
+              port: s3
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: s3
+            periodSeconds: 20
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: s3
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: tts-audio-store-data

@@ -1,0 +1,19 @@
+# Loads every dashboard JSON file mounted at /var/lib/grafana/dashboards.
+#
+# allowUiUpdates is on so a dashboard can be changed in the browser while
+# working something out. Those edits live in Grafana's own database, not in
+# this repository -- use "Export > Save to file" and replace the JSON here to
+# keep one.
+apiVersion: 1
+
+providers:
+  - name: choose-your-fate
+    orgId: 1
+    folder: Choose Your Fate
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false

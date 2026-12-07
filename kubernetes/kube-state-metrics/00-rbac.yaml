@@ -1,0 +1,66 @@
+# kube-state-metrics turns the Kubernetes API into Prometheus metrics: how many
+# replicas a Deployment wants, how many are ready, what an HPA has decided,
+# which pods exist and how often they have restarted.
+#
+# None of that is in the cluster otherwise. The kubelet does not export it,
+# Prometheus cannot ask for it, and without it a dashboard can show request
+# rates climbing but not the pods that appeared to serve them -- which is the
+# half of autoscaling worth looking at.
+#
+# Read only, and nothing else. It never creates or changes anything, which is
+# why the ClusterRole has no verbs beyond get, list and watch.
+#
+# This is not metrics-server and does not replace it. metrics-server reports
+# CPU and memory for `kubectl top`, needs the kubelet's own certificate, and
+# cannot work on Docker Desktop without disabling a certificate check -- see
+# the README. kube-state-metrics reads the API like any other client, so it
+# has none of that problem.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-state-metrics
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/part-of: choose-your-fate
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: choose-your-fate-kube-state-metrics
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/part-of: choose-your-fate
+rules:
+  - apiGroups: [""]
+    resources: [pods, services, nodes, namespaces, replicationcontrollers,
+                resourcequotas, persistentvolumes, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: ["apps"]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: ["autoscaling"]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+  - apiGroups: ["batch"]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: choose-your-fate-kube-state-metrics
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/part-of: choose-your-fate
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: choose-your-fate-kube-state-metrics
+subjects:
+  - kind: ServiceAccount
+    name: kube-state-metrics
+    namespace: choose-your-fate

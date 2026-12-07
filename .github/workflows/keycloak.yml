@@ -1,0 +1,82 @@
+# Keycloak, with its build-time configuration baked in.
+#
+# Not one of the group's services and not stock quay.io/keycloak/keycloak
+# either. Several of Keycloak's options -- KC_HEALTH_ENABLED,
+# KC_HTTP_RELATIVE_PATH, KC_DB among them -- are build-time rather than
+# run-time. Setting them as environment variables on a stock image works, but
+# the server then re-runs Quarkus augmentation on every boot and caches the
+# result in a writable layer a restart throws away. On a loaded machine that
+# took over twenty minutes and the kubelet killed the container mid-build, so
+# it never converged. kubernetes/keycloak/Dockerfile moves that work here.
+#
+# Same shape as the seven service workflows: build an image tagged :ci, hand it
+# to publish-image.yml as an artifact, and let that job do the tagging and the
+# push. There is no Maven step because there is no code of ours here, only a
+# Dockerfile.
+#
+# The trigger is the Dockerfile alone, not the whole folder. deployment.yaml,
+# service.yaml and persistentvolume.yaml live beside it and none of them change
+# the image -- rebuilding on a probe timeout edit would be noise.
+name: keycloak CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kubernetes/keycloak/Dockerfile'
+      - '.github/workflows/keycloak.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'kubernetes/keycloak/Dockerfile'
+      - '.github/workflows/keycloak.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    name: Build Keycloak
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: kubernetes/keycloak
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # On a pull request this builds and throws the result away, which is the
+      # point: it proves the Dockerfile still builds without publishing from an
+      # unreviewed branch. The augmentation step is what takes the time.
+      - name: Build Docker image
+        run: docker build -t keycloak:ci .
+
+      - name: Export Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save keycloak:ci -o image.tar
+
+      - name: Upload Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: keycloak-image
+          path: kubernetes/keycloak/image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Tag and publish Keycloak
+    needs: test-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: write
+      packages: write
+
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      service-name: keycloak
