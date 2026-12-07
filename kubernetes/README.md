@@ -878,12 +878,20 @@ is not one of the three is refused by name, with the file it came from.
 
 ### What is covered, and the two names that do not line up
 
-As of 7 December, seven of nine images resolve from GHCR at `:main`:
+As of 7 December, eight of ten images resolve from GHCR at `:main`:
 storycontent-manager, recap-manager, account-manager, character-manager,
-scene-manager, scene-indexer and text-to-speech-manager. `tts-audio-store` and
-`keycloak` have workflows on `patrick/kubernetes-cluster` but nothing published
-until that branch merges, so `-Images Auto` builds those two locally and pulls
-the rest.
+scene-manager, scene-indexer, text-to-speech-manager and storypath-manager.
+Each is a package of its own under
+`ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/`, published by the shared
+workflow with a `<service>/v<version>` git tag beside it.
+
+`tts-audio-store` and `keycloak` are the two that are not. Both have workflows
+on `patrick/kubernetes-cluster` but nothing published until that branch merges,
+so `-Images Auto` builds those two locally and pulls the rest. Neither is a
+service of ours -- one is MinIO compiled from source, the other is Keycloak with
+a realm baked in -- which is why the group has not had to decide about them yet.
+
+The frontend has no image and no workflow at all; it is not deployed here.
 
 Two mismatches are worth knowing about, because both are the kind that only
 surface as `ImagePullBackOff`:
