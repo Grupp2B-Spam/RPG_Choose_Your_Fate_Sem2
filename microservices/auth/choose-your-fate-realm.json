@@ -68,6 +68,14 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": true,
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt",
+        "organization",
+        "kc-admin-api"
+      ],
       "redirectUris": [
         "${ACCOUNT_WEB_ORIGIN}/login/oauth2/code/keycloak"
       ],
