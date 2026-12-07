@@ -1855,19 +1855,70 @@ altogether, so ownership now comes from the token's issuer and subject on both
 queries. Check 10 in `verify.ps1` asks `getChoicesAfter` with a real player
 token and asserts it is not refused.
 
-### What it returns
+### What it returns, and how to make it return something
 
-Nothing, until someone binds a character to an owner by hand:
+Nothing, until someone binds a character to an owner by hand. That is the
+design, not an omission -- the service will not infer who owns a character --
+but it means a demo needs one row first. Without it both queries answer
+`FORBIDDEN`, which is a 200 with an error in the body rather than a 401.
+
+The whole path was run on 7 December and works. Three steps.
+
+**1. Publish choices.** Nothing in this cluster publishes `player-choice.made`
+yet, so send them yourself through RabbitMQ's management API on 31672. The
+envelope is version 1, `sceneVersion` must be positive, `eventId` must be a
+UUID, and `choiceId` must be a positive integer *as a string* if RecapManager is
+ever going to read it -- its GraphQL `Int` cannot hold anything else.
+
+```powershell
+$u  = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((kubectl -n choose-your-fate get secret rabbitmq-credentials -o jsonpath='{.data.username}')))
+$pw = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((kubectl -n choose-your-fate get secret rabbitmq-credentials -o jsonpath='{.data.password}')))
+$auth = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$u`:$pw")) }
+$event = @{
+  eventId = [guid]::NewGuid().ToString(); eventType = 'player-choice.made'
+  occurredAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+  schemaVersion = 1
+  payload = @{ characterId = '1'; sceneId = 'inn'; sceneVersion = 1
+               choiceId = '11'; choiceLabel = 'Trust the innkeeper'
+               beat = 'You chose to trust the innkeeper.'; destinationSceneId = 'road' }
+} | ConvertTo-Json -Depth 5 -Compress
+$body = @{ properties = @{delivery_mode=2}; routing_key = 'player-choice.made'
+           payload = $event; payload_encoding = 'string' } | ConvertTo-Json -Depth 5
+Invoke-RestMethod -Method Post -Headers $auth -ContentType 'application/json' -Body $body `
+  -Uri 'http://localhost:31672/api/exchanges/%2F/scenemanager.events/publish'
+```
+
+`routed: True` means the binding matched. The row is in the database before the
+call returns.
+
+**2. Bind the character to a player.** The subject is the `sub` claim in the
+token, not the username:
+
+```powershell
+$t = (Invoke-RestMethod -Method Post -Uri 'http://localhost/auth/realms/choose-your-fate/protocol/openid-connect/token' -Body @{grant_type='password';client_id='choose-your-fate-web';username='player';password='player-local-only'}).access_token
+$p = $t.Split('.')[1].Replace('-','+').Replace('_','/'); while ($p.Length % 4) { $p += '=' }
+([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p)) | ConvertFrom-Json).sub
+```
 
 ```sql
 INSERT INTO character_owner (character_id, issuer, subject)
-VALUES ('1', 'http://localhost/auth/realms/choose-your-fate', '<the keycloak sub>');
+VALUES ('1', 'http://localhost/auth/realms/choose-your-fate', '<that sub>');
 ```
 
-That is the design, not an omission -- the service will not infer who owns a
-character -- but it means a demo needs this row first. Without it both queries
-answer `FORBIDDEN`, which is a 200 with an error in the body, not a 401. The
-service's own README has the variants.
+**3. Read it back.** Both queries answer, on the same token:
+
+```powershell
+$q = '{"query":"query($c:ID!,$a:ID!){storyPath(characterId:$c,afterSequence:$a,limit:100){snapshotSequence hasMore choices{sequence sceneId choiceLabel beat}}}","variables":{"c":"1","a":"0"}}'
+(Invoke-WebRequest -Uri 'http://localhost:30091/graphql' -Method POST -Headers @{Authorization="Bearer $t"} -ContentType 'application/json' -Body $q -UseBasicParsing).Content
+```
+
+Swap `storyPath` for `getChoicesAfter` -- `characterId` as an `Int`, cursors as
+decimal strings -- to ask the same question the way RecapManager asks it. It
+returns the verified `ownerSubject` alongside the choices, which is how
+RecapManager knows whose journey it was given.
+
+None of this is in the repository, and should not be: it is three rows in a
+database on one laptop. What is written down is how to recreate them.
 
 ---
 
