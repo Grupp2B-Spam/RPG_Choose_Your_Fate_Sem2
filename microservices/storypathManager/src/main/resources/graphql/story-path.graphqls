@@ -1,15 +1,17 @@
+# Canonical SDL: microservices/contracts/storypath-manager.graphqls
 """A nonnegative signed 64-bit sequence represented as a canonical decimal string."""
 scalar Long
 
 type Query {
   """The authenticated owner's choices for one character, in sequence order."""
   storyPath(characterId: ID!, afterSequence: ID! = "0", snapshotSequence: ID, limit: Int! = 100): StoryPathPage!
-  """The verified AccountManager owner's incremental journey for Recap Manager."""
+  """The verified AccountManager owner's incremental journey for RecapManager."""
   getChoicesAfter(characterId: Int!, afterSequence: Long!, pageSize: Int!, snapshotSequence: Long!): JourneyPage!
 }
 
 type JourneyPage {
   characterId: Int!
+  """Owning AccountManager ID, required even for an empty journey."""
   accountId: String!
   snapshotSequence: Long!
   hasMore: Boolean!

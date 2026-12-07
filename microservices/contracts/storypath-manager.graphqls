@@ -1,0 +1,52 @@
+"""A nonnegative signed 64-bit sequence represented as a canonical decimal string."""
+scalar Long
+
+type Query {
+  """The authenticated owner's choices for one character, in sequence order."""
+  storyPath(characterId: ID!, afterSequence: ID! = "0", snapshotSequence: ID, limit: Int! = 100): StoryPathPage!
+  """The verified AccountManager owner's incremental journey for RecapManager."""
+  getChoicesAfter(characterId: Int!, afterSequence: Long!, pageSize: Int!, snapshotSequence: Long!): JourneyPage!
+}
+
+type JourneyPage {
+  characterId: Int!
+  """Owning AccountManager ID, required even for an empty journey."""
+  accountId: String!
+  snapshotSequence: Long!
+  hasMore: Boolean!
+  choices: [JourneyChoice!]!
+}
+
+type JourneyChoice {
+  sequence: Long!
+  choiceId: Int!
+  fromScene: String!
+  toScene: String!
+  description: String!
+  consequence: String!
+  storyWeight: Int!
+}
+
+type StoryPathPage {
+  characterId: ID!
+  """The decimal sequence of the latest choice included in this snapshot."""
+  snapshotSequence: ID!
+  hasMore: Boolean!
+  choices: [PlayerChoice!]!
+}
+
+type PlayerChoice {
+  """The durable decimal sequence assigned within this character's path."""
+  sequence: ID!
+  eventId: ID!
+  characterId: ID!
+  occurredAt: String!
+  sceneId: ID!
+  """The source scene's version as a decimal string."""
+  sceneVersion: ID!
+  choiceId: ID!
+  choiceLabel: String!
+  beat: String!
+  """The next scene, when the choice leads to one."""
+  destinationSceneId: ID
+}

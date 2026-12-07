@@ -110,7 +110,10 @@ UPDATE character_owner SET account_id = 42 WHERE character_id = '7' AND account_
 
 Recap Manager's character and choice IDs are positive GraphQL `Int` values. A character is looked up by the decimal string of that integer, so publish that same ID in RabbitMQ. Recap descriptions use `beat`, falling back to `choiceLabel`. Scene labels and consequences are empty strings, and story weight is zero, because the stored event has no corresponding fields. If a choice ID cannot be represented as a positive `Int` without changing its identity, or a choice has no description, the recap query returns `FAILED_PRECONDITION`. The original entry remains available through the JWT history query.
 
-[Recap Manager consumer contract](../recapManager/contracts/STORYPATH_GRAPHQL_CONTRACT.md)
+[Canonical StoryPathManager contract](../contracts/STORYPATH_MANAGER_GRAPHQL_CONTRACT.md)
+
+The service-local GraphQL SDL mirrors the canonical schema in
+`microservices/contracts/storypath-manager.graphqls`.
 
 ## Verify
 

@@ -60,7 +60,11 @@ class StoryPathQuery {
         try {
             if (choice.choiceId().matches("[1-9][0-9]{0,9}")) {
                 return new JourneyChoice(choice.sequence(), Integer.parseInt(choice.choiceId()),
-                        "", "", description, "", 0);
+                        RecapJourneyContract.UNAVAILABLE_SCENE_LABEL,
+                        RecapJourneyContract.UNAVAILABLE_SCENE_LABEL,
+                        description,
+                        RecapJourneyContract.UNAVAILABLE_CONSEQUENCE,
+                        RecapJourneyContract.UNAVAILABLE_STORY_WEIGHT);
             }
         } catch (NumberFormatException overflow) {
             // A stored identifier can exceed Recap Manager's GraphQL Int range.
