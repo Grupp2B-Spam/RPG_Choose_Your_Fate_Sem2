@@ -1,5 +1,9 @@
 # Microservices
 
+For limited-memory machines, see [staged Compose startup](../COMPOSE_STARTUP.md).
+The root `docker-compose.override.yml` adds startup stages and health checks to
+ordinary `docker compose up`, without changing service-owned includes.
+
 - [Recap Manager](recapManager/) generates recaps and optional narration.
 
 - [AccountManager](accountManager/README.md) handles Keycloak sign-in, browser sessions, and player profiles in its MySQL Account vault.

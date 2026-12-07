@@ -39,7 +39,7 @@ public class AiTools {
         var saved = characterPathService.load(characterId, format);
         var history = journeyHistoryClient.fetchAfter(characterId, saved.lastProcessedSequence());
         if (history.characterId() != characterId) throw new StoryPathException("StoryPath returned the wrong character");
-        characterAuthorizationService.acceptStoryPathOwnership(characterId, history.accountId());
+        characterAuthorizationService.acceptStoryPathOwnership(characterId, history.ownerSubject());
         characterAuthorizationService.requireAccessToCharacter(characterId);
         var additions = List.copyOf(history.choices());
         long sequence = saved.lastProcessedSequence();

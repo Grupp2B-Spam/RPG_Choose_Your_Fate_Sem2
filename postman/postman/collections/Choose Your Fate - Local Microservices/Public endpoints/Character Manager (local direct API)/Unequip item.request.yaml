@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/loadout/{{character_id}}/unequip"
+method: POST
+headers:
+  "Idempotency-Key": "{{$guid}}"
+body:
+  type: json
+  content: |-
+    1
+auth:
+  type: noauth
+order: 29000

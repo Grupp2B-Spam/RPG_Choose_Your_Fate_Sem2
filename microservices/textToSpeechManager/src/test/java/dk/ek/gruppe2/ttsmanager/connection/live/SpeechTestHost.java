@@ -23,6 +23,10 @@ public final class SpeechTestHost {
         // The helper has already verified HTTP readiness and the real RabbitMQ consumer.
         Path pending = output.resolveSibling(output.getFileName() + ".pending");
         Files.writeString(pending, "LIVE_TEST_TTS_GRAPHQL_URL=" + speech.url() + "/graphql"
+                + "\nKEYCLOAK_ISSUER_URI=" + speech.issuer()
+                + "\nKEYCLOAK_JWK_SET_URI=" + speech.jwks()
+                + "\nKEYCLOAK_AUDIENCE=test-api"
+                + "\nLIVE_TEST_ACCESS_TOKEN=" + speech.token()
                 + "\nLIVE_TEST_TTS_EXCHANGE=" + speech.exchange()
                 + "\nLIVE_TEST_TTS_QUEUE=" + speech.queue()
                 + "\nLIVE_TEST_EXPECTED_AUDIO=" + new String(LiveSpeechApplication.AUDIO, StandardCharsets.UTF_8)

@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{tts_url}}/graphql"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "query": "mutation Speech($text: String!, $waitMillis: Int!) { getOrCreateSpeech(text: $text, waitMillis: $waitMillis) { contentHash status audioUrl } }",
+      "variables": {
+        "text": "Welcome to Choose Your Fate.",
+        "waitMillis": 5000
+      }
+    }
+order: 2000

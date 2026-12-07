@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{account_url}}/auth/keycloak/logout"
+method: POST
+headers:
+  "{{csrf_header}}": "{{csrf_token}}"
+auth:
+  type: noauth
+order: 4000

@@ -20,7 +20,8 @@ services:
         condition: service_healthy
 
   account-vault:
-    mem_limit: 512m
+    # Retry the original cap after the unpooled datasource ran successfully at 448 MiB.
+    mem_limit: 384m
     command: --innodb-buffer-pool-size=64M
     image: mysql:9.5.0
     ports:

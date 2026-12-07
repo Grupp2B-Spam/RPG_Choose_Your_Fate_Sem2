@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/race-details"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "name": "Example race",
+      "startingChapterId": 1
+    }
+auth:
+  type: noauth
+order: 15000

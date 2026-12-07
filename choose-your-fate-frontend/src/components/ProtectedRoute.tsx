@@ -3,11 +3,11 @@ import { useAuth } from "../context/AuthContext";
 import type { JSX } from "react";
 
 export default function ProtectedRoute({ children }: { children: JSX.Element }) {
-  const { token, loading } = useAuth();
+  const { authenticated, loading } = useAuth();
 
   if (loading) return null;
 
-  if (!token) {
+  if (!authenticated) {
     return <Navigate to="/" />;
   }
 

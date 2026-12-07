@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{tts_url}}/health/live"
+method: GET
+auth:
+  type: noauth
+order: 3000

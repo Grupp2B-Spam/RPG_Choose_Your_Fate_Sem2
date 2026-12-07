@@ -1,0 +1,11 @@
+# Use this workspace to collaborate
+workspace:
+  id: 15f6bc37-c84b-40de-91b1-ef14c27cae81
+
+localResources:
+  collections:
+    - ../Choose Your Fate.postman_collection.json
+
+cloudResources:
+  collections:
+    ../postman/collections/Choose Your Fate - Local Microservices: b9622f09-7336-40fe-a83e-9c2a203da6dc

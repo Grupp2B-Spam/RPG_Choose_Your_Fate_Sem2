@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{character_url}}/choose-your-fate/characters/{{character_id}}"
+method: GET
+headers:
+  X-API-VERSION: "1"
+auth:
+  type: noauth
+order: 1000

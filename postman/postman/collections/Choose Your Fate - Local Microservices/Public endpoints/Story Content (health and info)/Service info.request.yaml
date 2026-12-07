@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{story_url}}/actuator/info"
+method: GET
+order: 36000

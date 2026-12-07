@@ -22,7 +22,7 @@ function sceneIdsMatch(left: string | number, right: string | number) {
 }
 
 export default function Game() {
-    const { token, loading: authLoading } = useAuth();
+    const { loading: authLoading } = useAuth();
     const [scene, setScene] = useState<Scene | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export default function Game() {
     const activeLookaheadRequest = useRef(0);
 
     async function loadLookahead(sceneId: number | string) {
-        const lookahead: SceneLookaheadResponse = await apiGet(`scene/${sceneId}/lookahead`, { token });
+        const lookahead: SceneLookaheadResponse = await apiGet(`scene/${sceneId}/lookahead`);
         lookaheadRef.current = lookahead;
         setScene(toDialogScene(lookahead.scene, lookahead.choices));
         return lookahead;
@@ -53,7 +53,7 @@ export default function Game() {
             try {
                 setLoading(true);
                 setError(null);
-                const character: Character = await apiGet(`characters/${characterId}`, { token });
+                const character: Character = await apiGet(`characters/${characterId}`);
                 await loadLookahead(character.sceneId);
             } catch (err) {
                 console.error(err);
@@ -64,13 +64,13 @@ export default function Game() {
         }
 
         loadCharacterScene();
-    }, [authLoading, token]);
+    }, [authLoading]);
 
     async function prefetchLookahead(sceneId: string | number) {
         const requestId = activeLookaheadRequest.current + 1;
         activeLookaheadRequest.current = requestId;
 
-        const lookahead: SceneLookaheadResponse = await apiGet(`scene/${sceneId}/lookahead`, { token });
+        const lookahead: SceneLookaheadResponse = await apiGet(`scene/${sceneId}/lookahead`);
 
         if (activeLookaheadRequest.current !== requestId) {
             return;
@@ -101,7 +101,7 @@ export default function Game() {
             }
 
             const [choiceResult, lookaheadResult] = await Promise.allSettled([
-                apiPut(`character-paths/${characterId}/chosen/${choiceId}`, undefined, { token }),
+                apiPut(`character-paths/${characterId}/chosen/${choiceId}`, undefined),
                 prefetchLookahead(destinationSceneId)
             ]);
 

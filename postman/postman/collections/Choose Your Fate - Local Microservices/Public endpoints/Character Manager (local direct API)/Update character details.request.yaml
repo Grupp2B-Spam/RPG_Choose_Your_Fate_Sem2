@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{character_url}}/api/character-details/{{character_id}}"
+method: PUT
+body:
+  type: json
+  content: |-
+    {
+      "intelligence": 1,
+      "charisma": 1,
+      "fashion": 1
+    }
+auth:
+  type: noauth
+order: 11000

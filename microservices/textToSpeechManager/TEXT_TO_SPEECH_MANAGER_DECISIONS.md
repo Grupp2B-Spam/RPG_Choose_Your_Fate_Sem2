@@ -407,3 +407,52 @@ headers. Error or partial GraphQL data fails closed, including HTTP 200 response
 URLs include `/graphql`; HTTPS is the default, with local/Compose HTTP settings.
 Connection tests and the CI application-to-application scenario now use GraphQL;
 paid providers remain test-only mocks. Both services must be deployed together.
+
+
+## 2026-12-04 Keycloak resource-server authentication
+
+Status: accepted; supersedes the shared internal credential/identity-header setup.
+Mirror StoryContentManager's Nimbus JWT validation: configured JWKS, issuer,
+expiry/not-before, audience and realm/client role conversion. AccountManager owns
+login/registration and the gateway forwards its access token. Recap forwards that
+verified token unchanged over GraphQL; TTS validates it independently. USER or ADMIN
+is required; Recap ownership still has no ADMIN bypass. Swagger/probes remain public.
+RabbitMQ messages and the separate HTTP event-delivery credential stay unchanged.
+
+The supplied settings stay in ignored root .env, with explicit Compose and IDE
+network addresses. No PEM keys, runtime mocks or shared-secret player fallback.
+Tests use ephemeral signing keys/public JWKS, never production keys or paid providers.
+
+Ownership now uses the verified Keycloak sub, matching the current system setup.
+StoryPath's consumer contract returns ownerSubject rather than an AccountManager ID.
+Recap migration V5 retires numeric ownership associations; fresh authorized StoryPath
+responses repopulate subjects. Existing narratives/checkpoints/outbox are preserved.
+No custom account-ID claim, numeric identity mapping or header fallback is needed.
+
+
+## 2026-12-04 Local memory-limit experiment
+
+At the user's request, trial a 448 MiB TTS metadata-vault limit between the
+384 MiB setting that failed and the 512 MiB setting confirmed to start successfully.
+Account and Character vaults use the same trial midpoint. Keep the 64 MiB InnoDB
+buffer pool and other service limits. Every Compose service, including optional
+monitoring, now has an explicit memory cap. These are maximums, not reservations;
+448 MiB still needs runtime verification and may require restoring 512 MiB.
+
+Follow-up: Account vault exited with code 137 at 448 MiB. Restore that vault
+to the previously working 512 MiB setting; Character and TTS vaults retain their
+448 MiB trial limits until their own runtime results justify a change.
+
+## 2026-12-07 Keep connection CI independent of local startup ordering
+
+The Scenes-owned Compose definition calls its database `mongo`; the root startup
+override still used the former `scenes-mongo` name and introduced an incomplete
+service. Correct only the override's reference, preserving Scenes' service and
+volume definitions. Compose validates the whole model before starting selected
+services, so the stale name also prevented Recap/TTS's four dependencies starting.
+
+Use explicit `-f docker-compose.yml` in the connection workflow's startup and cleanup
+commands. CI must use the service-owned stores and shared broker without inheriting
+the low-memory development startup chain. Validate base and staged configurations
+before container startup and trigger the workflow for override/Scenes Compose changes.
+Keep provider mocks and all live-test scenarios unchanged.
