@@ -120,7 +120,11 @@ server {
         return 404;
     }
 
-    location ~ ^/(api/accounts/(me|csrf)|oauth2/authorization/keycloak|login/oauth2/code/keycloak|auth/keycloak/logout)$ {
+    # /api/accounts/me/** carries the account's own endpoints, deletion included. The two
+    # /api/accounts/deletion/ paths take no session on purpose: a player who has asked for
+    # deletion is disabled in Keycloak and cannot sign in to change their mind, so the
+    # cancellation link and the receipt are reached with a one-time token instead.
+    location ~ ^/(api/accounts/(me(/.*)?|csrf|deletion/.*)|oauth2/authorization/keycloak|login/oauth2/code/keycloak|auth/keycloak/logout)$ {
         access_log off;
         proxy_set_header Host $http_host;
         proxy_set_header X-Gateway-Secret "";
