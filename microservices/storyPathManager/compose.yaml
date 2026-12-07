@@ -1,0 +1,50 @@
+# Included by the repository-root Compose file, which provides the shared broker.
+services:
+  storypath-manager:
+    build: .
+    mem_limit: 512m
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      STORYPATH_DB_URL: jdbc:mysql://storypath-db:3306/storypath
+      STORYPATH_DB_USER: storypath
+      STORYPATH_DB_PASSWORD: ${STORYPATH_DB_PASSWORD:-storypath-db-local}
+      STORYPATH_RABBIT_HOST: rabbitmq
+      STORYPATH_RABBIT_PORT: 5672
+      STORYPATH_RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
+      STORYPATH_RABBIT_PASSWORD: ${RABBITMQ_PASSWORD:-rabbitmq}
+      STORYPATH_CHOICE_QUEUE: ${STORYPATH_CHOICE_QUEUE:-storypathmanager.history}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:-local-internal-development-only}
+      STORYPATH_JWT_ISSUER: ${STORYPATH_JWT_ISSUER:-}
+      STORYPATH_JWT_AUDIENCE: ${STORYPATH_JWT_AUDIENCE:-storypathmanager}
+      STORYPATH_JWK_SET_URI: ${STORYPATH_JWK_SET_URI:-}
+    ports:
+      - "127.0.0.1:8091:8080"
+    depends_on:
+      storypath-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  storypath-db:
+    mem_limit: 384m
+    command: --innodb-buffer-pool-size=64M
+    image: mysql:9.5.0
+    environment:
+      MYSQL_DATABASE: storypath
+      MYSQL_USER: storypath
+      MYSQL_PASSWORD: ${STORYPATH_DB_PASSWORD:-storypath-db-local}
+      MYSQL_ROOT_PASSWORD: ${STORYPATH_DB_ROOT_PASSWORD:-storypath-root-local}
+    ports:
+      - "127.0.0.1:3311:3306"
+    volumes:
+      - storypath-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+
+volumes:
+  storypath-db:
