@@ -45,10 +45,11 @@ docker compose up --build -d rabbitmq mongo scene-indexer scene-manager
 python3 microservices/Scenes/scripts/seed_scenes.py
 ```
 
-Query the scenes (allow a moment for asynchronous indexing):
+To retrieve the character's current scene, [enable StoryPathManager's JWT query and bind the character to its owner](../storyPathManager/README.md#enable-the-jwt-history-query). Use the owner's access token and allow a moment for asynchronous indexing.
 
 ```bash
-curl -i http://localhost:8084/scenes/start
+curl -i 'http://localhost:8084/scenes/start?characterId=char-123' \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 curl -i http://localhost:8084/scenes/start/nextscenes
 ```
 
@@ -79,7 +80,8 @@ Reset demo data (destructive): `docker compose down -v`.
 
 ## HTTP shape
 
-- `GET /scenes/start` → scene with `id`, `version`, `title`, `text`, `choices`.
+- `GET /scenes/{id}?characterId=char-123` with a bearer access token returns the destination of the character's latest recorded choice. A character with no recorded choices can read the starting scene (`SCENE_MANAGER_STARTING_SCENE_ID`, default `start`). A terminal choice has no destination.
+- SceneManager reads the path up to three times, with 250 ms between reads when the destination does not match. If it still differs, the response is **403**. If a just-submitted choice takes longer to record, retry the scene GET. A missing or invalid token returns **401** and a failed StoryPathManager lookup returns **503**.
 - `GET /scenes/start/nextscenes` → `[{"id":"mill","title":"Old Mill"}, ...]`.
 - `POST /scenes/start/choices/left` with `{"characterId":"char-123"}` →
   `202 Accepted`, `{"eventId":"...","nextSceneId":"mill"}`.
@@ -147,11 +149,8 @@ is edited. CharacterManager can use `effects`, subject to its own validation and
 1. **Broker choice is an assumption.** The report says "Eventqueue" but does not specify
    RabbitMQ, topic names, exchange names, message schema or event versioning. Those are
    pragmatic additions in this sample, not requirements copied from the report.
-2. **Choice checks are only local.** A choice must exist in the requested scene. The report
-   explicitly leaves checking the player's current scene open pending coordination with
-   StoryPathManager. This demo does **not** verify position, prerequisites, inventory, or stats.
-3. **Security is absent.** The HTTP body accepts any `characterId`; production must authenticate
-   the player and authorize access to that character, ideally using AccountManager identity.
+2. **Choice submission checks are local.** A choice must exist in the requested scene.
+3. **Ownership on choice submission is pending.** The POST endpoint accepts the supplied `characterId`.
 4. **Downstream services are not implemented.** The two `demo.*` queues are stand-ins to
    visualize RabbitMQ fan-out. In production, StoryPathManager and CharacterManager should
    declare and consume their own durable queues and process `eventId` idempotently.

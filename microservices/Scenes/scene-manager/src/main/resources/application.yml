@@ -9,6 +9,9 @@ spring:
     host: ${RABBIT_HOST:localhost}
     username: ${RABBIT_USER:rabbitmq}
     password: ${RABBIT_PASS:rabbitmq}
+scene-manager:
+  story-path-url: ${STORYPATH_GRAPHQL_URL:http://localhost:8091/graphql}
+  starting-scene-id: ${SCENE_MANAGER_STARTING_SCENE_ID:start}
 logging:
   level:
     dk.chooseyourfate: INFO
