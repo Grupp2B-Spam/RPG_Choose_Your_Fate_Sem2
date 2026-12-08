@@ -241,7 +241,19 @@ spec:
           resources:
             requests:
               cpu: 200m
-              memory: 512Mi
+              # Measured at 823 MiB, idle and under load alike -- this server's
+              # memory is start-up cost, not work. A request of 512Mi made it
+              # the second most evictable thing in the namespace after the
+              # vaults: a container above its request is the first the kubelet
+              # reclaims from when the node runs short.
+              #
+              # The cheaper fix would be to spend less rather than reserve more.
+              # JAVA_OPTS_APPEND sets MaxRAMPercentage=70, so the heap ceiling
+              # follows the limit below: 70% of 1536Mi is 1075Mi, and the server
+              # takes what it is allowed. Lowering the limit would lower the
+              # ceiling with it. That is a change to make with a measurement in
+              # hand, not on the way past.
+              memory: 1024Mi
             limits:
               # Higher than the 768m the compose file gives it, because the
               # build step peaks well above what the running server needs.
