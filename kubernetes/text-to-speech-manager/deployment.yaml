@@ -145,9 +145,32 @@ spec:
             - name: TTS_QUEUE
               value: text-to-speech-manager.recap-generated
 
+            # Keycloak. The service validates no bearer token on the way in --
+            # see InternalSecurity below -- but it still needs these three,
+            # because KeycloakConfiguration declares the JwtDecoder as a @Bean
+            # and Spring builds every bean at startup whether or not an endpoint
+            # reaches it. The bean asserts on the issuer and the context fails:
+            #
+            #   IllegalArgumentException: KEYCLOAK_ISSUER_URI must be configured
+            #
+            # The service's own compose file marks all three ":?", so compose
+            # refuses to start without them too. This manifest was the only
+            # place that let it through.
+            #
+            # The issuer is localhost because it has to match the "iss" claim in
+            # the token the browser was issued, character for character. The JWK
+            # set is keycloak:8080 because that lookup happens from inside this
+            # pod, where localhost is the pod itself.
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate/protocol/openid-connect/certs
+            - name: KEYCLOAK_AUDIENCE
+              value: choose-your-fate-api
+
             # Replaces the RSA public key this pod mounted before the merge on
-            # 4 December. The service verifies no bearer token any more --
-            # JwtSecurityTest was deleted and InternalSecurity took its place.
+            # 4 December. Nothing here verifies a bearer token -- JwtSecurityTest
+            # was deleted and InternalSecurity took its place.
             # There are two ways in and both are shared secrets compared as
             # whole strings: an internal caller presents the gateway secret, an
             # event sender presents its own. A blank secret rejects every

@@ -17,9 +17,30 @@ this file — say so.
 | **Kubernetes enabled in Docker Desktop** | Settings → Kubernetes → *Enable Kubernetes*, provisioner **Kubeadm**. |
 | **kubectl** | Docker Desktop installs one; any recent version works. |
 | **PowerShell** | The scripts are `.ps1`. Windows PowerShell 5.1 is enough; nothing needs PowerShell 7. |
+| **Memory for the Docker Desktop VM** | The namespace requests 7.3 GiB before anything of the platform's is counted. Settings → Resources → Memory. |
+| **`core.longpaths` in git** | Two files in `postman/` sit deeper than Windows' 260-character path limit. Without it, cloning or pulling this repository fails. |
 
 Nothing else. No Maven, no JDK, no Helm — the scripts run Maven inside a
 container so the only tool you need on your machine is Docker.
+
+That memory figure is worth taking seriously, because the way it fails does
+not look like a memory problem. Requests are what the
+scheduler reads, and they total 7.3 GiB across this namespace; the limits add
+up to 20.6 GiB, but a limit is only a ceiling and the scheduler ignores it.
+Give the VM less than the requests and pods simply sit in `Pending` -- not
+`CrashLoopBackOff`, not an error in any log, just nothing happening. The host
+having plenty of RAM does not help: the VM gets what Docker Desktop allocates
+to it, which defaults to half the machine.
+
+One command says whether that is what you are looking at:
+
+```powershell
+kubectl get events -n choose-your-fate --sort-by=.lastTimestamp | Select-Object -Last 25
+```
+
+`Insufficient memory` is this. `ImagePullBackOff` is a missing GHCR credential.
+`Access denied` from a vault is an old data directory still holding the
+password from a previous setup.
 
 **If Kubernetes will not start in Docker Desktop**, the cause on this course has
 consistently been an out-of-date WSL:
@@ -30,6 +51,25 @@ wsl --update
 ```
 
 Then restart Docker Desktop and let Kubernetes come up again.
+
+**If `git pull` or `git clone` fails with `Filename too long`**, that is
+Windows' 260-character path limit, and it has nothing to do with the cluster:
+
+```powershell
+git config --global core.longpaths true
+```
+
+Worth knowing what it looks like, because the message does not suggest the
+fix and the symptom is misleading. Git names the first file it cannot write,
+then rolls the whole merge back -- so nothing arrives at all, not even
+directories that would have collided with nothing. `kubernetes/` is new to
+anybody pulling it for the first time and could not conflict with anything
+they have, and it still will not appear until this setting is on.
+
+The paths are under `postman/postman/collections/`, where a doubled directory
+name meets collection names like `Character Manager (local direct API)`.
+Shortening them would remove the need for the setting; until somebody does,
+it is a prerequisite rather than a workaround.
 
 [Lens](https://lenshq.io/) is a free GUI for browsing the cluster and is worth
 having, but nothing here depends on it — every step is a `kubectl` command.
@@ -878,18 +918,42 @@ is not one of the three is refused by name, with the file it came from.
 
 ### What is covered, and the two names that do not line up
 
-As of 7 December, eight of ten images resolve from GHCR at `:main`:
-storycontent-manager, recap-manager, account-manager, character-manager,
-scene-manager, scene-indexer, text-to-speech-manager and storypath-manager.
-Each is a package of its own under
-`ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/`, published by the shared
-workflow with a `<service>/v<version>` git tag beside it.
+As of 8 December, all ten images resolve from GHCR: storycontent-manager,
+recap-manager, account-manager, character-manager, scene-manager, scene-indexer,
+text-to-speech-manager, storypath-manager, keycloak and tts-audio-store. Each is
+a package of its own under `ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/`, so
+`-Images Registry` now has every image it asks for.
 
-`tts-audio-store` and `keycloak` are the two that are not. Both have workflows
-on `patrick/kubernetes-cluster` but nothing published until that branch merges,
-so `-Images Auto` builds those two locally and pulls the rest. Neither is a
-service of ours -- one is MinIO compiled from source, the other is Keycloak with
-a realm baked in -- which is why the group has not had to decide about them yet.
+Eight of them were published by the shared workflow, with a
+`<service>/v<version>` git tag beside each. The last two were not, and the
+difference matters the next time either has to go up. `keycloak` and
+`tts-audio-store` were pushed by hand on 8 December, under the tags the
+manifests already name -- `keycloak:26.8.2` and `tts-audio-store:0.1.0`. Their
+workflow runs had been failing at the very last step: every layer uploaded, and
+then the manifest push came back `denied`. That is what leaves a package holding
+nothing, which is how both looked on the packages page -- present, private,
+zero downloads, no version. A push from a personal access token carrying
+`write:packages` created the first version in each, and `read:packages` is not
+enough: the attempt before it came back `permission_denied: The token provided
+does not match expected scopes`.
+
+Whether their workflows can publish now is untested. `GITHUB_TOKEN` can push to
+a package that already exists and is linked to the repository, so a run may well
+work now that each holds a version -- but nobody has tried, so treat these two
+as the ones to check by hand after a change. Both trigger only on their own
+narrow path (`kubernetes/keycloak/Dockerfile`, and the MinIO tools directory
+under `microservices/textToSpeechManager/`), so most merges do not touch them at
+all, and a run that never starts looks exactly like one that failed.
+
+One thing to watch if a run does succeed: the hand-pushed tags are not the ones
+the workflow uses. It derives its version from `<service>/v<version>` git tags,
+and both services already have a `v1.0.0` tag left behind by a failed run, so
+the next successful run publishes `1.0.1` beside the `26.8.2` and `0.1.0` that
+are there now. The manifests would need repinning to match.
+
+Neither is a service of ours -- one is MinIO compiled from source, the other is
+Keycloak with its build-time configuration baked in -- which is why the group
+has not had to decide who owns their release cadence.
 
 The frontend has no image and no workflow at all; it is not deployed here.
 
@@ -914,18 +978,18 @@ surface as `ImagePullBackOff`:
    `<service>/v<version>`, starting at `1.0.0` and bumping the patch on every
    release that touches the service. They therefore drift apart, and the tempting
    assumption -- that they are all on the same number -- is wrong. As of
-   7 December:
+   8 December:
 
    | Image | Version |
    |---|---|
-   | `recap-manager` | 1.0.6 |
-   | `account-manager` | 1.0.4 |
+   | `recap-manager` | 1.0.7 |
+   | `account-manager` | 1.0.5 |
+   | `character-manager` | 1.0.4 |
    | `tts-manager` | 1.0.4 |
    | `storycontent-manager` | 1.0.3 |
-   | `character-manager` | 1.0.3 |
+   | `storypath-manager` | 1.0.2 |
    | `scene-manager` | 1.0.1 |
    | `scene-indexer` | 1.0.1 |
-   | `storypath-manager` | 1.0.1 |
 
    `1.0.3` does not exist for `scene-manager`, `scene-indexer` or
    `storypath-manager`, so pinning one number across the board would be

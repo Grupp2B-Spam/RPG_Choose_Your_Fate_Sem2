@@ -723,6 +723,14 @@ if (-not (Test-Path -LiteralPath $gatewaySource)) {
     $upstreams = @{
         'account-manager:8092'      = "account-manager.$Namespace.svc.cluster.local:80"
         'storycontent-manager:8081' = "storycontent-manager.$Namespace.svc.cluster.local:80"
+        # Three routes the gateway grew after this table was first written:
+        # /choose-your-fate/ai/ask, the character and loadout paths, and
+        # /scenes/. Each addresses the port that service listens on under
+        # Compose; in the cluster all three answer on 80, because the Service
+        # is what is being addressed and not the container.
+        'recap-manager:8090'        = "recap-manager.$Namespace.svc.cluster.local:80"
+        'character-manager:8010'    = "character-manager.$Namespace.svc.cluster.local:80"
+        'scene-manager:8080'        = "scene-manager.$Namespace.svc.cluster.local:80"
         # No Service by this name yet: the frontend is not deployed. Left in
         # the table so the check below passes, and left pointing at a name that
         # does not resolve on purpose -- that route answers 502 rather than
