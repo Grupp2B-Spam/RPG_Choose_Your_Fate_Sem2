@@ -23,8 +23,9 @@ import org.springframework.stereotype.Controller;
  * <p>Synchronous and idempotent. The response is the confirmation — there is no second
  * message back, and a step that did not answer did not happen.
  *
- * <p>{@code SAGA} is a realm role held only by AccountManager's service account. The
- * player tokens that reach the queries carry USER or ADMIN and cannot reach these.
+ * <p>{@code ACCOUNT_DELETION} is a realm role held only by AccountManager's service
+ * account. The player tokens that reach the queries carry USER or ADMIN and cannot
+ * reach these.
  */
 @Controller
 class DeletionMutation {
@@ -35,7 +36,7 @@ class DeletionMutation {
     }
 
     @MutationMapping
-    @PreAuthorize("hasRole('SAGA')")
+    @PreAuthorize("hasRole('ACCOUNT_DELETION')")
     DeletionResult markForDeletion(@Argument DeletionCommand input) {
         var command = input.validated();
         int affected = deletion.mark(command.sagaId(), command.characterIds());
@@ -43,14 +44,14 @@ class DeletionMutation {
     }
 
     @MutationMapping
-    @PreAuthorize("hasRole('SAGA')")
+    @PreAuthorize("hasRole('ACCOUNT_DELETION')")
     DeletionResult unmarkForDeletion(@Argument DeletionCommand input) {
         var command = input.validated();
         return new DeletionResult(command.sagaId(), deletion.unmark(command.sagaId()), List.of());
     }
 
     @MutationMapping
-    @PreAuthorize("hasRole('SAGA')")
+    @PreAuthorize("hasRole('ACCOUNT_DELETION')")
     DeletionResult purgeDeleted(@Argument DeletionCommand input) {
         var command = input.validated();
         return new DeletionResult(command.sagaId(), deletion.purge(command.sagaId()), List.of());

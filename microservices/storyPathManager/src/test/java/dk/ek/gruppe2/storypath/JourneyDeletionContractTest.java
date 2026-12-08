@@ -246,7 +246,7 @@ class JourneyDeletionContractTest {
     @Test
     void theSagaAccountCannotReadAnybodysHistory() throws Exception {
         assertThat(errorsOf(query(sagaToken(), CHARACTER)))
-                .as("SAGA opens the mutations, not the queries")
+                .as("ACCOUNT_DELETION opens the mutations, not the queries")
                 .isNotEmpty();
     }
 
@@ -305,7 +305,7 @@ class JourneyDeletionContractTest {
     }
 
     private String sagaToken() throws Exception {
-        return token("service-account-account-manager", "SAGA");
+        return token("service-account-account-manager", "ACCOUNT_DELETION");
     }
 
     private static String token(String subject, String role) throws Exception {

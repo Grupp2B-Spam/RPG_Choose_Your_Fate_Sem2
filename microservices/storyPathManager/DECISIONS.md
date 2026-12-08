@@ -85,8 +85,8 @@ Purging deletes the choices first, then `character_owner`, then the counter row:
 `character_owner` maps a character to a Keycloak subject, which is personal data
 whether or not anything currently writes it.
 
-`SAGA` is a realm role held only by AccountManager's service account. GraphQL is
-one endpoint, so the mutations cannot be separated from the queries by path;
+`ACCOUNT_DELETION` is a realm role held only by AccountManager's service account.
+GraphQL is one endpoint, so the mutations cannot be separated from the queries by path;
 `@PreAuthorize` on each operation decides which half of the schema a caller may
 use, and the queries are now explicitly limited to USER and ADMIN.
 

@@ -44,9 +44,9 @@ class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 // GraphQL is one endpoint, so the deletion mutations cannot be told apart
-                // from the queries by path. SAGA gets in here and @PreAuthorize on each
-                // operation decides which half of the schema the caller may use.
-                .authorizeHttpRequests(requests -> requests.anyRequest().hasAnyRole("USER", "ADMIN", "SAGA"))
+                // from the queries by path. ACCOUNT_DELETION gets in here and @PreAuthorize
+                // on each operation decides which half of the schema the caller may use.
+                .authorizeHttpRequests(requests -> requests.anyRequest().hasAnyRole("USER", "ADMIN", "ACCOUNT_DELETION"))
                 .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
                 .build();
     }
