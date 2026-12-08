@@ -84,8 +84,14 @@ spec:
           # --import-realm only imports into an empty database, and KC_DB is
           # dev-file, so that database is a file on the "data" volume below.
           # It survives a restart by design. A changed realm therefore changes
-          # nothing on its own: re-render the ConfigMap, delete the PVC
-          # keycloak-data, and let the pod start on an empty volume.
+          # nothing on its own: re-render the ConfigMap and let the pod start
+          # on an empty volume.
+          #
+          # Emptying it is not "delete the PVC". This cluster's PVs are
+          # Retain with a claimRef, so deleting the PVC leaves the PV
+          # Released -- no new PVC will bind to it -- and leaves the bytes on
+          # the host path. Scale the Deployment to 0, empty the directory,
+          # scale back up. A full teardown sidesteps the whole problem.
           #
           # Half of that is the confusing failure. Everything comes up
           # healthy, the realm is quietly the old one, and the first request
