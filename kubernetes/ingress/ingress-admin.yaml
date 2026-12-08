@@ -1,0 +1,76 @@
+# The authoring route group.
+#
+# Same controller, same host, same certificate as ingress-public.yaml -- one
+# front door. It is a separate object only because ingress-nginx applies these
+# annotations per Ingress, so a tighter limit on /admin needs its own.
+#
+# The limit is a tenth of the player limit because an author request changes
+# content every player is then served. It is not authentication: a rate limit
+# slows a caller down, it does not ask who they are.
+#
+# This backend used to be storycontent-manager directly, and the comment here
+# said every request through it would get 401 until either the nginx BFF was
+# deployed and this pointed at it, or the controller was given an auth-url
+# annotation -- and that the BFF was the better bet. It was. The annotation
+# route needs a configuration-snippet to copy X-Access-Token into an
+# Authorization header, and the admission webhook refuses snippet annotations
+# outright. Adding a second header to AccountManager's reply does not help
+# either: /api/accounts/gateway-session requires X-Gateway-Secret, and the
+# controller cannot put a header on an auth-url subrequest without auth-snippet,
+# which is refused by the same webhook.
+#
+# So the request now goes to the BFF, which exchanges the session cookie for a
+# token and passes it on as a bearer credential. StoryContentManager still
+# validates it in full -- signature, issuer, audience and role -- so this hop
+# grants nothing on its own.
+#
+# This has a consequence worth stating plainly, because it is a real loss and
+# not a detail. The BFF answers with "proxy_pass_request_headers off" and then
+# puts back only the headers the service needs, which is what makes a smuggled
+# Authorization header impossible rather than merely unlikely. A client that
+# presents its own bearer token to http://localhost/admin now has it discarded
+# and gets 401, because the BFF asks for a session instead and there is none.
+# Through this route, a browser session is the only way in.
+#
+# That matches how the system was designed -- under compose the BFF is the only
+# front door and nothing external holds a token. It does mean an API client
+# wanting to use a token has to go to the service directly; the NodePort on
+# 30081 is there for that, and verify.ps1 uses it to check the service's own
+# authorization separately from this route.
+#
+# One rough edge: the BFF matches "location /admin/", with the trailing slash,
+# so a request to exactly /admin falls through to its frontend route and
+# answers 502. Every real path is /admin/something, so this has not come up.
+#
+# The prefix is /admin, not /admin/v1. The service answers at /admin/v1/... on
+# main and at /admin/... on the branch that moves the version into a header; a
+# /admin prefix routes both, so that migration needs no edit here.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: choose-your-fate-admin
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/part-of: choose-your-fate
+    choose-your-fate/route-group: admin
+  annotations:
+    nginx.ingress.kubernetes.io/limit-rps: "5"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - localhost
+      secretName: choose-your-fate-tls
+  rules:
+    - host: localhost
+      http:
+        paths:
+          - path: /admin
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  name: http

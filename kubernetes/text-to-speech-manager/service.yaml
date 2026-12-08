@@ -1,0 +1,31 @@
+# One port, three protocols: gRPC for RecapManager, the HTTP event sink, and the
+# probes. Armeria multiplexes them, so there is nothing to split here.
+#
+# ClusterIP with no ingress route, and that is a decision rather than an
+# omission. SERVERLESS_GUIDE.md asks that /events/recap and the probes stay
+# internal, and the gRPC caller is RecapManager inside the cluster. Publishing
+# this through the public route group would expose the event sink to anyone who
+# can reach the gateway, and the only thing standing in the way would be the
+# delivery-token check.
+#
+# There is no NodePort either, unlike the HTTP services. A NodePort is a
+# debugging door you can open with curl; this port speaks gRPC, so the door
+# would need grpcurl to be useful. "kubectl port-forward" does the same job
+# without leaving a permanent opening in the manifest.
+apiVersion: v1
+kind: Service
+metadata:
+  name: text-to-speech-manager
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: text-to-speech-manager
+    app.kubernetes.io/component: service
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: text-to-speech-manager
+  ports:
+    - name: http
+      port: 9093
+      targetPort: http

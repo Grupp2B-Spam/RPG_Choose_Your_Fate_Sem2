@@ -1,0 +1,118 @@
+# Alloy, collecting pod logs for Loki.
+#
+# A DaemonSet because log files live on the node: one Alloy per node reads
+# that node's own files. On this one-node cluster that means exactly one pod,
+# but it is the shape that still works when there is more than one node.
+#
+# This replaces nothing in monitoring/monitoring-compose.yml. That Alloy
+# collects docker compose containers and cannot see pods at all -- Kubernetes
+# containers run with NetworkMode=container:<sandbox> and so have no network
+# of their own, and Docker service discovery produces one target per network.
+# Zero networks, zero targets. The two Alloys push to the same Loki and tell
+# their lines apart with the source label.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: alloy
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/component: logs
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alloy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alloy
+        app.kubernetes.io/component: logs
+        app.kubernetes.io/part-of: choose-your-fate
+      annotations:
+        # Same trick as Prometheus: bump this when config.alloy changes, or
+        # the ConfigMap updates underneath a pod that goes on using the old
+        # pipeline.
+        choose-your-fate/config-hash: "v2"
+    spec:
+      serviceAccountName: alloy
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.22.0
+          args:
+            - run
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --storage.path=/var/lib/alloy/data
+            - /etc/alloy/config.alloy
+          env:
+            # Lets the config filter the pod list down to this node.
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          ports:
+            - name: http
+              containerPort: 12345
+          securityContext:
+            # The pod log files belong to root and are not world readable.
+            # Alloy's image otherwise runs as uid 473, which cannot open them.
+            # Read only mounts below keep this from being a way to change
+            # anything on the node.
+            runAsUser: 0
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/alloy/data
+            - name: pod-logs
+              mountPath: /var/log/pods
+              readOnly: true
+            # The files under /var/log/pods are symlinks into dockerd's own
+            # log directory. Without this mount they resolve to nothing and
+            # Alloy finds every file empty -- which looks exactly like a
+            # cluster where nothing logs.
+            - name: docker-containers
+              mountPath: /var/lib/docker/containers
+              readOnly: true
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: config
+          configMap:
+            name: alloy-config
+        # Where Alloy remembers how far it has read, on the node rather than
+        # in the pod. Measured: with an emptyDir a restarted Alloy starts over
+        # from the top of every file, and Loki rejects the replay with
+        # "entry too far behind" because those lines are older than its
+        # out-of-order window. The result is a burst of dropped-data errors on
+        # every rollout. A hostPath survives the restart, so Alloy resumes
+        # where it stopped.
+        - name: data
+          hostPath:
+            path: /var/lib/alloy/data
+            type: DirectoryOrCreate
+        - name: pod-logs
+          hostPath:
+            path: /var/log/pods
+            type: Directory
+        - name: docker-containers
+          hostPath:
+            path: /var/lib/docker/containers
+            type: Directory

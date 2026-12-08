@@ -1,0 +1,23 @@
+# Debugging only -- see storycontent-manager/nodeport.yaml for the reasoning.
+#
+# Worth having here in particular: every GraphQL query this service answers
+# needs a credential, so "is it the service or is it my token" is a question
+# that comes up early, and asking it directly from the host separates the two.
+apiVersion: v1
+kind: Service
+metadata:
+  name: storypath-manager-nodeport
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: storypath-manager
+    app.kubernetes.io/part-of: choose-your-fate
+    choose-your-fate/purpose: debug
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: storypath-manager
+  ports:
+    - name: http
+      port: 9091
+      targetPort: http
+      nodePort: 30091

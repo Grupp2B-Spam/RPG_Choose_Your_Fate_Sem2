@@ -1,0 +1,64 @@
+# Prometheus is here to feed the autoscaler, not to be a monitoring system.
+# That is why the scrape interval is 10 seconds and the retention is two hours:
+# an autoscaler only ever asks about the last minute, and anything older is
+# weight. A monitoring Prometheus would want the opposite of both.
+#
+# Discovery is by annotation, not by a hardcoded list. Anything that carries
+# prometheus.io/scrape on its Service is picked up, so adding a new target is a
+# change to that service's own manifest and not to this file.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: choose-your-fate
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 10s
+      evaluation_interval: 10s
+
+    scrape_configs:
+      - job_name: annotated-service-endpoints
+        kubernetes_sd_configs:
+          - role: endpoints
+        relabel_configs:
+          # Keep only endpoints whose Service asked to be scraped.
+          - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+
+          # Honour prometheus.io/path when it is set.
+          - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+
+          # Replace the port with prometheus.io/port. Without this, a Service
+          # with several ports produces one target per port, and all but one of
+          # them fail.
+          - source_labels: [__address__, __meta_kubernetes_service_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+
+          # Both of these are prefixed with scrape_ on purpose, and it is not
+          # cosmetic. When a target label and a metric's own label share a name,
+          # Prometheus keeps the target's and renames the metric's to
+          # exported_<name>.
+          #
+          # nginx_ingress_controller_requests carries namespace and service
+          # labels meaning the backend it routed to -- which is exactly what the
+          # autoscaler queries on. Calling these "namespace" and "service" would
+          # overwrite them with the gateway's own location, ingress-nginx, and
+          # the autoscaler's query would silently match nothing.
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: scrape_namespace
+
+          - source_labels: [__meta_kubernetes_service_name]
+            action: replace
+            target_label: scrape_target

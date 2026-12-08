@@ -1,0 +1,29 @@
+# Two names for the same pod, and the difference matters.
+#
+# A service validating a token does two separate things with two separate
+# addresses: it compares the token's "iss" claim against a string, and it
+# fetches the signing keys over the network. The string is whatever Keycloak
+# minted into the token, which follows KC_HOSTNAME and so is the address a
+# browser uses. The fetch happens from inside the cluster, where that address
+# does not resolve.
+#
+# This Service is the second of those -- the in-cluster address, used for the
+# JWKS fetch and for AccountManager's back-channel calls. The first is the
+# ingress route in ingress/ingress-auth.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: identity-provider
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: keycloak
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

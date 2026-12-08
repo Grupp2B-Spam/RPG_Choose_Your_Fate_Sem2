@@ -1,0 +1,48 @@
+# Keycloak's own storage.
+#
+# This runs in development mode, which keeps the realm, users and sessions in
+# an embedded H2 database under /opt/keycloak/data. That is not how Keycloak
+# would be run anywhere real -- production mode wants its own PostgreSQL -- and
+# the README says so rather than pretending otherwise. For a single-node laptop
+# cluster whose job is to demonstrate the flow, the embedded store is the right
+# trade: one pod instead of two, and nothing about the token exchange differs.
+#
+# Retain, like the other volumes. The seeded users and any role granted by hand
+# live here, and losing them means re-importing and re-granting.
+#
+# Worth knowing before editing the realm: **the import runs only against an
+# empty data directory.** Keycloak checks whether the realm already exists and
+# skips the file if it does. A change to choose-your-fate-realm.json therefore
+# does nothing until this volume is emptied -- see the README.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: keycloak-data
+  labels:
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: choose-your-fate-local
+  claimRef:
+    namespace: choose-your-fate
+    name: keycloak-data
+  hostPath:
+    path: /var/lib/choose-your-fate/keycloak
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: keycloak-data
+  namespace: choose-your-fate
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: choose-your-fate-local
+  resources:
+    requests:
+      storage: 1Gi

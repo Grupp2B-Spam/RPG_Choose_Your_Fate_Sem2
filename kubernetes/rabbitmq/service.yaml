@@ -1,0 +1,44 @@
+# The in-cluster address every publisher and consumer uses. The name is what makes
+# "rabbitmq.choose-your-fate.svc.cluster.local" resolve, and pods in this namespace
+# can use the short form, so a service needs only RABBITMQ_HOST=rabbitmq.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: rabbitmq
+    app.kubernetes.io/part-of: choose-your-fate
+  annotations:
+    # The Prometheus in kubernetes/prometheus/ discovers targets by these, so
+    # adding a scrape target does not mean editing its config.
+    #
+    # A Prometheus Operator install would want a ServiceMonitor instead, which
+    # needs a CRD this cluster does not have.
+    #
+    # /metrics/per-object rather than /metrics, which is the difference between
+    # "10 queues hold 0 messages" and knowing which queue holds them. The plain
+    # endpoint aggregates across every queue and drops the queue label, so a
+    # per-queue depth graph is impossible from it. Costs roughly six times the
+    # series -- 4354 lines a scrape against 700 -- which on ten queues and two
+    # hours of retention is not worth optimising.
+    #
+    # KEDA does not read this. Its rabbitmq trigger queries the management API
+    # directly, which is why per-queue scaling worked before this was here.
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "15692"
+    prometheus.io/path: /metrics/per-object
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: amqp
+    - name: management
+      port: 15672
+      targetPort: management
+    - name: metrics
+      port: 15692
+      targetPort: metrics

@@ -1,0 +1,50 @@
+# The identity route group.
+#
+# Same controller, same host, same certificate as the other two -- one gateway
+# with route groups, which is the claim the design makes. It is a separate
+# object for the same reason ingress-admin.yaml is: ingress-nginx applies these
+# annotations per Ingress, and this group needs different ones.
+#
+# No rate limit here, and that is deliberate rather than an oversight. A limit
+# on the login route is a denial-of-service against your own users the moment a
+# class of them signs in at once, and the thing worth rate-limiting -- failed
+# password attempts -- is Keycloak's own brute-force detection, not nginx's
+# counter.
+#
+# The buffer sizes are not decoration. Keycloak's discovery document and its
+# JWKS response are both larger than ingress-nginx's default proxy buffer, and
+# overflowing it fails as "upstream sent too big header while reading response
+# header from upstream" -- which reads like anything but a token problem.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: choose-your-fate-auth
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/part-of: choose-your-fate
+    choose-your-fate/route-group: auth
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+    nginx.ingress.kubernetes.io/proxy-buffers-number: "8"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - localhost
+      secretName: choose-your-fate-tls
+  rules:
+    - host: localhost
+      http:
+        paths:
+          # Keycloak is configured with KC_HTTP_RELATIVE_PATH=/auth, so it
+          # expects to be addressed under this prefix and no rewrite is needed.
+          # Rewriting here instead would break the discovery document, which
+          # hands out absolute URLs built from the same prefix.
+          - path: /auth
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  name: http

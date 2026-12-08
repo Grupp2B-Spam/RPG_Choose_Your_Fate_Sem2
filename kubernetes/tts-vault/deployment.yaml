@@ -1,0 +1,88 @@
+# The metadata database TextToSpeechManager owns.
+#
+# Unlike the other three vaults there is no init-script ConfigMap. This service
+# creates its own table at startup -- spring.sql.init.mode=always against
+# classpath:schema.sql -- so MySQL only has to supply an empty database and a
+# user that may write to it. MYSQL_DATABASE is therefore set here, where the
+# others leave it unset and let their schema file create it.
+#
+# The application connects as tts_local rather than root. That is the service's
+# own choice (compose.yaml does the same), and it is worth keeping: an
+# application that cannot DROP DATABASE is one fewer way to lose the vault.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tts-vault
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: tts-vault
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  strategy:
+    # ReadWriteOnce storage: the old pod must release the data directory first.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tts-vault
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tts-vault
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: mysql
+          image: mysql:9.5.0
+          ports:
+            - name: mysql
+              containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: tts_metadata
+            - name: MYSQL_USER
+              value: tts_local
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tts-vault-credentials
+                  key: app-password
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tts-vault-credentials
+                  key: root-password
+          startupProbe:
+            exec:
+              command: ["sh", "-c", 'mysqladmin ping -h 127.0.0.1 -u root -p"$MYSQL_ROOT_PASSWORD"']
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", 'mysqladmin ping -h 127.0.0.1 -u root -p"$MYSQL_ROOT_PASSWORD"']
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", 'mysql -h 127.0.0.1 -u root -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1" > /dev/null']
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: tts-vault-data
