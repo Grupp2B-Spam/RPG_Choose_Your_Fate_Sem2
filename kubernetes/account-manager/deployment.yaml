@@ -47,7 +47,7 @@ spec:
             limits: { memory: 32Mi }
       containers:
         - name: account-manager
-          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/account-manager:1.0.4
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/account-manager:1.0.5
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

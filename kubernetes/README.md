@@ -914,18 +914,18 @@ surface as `ImagePullBackOff`:
    `<service>/v<version>`, starting at `1.0.0` and bumping the patch on every
    release that touches the service. They therefore drift apart, and the tempting
    assumption -- that they are all on the same number -- is wrong. As of
-   7 December:
+   8 December:
 
    | Image | Version |
    |---|---|
-   | `recap-manager` | 1.0.6 |
-   | `account-manager` | 1.0.4 |
+   | `recap-manager` | 1.0.7 |
+   | `account-manager` | 1.0.5 |
+   | `character-manager` | 1.0.4 |
    | `tts-manager` | 1.0.4 |
    | `storycontent-manager` | 1.0.3 |
-   | `character-manager` | 1.0.3 |
+   | `storypath-manager` | 1.0.2 |
    | `scene-manager` | 1.0.1 |
    | `scene-indexer` | 1.0.1 |
-   | `storypath-manager` | 1.0.1 |
 
    `1.0.3` does not exist for `scene-manager`, `scene-indexer` or
    `storypath-manager`, so pinning one number across the board would be
