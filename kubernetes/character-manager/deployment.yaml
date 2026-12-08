@@ -47,6 +47,8 @@ spec:
             - name: http
               containerPort: 8010
           env:
+            - name: SPRING_FLYWAY_LOCATIONS
+              value: classpath:db/migration,classpath:dev/migration
             # The database name contains a hyphen, which is why it is quoted in
             # the schema file. It is fine in a JDBC URL.
             - name: MYSQL_URI

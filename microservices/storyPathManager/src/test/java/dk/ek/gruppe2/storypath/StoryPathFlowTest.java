@@ -80,6 +80,9 @@ class StoryPathFlowTest {
     private static HttpServer jwks;
 
     @Autowired JdbcClient db;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean CharacterOwnership ownership;
+    @org.junit.jupiter.api.BeforeEach
+    void configureOwnership() { CharacterOwnershipFixture.configure(ownership, db); }
     @Autowired RabbitTemplate rabbit;
     @Autowired ObjectMapper json;
     @Autowired ChoiceHistory choiceHistory;

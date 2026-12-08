@@ -26,6 +26,7 @@ spring:
           max-interval: 4s
 
 storypath:
+  character-manager-url: ${STORYPATH_CHARACTER_MANAGER_URL:http://localhost:8010}
   rabbit:
     queue: ${STORYPATH_CHOICE_QUEUE:storypathmanager.history}
   security:
