@@ -482,9 +482,9 @@ Keycloak identity by a trusted operator; existing migrations are preserved.
 
 Recap takes part in the account deletion orchestrated by AccountManager. Three
 synchronous internal endpoints under `/internal/deletion`, reachable only with the
-`SAGA` realm role: `mark` takes a semantic lock on this service's rows, `unmark`
-releases exactly what one saga took, and `purge` hard-deletes them once the grace
-period has run out. The response is the confirmation; there is no second message
+`ACCOUNT_DELETION` realm role: `mark` takes a semantic lock on this service's rows,
+`unmark` releases exactly what one saga took, and `purge` hard-deletes them once the
+grace period has run out. The response is the confirmation; there is no second message
 back and nothing to correlate.
 
 Both keys are used. `character_ownership.owner_subject` is nullable and is

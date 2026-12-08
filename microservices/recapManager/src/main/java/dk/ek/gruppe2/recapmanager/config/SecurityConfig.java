@@ -21,9 +21,10 @@ public class SecurityConfig {
                     authorize.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll();
                     // Exam documentation is public in every profile; API requests still require authentication.
                     authorize.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll();
-                    // The account deletion saga's three steps. SAGA is a realm role held
-                    // only by AccountManager's service account; no player token carries it.
-                    authorize.requestMatchers("/internal/deletion/**").hasRole("SAGA");
+                    // The account deletion saga's three steps. ACCOUNT_DELETION is a realm
+                    // role held only by AccountManager's service account; no player token
+                    // carries it.
+                    authorize.requestMatchers("/internal/deletion/**").hasRole("ACCOUNT_DELETION");
                     authorize.anyRequest().hasAnyRole("USER", "ADMIN");
                 })
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter))).build();
