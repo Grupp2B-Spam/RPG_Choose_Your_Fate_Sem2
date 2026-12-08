@@ -9,6 +9,7 @@ import org.springframework.graphql.data.method.annotation.GraphQlExceptionHandle
 import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.graphql.execution.ErrorType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -23,6 +24,8 @@ class StoryPathQuery {
     }
 
     @QueryMapping
+    // A player reads history; the deletion saga's service account does not.
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     ChoiceHistory.StoryPathPage storyPath(@AuthenticationPrincipal Jwt caller, @Argument String characterId,
                                         @Argument String afterSequence, @Argument String snapshotSequence,
                                         @Argument int limit) {
@@ -37,6 +40,8 @@ class StoryPathQuery {
     }
 
     @QueryMapping
+    // A player reads history; the deletion saga's service account does not.
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     JourneyPage getChoicesAfter(@AuthenticationPrincipal Jwt caller,
                                 @Argument int characterId, @Argument long afterSequence,
                                 @Argument int pageSize, @Argument long snapshotSequence) {

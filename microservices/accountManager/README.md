@@ -92,10 +92,76 @@ WHERE oidc_issuer = CAST(@issuer AS BINARY)
 -- COMMIT after verifying the result, or ROLLBACK.
 ```
 
+## Deleting an account
+
+AccountManager orchestrates account deletion across CharacterManager, StoryPathManager
+and RecapManager. It runs in two phases with a grace period between them, and the two
+phases are not the same kind of thing.
+
+**Phase 1 runs inside the request and every step can be undone.** The Keycloak user is
+disabled, then each participant is asked to flag its rows `PENDING_DELETION`. That flag is
+a lock, not a soft delete: a flagged row belongs to an unfinished saga, and normal reads
+must behave as though it were gone. If any participant refuses or times out, the
+orchestrator unflags whatever it had already flagged, re-enables the Keycloak user and
+answers `502`. Nothing is deleted, and the account is exactly as it was.
+
+**Phase 2 runs after the grace period and undoes nothing.** Each participant hard-deletes
+what it flagged, then AccountManager removes its own profile row and the Keycloak user. A
+failure is retried on the next sweep; after `ACCOUNT_DELETION_MAX_PURGE_ATTEMPTS` it stops
+and logs at ERROR, because a half-deleted account is the one outcome nobody should first
+hear about from the person it happened to.
+
+A scheduled sweep also rolls back sagas that stopped moving mid phase 1. Phase 1 runs
+inside an HTTP request, so a restart partway through would otherwise leave participants
+flagged with nobody left to unflag them, and nothing about that state draws attention to
+itself.
+
+| Method | Path | Who may call it |
+|---|---|---|
+| `POST` | `/api/accounts/me/deletion` | the signed-in account holder |
+| `POST` | `/api/accounts/me/characters/{id}/deletion` | the signed-in account holder |
+| `GET` | `/api/accounts/me/deletion` | the signed-in account holder |
+| `POST` | `/api/accounts/deletion/cancel` | anyone holding the one-time token |
+| `GET` | `/api/accounts/deletion/{sagaId}/receipt` | anyone presenting `X-Gateway-Secret` |
+
+### Cancelling
+
+The request answers with a one-time cancellation token, shown once and never retrievable.
+It exists because phase 1 disables the Keycloak user: the one person entitled to call the
+deletion off is the one person who can no longer sign in to do it. The cancel endpoint
+therefore accepts the token without a session, and only the token's SHA-256 is stored.
+
+Cancelling runs every compensation with nothing having failed, which is the only way to
+watch the rollback path work rather than read about it.
+
+```bash
+curl -X POST http://localhost:8092/api/accounts/deletion/cancel   -H 'Content-Type: application/json'   -d '{"sagaId":"<saga>","token":"<token>"}'
+```
+
+### The receipt
+
+After the data is gone, AccountManager keeps a row saying that account *X* was deleted on
+date *Y* by saga *Z*, with which participants confirmed. It carries no personal data — the
+account id is a surrogate that now points at nothing. A deletion has to be provable, and a
+deleted row proves nothing.
+
+### Deleting one character
+
+The same machinery at a smaller granularity, and it closes a real gap rather than showing
+the pattern twice: CharacterManager's own delete publishes nothing, while StoryPathManager
+and RecapManager both key data on the character id, so deleting a character directly
+orphans its path and its recaps permanently. A character-scoped saga leaves the Keycloak
+user alone.
+
 ## Configuration
 
 - `ACCOUNT_WEB_ORIGIN` is the browser origin, without a trailing slash. It defaults to `http://localhost:5173` and must match the Keycloak client URLs.
 - Use `OIDC_ISSUER_URI` for the browser-facing Keycloak realm URL and `OIDC_BACKCHANNEL_ISSUER_URI` if AccountManager reaches that realm through a different address. Inside Compose, AccountManager connects to `http://keycloak:8080` for token exchange and public keys.
 - For a custom database, configure `ACCOUNT_DB_URL`, `ACCOUNT_DB_USERNAME`, and `ACCOUNT_DB_PASSWORD`. Inside Compose, AccountManager connects to `account-vault:3306`. The default local database is `jdbc:mysql://127.0.0.1:3310/account_vault`.
 - Database connections use an unpooled `DriverManagerDataSource`, matching RecapManager. Connections open on demand and close after use; Spring still manages connections for repository transactions. This removes the idle Hikari pool while evaluating local memory usage. See [the decision log](ACCOUNT_MANAGER_DECISIONS.md).
+- The deletion grace period is `ACCOUNT_DELETION_GRACE_PERIOD`, an ISO-8601 duration defaulting to `P30D`. Set `PT30S` to demonstrate the second phase; thirty days is the number the feature is for, and a hard-coded month would mean phase 2 exists only in the code.
+- `ACCOUNT_DELETION_STEP_TIMEOUT` (default `PT5S`) bounds each participant call. A timeout and a refusal are the same thing to the saga: the step did not happen, so the earlier ones are undone.
+- `ACCOUNT_DELETION_SWEEP_INTERVAL` (default `PT30S`) is how often the scheduler looks for sagas to purge or roll back, and `ACCOUNT_DELETION_STALL_TIMEOUT` (default `PT2M`) is how long a saga may sit mid-flight before the sweep assumes nobody is driving it.
+- `ACCOUNT_DELETION_CHARACTER_MANAGER_URI`, `ACCOUNT_DELETION_STORY_PATH_MANAGER_URI` and `ACCOUNT_DELETION_RECAP_MANAGER_URI` locate the participants. They default to the ports Compose publishes on the host so a service started from an IDE needs no extra configuration.
+- Deletion needs a Keycloak service account: the `account-manager` client must have service accounts enabled, the realm role `ACCOUNT_DELETION`, which every participant's internal deletion endpoint requires, and the `realm-management` role `manage-users`, which is how the saga disables and finally removes the user. The realm file ships all three; a realm imported before this change has none of them, and the first deletion then fails at the first step with a 403 that looks like a bug in the participant.
 - The profile flow uses a single AccountManager instance with server-memory sessions and a 30-minute idle timeout. Local Compose allows the session cookie over HTTP. Use HTTPS and `ACCOUNT_SESSION_SECURE=true` when deploying outside local development.

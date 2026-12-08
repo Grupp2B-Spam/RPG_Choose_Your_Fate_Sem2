@@ -47,3 +47,50 @@ the migrated schema for compatibility but is never read for authorization.
 Tests exercise real GraphQL HTTP, local RSA/JWKS verification and H2 ownership
 SQL without Docker or external providers. Existing MySQL/RabbitMQ flow tests
 were ported to the same bearer/subject contract and remain in CI.
+
+## 2026-12-07 Join the account deletion saga, keyed by character
+
+StoryPathManager takes part in the account deletion saga orchestrated by
+AccountManager. Three mutations on the existing schema — `markForDeletion`,
+`unmarkForDeletion`, `purgeDeleted` — flag, release and finally delete the
+history one saga holds. Mutations rather than a REST endpoint, because this
+service serves GraphQL and one feature is a poor reason to start serving two
+shapes of contract.
+
+The steps are keyed by `characterId`, not by account, and that is forced rather
+than chosen. `character_owner` carries an issuer and subject as well as a
+pre-Keycloak numeric `account_id`, with a CHECK constraint making them
+alternatives — and no production code writes either. A step keyed on the account
+would have matched nothing, returned success, and left the choice history behind:
+the worst available failure, because the saga would report a clean deletion. The
+character ids come from CharacterManager, the one participant that can find a
+player's rows on its own.
+
+The lock lives on `character_journey`, the single row per character that
+everything else hangs off. `deletion_saga_id` is what makes it a lock rather than
+a flag: only the saga that set it may clear the row or delete it. A character with
+no choices yet gets a counter row created to hold the lock, so the saga has
+something to mark and a first choice arriving later cannot land in a history that
+is on its way out.
+
+While a character is flagged, `storyPath` and `getChoicesAfter` refuse it in the
+same words as a character the caller does not own. Saying "pending deletion"
+instead would turn the flag into a way of asking whether an account is going away.
+A `player-choice.made` event for a flagged character is rejected to the
+dead-letter queue rather than dropped, so a choice arriving at that moment is
+something somebody can find afterwards instead of a gap nobody can explain.
+
+Purging deletes the choices first, then `character_owner`, then the counter row:
+`player_choice` references `character_journey` without a cascade, and
+`character_owner` maps a character to a Keycloak subject, which is personal data
+whether or not anything currently writes it.
+
+`ACCOUNT_DELETION` is a realm role held only by AccountManager's service account.
+GraphQL is one endpoint, so the mutations cannot be separated from the queries by path;
+`@PreAuthorize` on each operation decides which half of the schema a caller may
+use, and the queries are now explicitly limited to USER and ADMIN.
+
+Populating `character_owner` from the RabbitMQ consumer would make an
+account-keyed step possible and is the better system. It is a contract change
+against SceneManager, which does not send an owner today, and belongs to this
+service's own work rather than to the deletion branch.

@@ -476,3 +476,36 @@ The existing incremental history, atomic summary/checkpoint save and audio flow
 are unchanged. Host and Compose endpoint defaults now match StoryPath's actual
 8091/8080 ports. Legacy account-only ownership must be bound to a verified
 Keycloak identity by a trusted operator; existing migrations are preserved.
+
+
+## 2026-12-07 Join the account deletion saga, keyed by owner and by character
+
+Recap takes part in the account deletion orchestrated by AccountManager. Three
+synchronous internal endpoints under `/internal/deletion`, reachable only with the
+`ACCOUNT_DELETION` realm role: `mark` takes a semantic lock on this service's rows,
+`unmark` releases exactly what one saga took, and `purge` hard-deletes them once the
+grace period has run out. The response is the confirmation; there is no second message
+back and nothing to correlate.
+
+Both keys are used. `character_ownership.owner_subject` is nullable and is
+backfilled opportunistically from authorized reads, so some rows carry an owner and
+some do not, and migration V5 left recaps whose ownership row was never written.
+The character ids come from CharacterManager, which is the only participant that can
+find a player's characters on its own. Taking the union of the two keys is cheaper
+than deciding which one to believe, and a recap left behind is personal data left
+behind.
+
+The lock is `deletion_state`, with `deletion_saga_id` naming the saga that holds the
+row. Both `CharacterOwnership` and `CharacterPath` carry a restriction that hides a
+flagged row from every JPQL and derived query, so a pending character fails the
+ownership check that each recap request passes through, and its recap cannot be
+served, listed or updated. Accepting a StoryPath ownership claim is refused while a
+row is flagged, so a hidden row is not overwritten by a fresh insert. The saga's own
+statements are native SQL, because a deletion step written in JPQL would quietly
+stop matching the moment it had flagged something.
+
+TextToSpeechManager is deliberately not a participant: its audio is
+content-addressed and shared between players. Recaps were considered for the same
+exemption and do not qualify — a recap covers a whole playthrough, so a content hash
+that exactly one player ever produces is a fingerprint of that player's session
+under another column name.

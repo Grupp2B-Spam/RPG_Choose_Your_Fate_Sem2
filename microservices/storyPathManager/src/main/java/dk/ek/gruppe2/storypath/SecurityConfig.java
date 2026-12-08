@@ -8,6 +8,7 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -31,6 +32,7 @@ import org.springframework.web.client.RestTemplate;
 
 /** Resource server only: AccountManager owns browser sessions; both queries verify its forwarded Keycloak token. */
 @Configuration(proxyBeanMethods = false)
+@EnableMethodSecurity
 class SecurityConfig {
     @Bean
     SecurityFilterChain storyPathSecurity(HttpSecurity http, JwtAuthenticationConverter converter) throws Exception {
@@ -41,7 +43,10 @@ class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(requests -> requests.anyRequest().hasAnyRole("USER", "ADMIN"))
+                // GraphQL is one endpoint, so the deletion mutations cannot be told apart
+                // from the queries by path. ACCOUNT_DELETION gets in here and @PreAuthorize
+                // on each operation decides which half of the schema the caller may use.
+                .authorizeHttpRequests(requests -> requests.anyRequest().hasAnyRole("USER", "ADMIN", "ACCOUNT_DELETION"))
                 .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
                 .build();
     }

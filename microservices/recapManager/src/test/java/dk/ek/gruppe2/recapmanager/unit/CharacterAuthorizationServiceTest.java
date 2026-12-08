@@ -16,7 +16,9 @@ class CharacterAuthorizationServiceTest {
     private final CharacterAccessChecker ownership = mock(CharacterAccessChecker.class);
     private final dk.ek.gruppe2.recapmanager.repository.CharacterOwnershipRepository records =
             mock(dk.ek.gruppe2.recapmanager.repository.CharacterOwnershipRepository.class);
-    private final CharacterAuthorizationService service = new CharacterAuthorizationService(ownership, records);
+    private final dk.ek.gruppe2.recapmanager.deletion.RecapDeletionRepository deletions =
+            mock(dk.ek.gruppe2.recapmanager.deletion.RecapDeletionRepository.class);
+    private final CharacterAuthorizationService service = new CharacterAuthorizationService(ownership, records, deletions);
 
 
     @AfterEach void clearCaller() { SecurityContextHolder.clearContext(); }

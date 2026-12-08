@@ -3,9 +3,10 @@
 `choose-your-fate-realm.json` is the realm, as code. It is imported by the `keycloak`
 service in the root `docker-compose.yml`.
 
-Everything the system needs from Keycloak is in this file: the `USER` and `ADMIN` roles,
-the client the API is called through, the audience mapper, GitHub as a brokered identity
-provider, and two seeded users for local work.
+Everything the system needs from Keycloak is in this file: the `USER`, `ADMIN` and
+`ACCOUNT_DELETION` roles, the client the API is called through, the audience mapper,
+GitHub as a brokered identity provider, the service account the account deletion saga
+runs as, and two seeded users for local work.
 
 > **The import runs only when Keycloak's data directory is empty.** Editing this file
 > changes nothing until the volume is removed:
@@ -20,7 +21,8 @@ provider, and two seeded users for local work.
 
 | | |
 |---|---|
-| Realm roles | `USER` and `ADMIN`. `USER` is in the default-roles composite, so anyone who registers gets it. `ADMIN` is assigned by hand |
+| Realm roles | `USER`, `ADMIN` and `ACCOUNT_DELETION`. `USER` is in the default-roles composite, so anyone who registers gets it. `ADMIN` is assigned by hand. `ACCOUNT_DELETION` belongs to a machine and never to a person |
+| `service-account-account-manager` | AccountManager's own identity, used by the account deletion saga. It holds `ACCOUNT_DELETION`, which every participant's `/internal/deletion` endpoint requires, and `realm-management:manage-users`, which is what lets it disable a user while a deletion is pending and remove the user once the grace period has run out. Enabling service accounts on the `account-manager` client is what creates it |
 | `account-manager` | Confidential client, authorization code + PKCE. AccountManager's login, and the client whose tokens the gateway relays inward |
 | `choose-your-fate-web` | Public client with PKCE. How the API is called — today from Postman with a password grant, later from a browser with authorization code. Same client either way |
 | Audience mapper | On **both** clients. Puts `choose-your-fate-api` in `aud`, so services can check a token was meant for this system. A token from a client without it is rejected by every service, which looks like a broken login |

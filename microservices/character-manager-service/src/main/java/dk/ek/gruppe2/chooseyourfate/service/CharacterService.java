@@ -12,9 +12,11 @@ import dk.ek.gruppe2.chooseyourfate.security.GatewayIdentity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.ParameterMode;
 import jakarta.persistence.StoredProcedureQuery;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -131,10 +133,27 @@ public class CharacterService {
         return toDto(character);
     }
 
+    /**
+     * Refuses, on purpose.
+     *
+     * <p>This used to delete the row and publish nothing. StoryPathManager and
+     * RecapManager both key their data on the character id, so every character deleted
+     * this way left its choice history and its recaps behind with nothing left to join
+     * them to — orphaned permanently, and silently.
+     *
+     * <p>Deleting a character is a distributed operation whether or not it is written as
+     * one. It now goes through AccountManager's deletion saga, which flags the character
+     * here and in both of those services, waits out the grace period, and deletes all
+     * three together. The endpoint stays so that a caller still using it is told why
+     * rather than quietly doing damage.
+     */
     @Transactional
     public void deleteCharacter(Integer id) {
         CharacterAvatar character = getOwnedCharacterEntity(id);
-        characterAvatarRepository.delete(character);
+        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Character " + character.getId() + " cannot be deleted here: its choice history and recaps live in "
+                        + "other services and would be orphaned. Request the deletion through the account service, "
+                        + "which removes all three together.");
     }
 
     //Made to retreive all characters connected to the account that is logged in.

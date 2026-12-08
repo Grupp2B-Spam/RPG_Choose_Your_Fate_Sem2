@@ -92,6 +92,13 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
+			<!-- An in-memory database so the deletion steps and the read filtering can be
+			     tested without Docker. The Testcontainers path still covers the real MySQL. -->
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-testcontainers</artifactId>
 			<scope>test</scope>

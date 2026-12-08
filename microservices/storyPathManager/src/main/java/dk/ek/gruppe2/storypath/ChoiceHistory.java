@@ -14,9 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class ChoiceHistory {
     private final JdbcClient db;
+    private final JourneyDeletion deletion;
 
-    ChoiceHistory(JdbcClient db) {
+    ChoiceHistory(JdbcClient db, JourneyDeletion deletion) {
         this.db = db;
+        this.deletion = deletion;
     }
 
     @Transactional
@@ -26,10 +28,21 @@ class ChoiceHistory {
                 INSERT INTO character_journey (character_id) VALUES (:character)
                 ON DUPLICATE KEY UPDATE last_sequence = last_sequence
                 """).param("character", event.characterId()).update();
-        long previous = db.sql("""
-                SELECT last_sequence FROM character_journey WHERE character_id = :character FOR UPDATE
-                """).param("character", event.characterId()).query(Long.class).single();
-        long sequence = Math.incrementExact(previous);
+        var journey = db.sql("""
+                SELECT last_sequence, deletion_state FROM character_journey
+                WHERE character_id = :character FOR UPDATE
+                """).param("character", event.characterId())
+                .query((row, index) -> new Journey(row.getLong("last_sequence"), row.getString("deletion_state")))
+                .single();
+        if (journey.pending()) {
+            // The character belongs to a deletion that has not finished, so it is not
+            // playable and this beat must not join a history that is on its way out.
+            // Rejecting sends the event to the dead-letter queue rather than dropping it,
+            // which is what makes a choice arriving at this point something somebody can
+            // find afterwards instead of a gap nobody can explain.
+            throw new IllegalArgumentException("Character " + event.characterId() + " is pending deletion");
+        }
+        long sequence = Math.incrementExact(journey.lastSequence());
         try {
             db.sql("""
                     INSERT INTO player_choice (character_id, sequence_no, event_id, occurred_at, scene_id,
@@ -68,7 +81,10 @@ class ChoiceHistory {
                 WHERE character_id = :character AND issuer = :issuer AND subject = :subject
                 """).param("character", characterId).param("issuer", issuer).param("subject", subject)
                 .query(Integer.class).optional().isPresent();
-        if (!ownsCharacter) {
+        // A character whose history belongs to an unfinished deletion answers the same
+        // way as one the caller does not own. Saying "pending deletion" instead would
+        // turn the flag into a way of asking whether an account is on its way out.
+        if (!ownsCharacter || deletion.isPending(characterId)) {
             throw new AccessDeniedException("Access to character history denied");
         }
         return readPage(characterId, after, snapshot, limit);
@@ -99,6 +115,12 @@ class ChoiceHistory {
                 row.getString("character_id"), row.getString("scene_id"), row.getLong("scene_version"),
                 row.getString("choice_id"), row.getString("choice_label"), row.getString("beat"),
                 row.getString("destination_scene_id"));
+    }
+
+    private record Journey(long lastSequence, String deletionState) {
+        boolean pending() {
+            return "PENDING_DELETION".equals(deletionState);
+        }
     }
 
     record StoryPathPage(String characterId, long snapshotSequence, boolean hasMore, List<PlayerChoice> choices) {}

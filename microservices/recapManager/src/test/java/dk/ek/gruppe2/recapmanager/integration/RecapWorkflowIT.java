@@ -189,8 +189,13 @@ class RecapWorkflowIT {
     static class Config {
         @Bean WorkflowModel model() { return new WorkflowModel(); }
         @Bean CharacterAccessChecker characterAccessChecker(CharacterOwnershipRepository repository) { return new LocalCharacterAccessChecker(repository); }
-        @Bean CharacterAuthorizationService characterAuthorizationService(CharacterAccessChecker checker, CharacterOwnershipRepository repository) {
-            return new CharacterAuthorizationService(checker, repository);
+        // No deletion is in flight in these tests, so the stub reports no pending rows.
+        @Bean dk.ek.gruppe2.recapmanager.deletion.RecapDeletionRepository deletions() {
+            return mock(dk.ek.gruppe2.recapmanager.deletion.RecapDeletionRepository.class);
+        }
+        @Bean CharacterAuthorizationService characterAuthorizationService(CharacterAccessChecker checker, CharacterOwnershipRepository repository,
+                                                                          dk.ek.gruppe2.recapmanager.deletion.RecapDeletionRepository deletions) {
+            return new CharacterAuthorizationService(checker, repository, deletions);
         }
         @Bean AiTools tools(CharacterPathService storage, JourneyHistoryClient history, CharacterAuthorizationService access) {
             return new AiTools(storage, history, access);

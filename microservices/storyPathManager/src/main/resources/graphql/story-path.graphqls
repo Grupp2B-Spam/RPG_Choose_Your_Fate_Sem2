@@ -9,6 +9,36 @@ type Query {
   getChoicesAfter(characterId: Int!, afterSequence: Long!, pageSize: Int!, snapshotSequence: Long!): JourneyPage!
 }
 
+type Mutation {
+  """Flag one saga's characters as pending deletion. Idempotent; the response is the confirmation."""
+  markForDeletion(input: DeletionCommand!): DeletionResult!
+  """Release what that saga flagged. The compensating action, and the only one phase 1 needs."""
+  unmarkForDeletion(input: DeletionCommand!): DeletionResult!
+  """Delete the flagged history for good. Phase 2 only, and never compensated."""
+  purgeDeleted(input: DeletionCommand!): DeletionResult!
+}
+
+"""
+One step of the account deletion saga.
+
+StoryPathManager is keyed by character: nothing here is reachable from an account, so
+characterIds is what the step acts on. ownerSubject and legacyAccountId are carried so
+that one command shape serves every participant, and are not used to select rows.
+"""
+input DeletionCommand {
+  sagaId: ID!
+  ownerSubject: String!
+  legacyAccountId: Int
+  characterIds: [ID!]!
+}
+
+type DeletionResult {
+  sagaId: ID!
+  affectedRows: Int!
+  """The characters this saga is holding, after the step."""
+  characterIds: [ID!]!
+}
+
 type JourneyPage {
   characterId: Int!
   """Owning Keycloak subject, required even for an empty journey."""

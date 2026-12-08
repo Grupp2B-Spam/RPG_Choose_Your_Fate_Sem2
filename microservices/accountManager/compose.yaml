@@ -15,6 +15,17 @@ services:
       ACCOUNT_DB_URL: jdbc:mysql://account-vault:3306/account_vault
       ACCOUNT_DB_USERNAME: account_manager
       ACCOUNT_DB_PASSWORD: "${ACCOUNT_DB_PASSWORD:-account-manager-local}"
+      # The deletion saga reaches the participants inside the compose network, where
+      # storypath-manager listens on 8080 and is only published on 8091.
+      ACCOUNT_DELETION_CHARACTER_MANAGER_URI: "${ACCOUNT_DELETION_CHARACTER_MANAGER_URI:-http://character-manager:8010}"
+      ACCOUNT_DELETION_STORY_PATH_MANAGER_URI: "${ACCOUNT_DELETION_STORY_PATH_MANAGER_URI:-http://storypath-manager:8080}"
+      ACCOUNT_DELETION_RECAP_MANAGER_URI: "${ACCOUNT_DELETION_RECAP_MANAGER_URI:-http://recap-manager:8090}"
+      # Thirty days is the real grace period. Set it to seconds for a demo.
+      ACCOUNT_DELETION_GRACE_PERIOD: "${ACCOUNT_DELETION_GRACE_PERIOD:-P30D}"
+      ACCOUNT_DELETION_STEP_TIMEOUT: "${ACCOUNT_DELETION_STEP_TIMEOUT:-PT5S}"
+      ACCOUNT_DELETION_STALL_TIMEOUT: "${ACCOUNT_DELETION_STALL_TIMEOUT:-PT2M}"
+      ACCOUNT_DELETION_SWEEP_INTERVAL: "${ACCOUNT_DELETION_SWEEP_INTERVAL:-PT30S}"
+      ACCOUNT_DELETION_MAX_PURGE_ATTEMPTS: "${ACCOUNT_DELETION_MAX_PURGE_ATTEMPTS:-5}"
     depends_on:
       account-vault:
         condition: service_healthy
