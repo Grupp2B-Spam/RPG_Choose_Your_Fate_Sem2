@@ -47,6 +47,11 @@ spec:
             # databases on one laptop is the reason; the default would reserve
             # 128M per server before a single row is read.
             - --innodb-buffer-pool-size=64M
+            # The buffer pool was not where the memory went: this vault and the
+            # five without the cap all sat at about 455 MiB. Turning
+            # performance_schema off on tts-vault took it to 200 MiB. The cap
+            # above stays as a ceiling for when these databases hold data.
+            - --performance-schema=OFF
           ports:
             - name: mysql
               containerPort: 3306

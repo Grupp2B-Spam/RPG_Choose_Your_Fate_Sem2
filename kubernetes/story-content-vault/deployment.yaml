@@ -42,6 +42,17 @@ spec:
       containers:
         - name: mysql
           image: mysql:9.5.0
+          args:
+            # Measured on this cluster, not assumed. Every vault sat at about
+            # 455 MiB against a 384 MiB request. Turning performance_schema off
+            # on tts-vault alone took it to 200 MiB while the other five stayed
+            # where they were -- so the instrumentation was the cost, and six
+            # servers on one laptop paid it six times. Nothing here reads it.
+            - --performance-schema=OFF
+            # A ceiling rather than a saving: these databases are near empty, so
+            # the buffer pool has not grown yet. It would, and the default would
+            # let it reach 128M per server before anyone noticed.
+            - --innodb-buffer-pool-size=64M
           ports:
             - name: mysql
               containerPort: 3306
