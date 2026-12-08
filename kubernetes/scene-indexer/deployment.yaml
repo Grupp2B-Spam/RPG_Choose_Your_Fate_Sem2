@@ -50,7 +50,7 @@ spec:
             limits: { memory: 32Mi }
       containers:
         - name: scene-indexer
-          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/scene-indexer:0.1.0
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/scene-indexer:1.0.1
           imagePullPolicy: IfNotPresent
           env:
             - name: MONGODB_URI

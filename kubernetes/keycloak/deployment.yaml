@@ -80,6 +80,23 @@ spec:
           # until the image is rebuilt. That is the trade, and it is the right
           # way round -- the slow step happens once, where it is visible, and
           # not on every pod start where it looks like a hang.
+          #
+          # --import-realm only imports into an empty database, and KC_DB is
+          # dev-file, so that database is a file on the "data" volume below.
+          # It survives a restart by design. A changed realm therefore changes
+          # nothing on its own: re-render the ConfigMap, delete the PVC
+          # keycloak-data, and let the pod start on an empty volume.
+          #
+          # Half of that is the confusing failure. Everything comes up
+          # healthy, the realm is quietly the old one, and the first request
+          # that needs a role added in the new one gets a 403 from a service
+          # that is behaving perfectly.
+          #
+          # The realm's users carry no fixed id, so every fresh import mints
+          # new subject UUIDs. Anything that stored a subject -- the
+          # character_owner rows in the storypath vault are the ones in this
+          # cluster -- then points at a user that no longer exists and answers
+          # FORBIDDEN until the row is written again.
           args: ["start", "--optimized", "--import-realm"]
           ports:
             - name: http

@@ -63,7 +63,7 @@ spec:
             limits: { memory: 32Mi }
       containers:
         - name: storypath-manager
-          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/storypath-manager:0.1.0
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/storypath-manager:1.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
