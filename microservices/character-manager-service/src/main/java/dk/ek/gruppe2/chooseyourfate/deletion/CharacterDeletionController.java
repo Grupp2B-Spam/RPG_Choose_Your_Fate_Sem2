@@ -20,7 +20,8 @@ import java.util.UUID;
  * confirmation, and a step that did not answer did not happen.
  *
  * <p>Service-to-service only. The caller is AccountManager's service account, which holds
- * the SAGA role; no player can reach these, and no player token carries that role.
+ * the ACCOUNT_DELETION role; no player can reach these, and no player token
+ * carries that role.
  */
 @RestController
 @RequestMapping("/internal/deletion")

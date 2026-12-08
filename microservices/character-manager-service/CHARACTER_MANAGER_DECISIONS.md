@@ -36,8 +36,8 @@ idempotent, and the response is the confirmation: there is no message back.
 `deletion_saga_id` is what makes the flag a lock rather than a flag. Only the saga
 that set it may clear the row or delete it, so two deletions cannot take each
 other's characters and a retried step cannot widen what it touches. The endpoints
-require the realm role `SAGA`, which AccountManager's service account holds and no
-player token carries.
+require the realm role `ACCOUNT_DELETION`, which AccountManager's service account
+holds and no player token carries.
 
 Flagged characters are hidden by `@SQLRestriction` on the entity rather than by a
 condition on each query. Five places reach a character — listing, loading by id,
