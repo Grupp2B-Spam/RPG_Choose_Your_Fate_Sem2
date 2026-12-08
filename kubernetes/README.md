@@ -17,9 +17,29 @@ this file — say so.
 | **Kubernetes enabled in Docker Desktop** | Settings → Kubernetes → *Enable Kubernetes*, provisioner **Kubeadm**. |
 | **kubectl** | Docker Desktop installs one; any recent version works. |
 | **PowerShell** | The scripts are `.ps1`. Windows PowerShell 5.1 is enough; nothing needs PowerShell 7. |
+| **Memory for the Docker Desktop VM** | The namespace requests 7.3 GiB before anything of the platform's is counted. Settings → Resources → Memory. |
 
 Nothing else. No Maven, no JDK, no Helm — the scripts run Maven inside a
 container so the only tool you need on your machine is Docker.
+
+No other tool, but that memory figure is worth taking seriously, because the
+way it fails does not look like a memory problem. Requests are what the
+scheduler reads, and they total 7.3 GiB across this namespace; the limits add
+up to 20.6 GiB, but a limit is only a ceiling and the scheduler ignores it.
+Give the VM less than the requests and pods simply sit in `Pending` -- not
+`CrashLoopBackOff`, not an error in any log, just nothing happening. The host
+having plenty of RAM does not help: the VM gets what Docker Desktop allocates
+to it, which defaults to half the machine.
+
+One command says whether that is what you are looking at:
+
+```powershell
+kubectl get events -n choose-your-fate --sort-by=.lastTimestamp | Select-Object -Last 25
+```
+
+`Insufficient memory` is this. `ImagePullBackOff` is a missing GHCR credential.
+`Access denied` from a vault is an old data directory still holding the
+password from a previous setup.
 
 **If Kubernetes will not start in Docker Desktop**, the cause on this course has
 consistently been an out-of-date WSL:
