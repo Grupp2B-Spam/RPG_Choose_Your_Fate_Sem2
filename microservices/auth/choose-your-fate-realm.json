@@ -68,6 +68,14 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "basic",
+        "acr",
+        "roles",
+        "web-origins",
+        "profile",
+        "email"
+      ],
       "optionalClientScopes": [
         "address",
         "phone",
