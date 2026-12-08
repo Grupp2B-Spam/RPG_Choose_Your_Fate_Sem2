@@ -18,12 +18,13 @@ this file — say so.
 | **kubectl** | Docker Desktop installs one; any recent version works. |
 | **PowerShell** | The scripts are `.ps1`. Windows PowerShell 5.1 is enough; nothing needs PowerShell 7. |
 | **Memory for the Docker Desktop VM** | The namespace requests 7.3 GiB before anything of the platform's is counted. Settings → Resources → Memory. |
+| **`core.longpaths` in git** | Two files in `postman/` sit deeper than Windows' 260-character path limit. Without it, cloning or pulling this repository fails. |
 
 Nothing else. No Maven, no JDK, no Helm — the scripts run Maven inside a
 container so the only tool you need on your machine is Docker.
 
-No other tool, but that memory figure is worth taking seriously, because the
-way it fails does not look like a memory problem. Requests are what the
+That memory figure is worth taking seriously, because the way it fails does
+not look like a memory problem. Requests are what the
 scheduler reads, and they total 7.3 GiB across this namespace; the limits add
 up to 20.6 GiB, but a limit is only a ceiling and the scheduler ignores it.
 Give the VM less than the requests and pods simply sit in `Pending` -- not
@@ -50,6 +51,25 @@ wsl --update
 ```
 
 Then restart Docker Desktop and let Kubernetes come up again.
+
+**If `git pull` or `git clone` fails with `Filename too long`**, that is
+Windows' 260-character path limit, and it has nothing to do with the cluster:
+
+```powershell
+git config --global core.longpaths true
+```
+
+Worth knowing what it looks like, because the message does not suggest the
+fix and the symptom is misleading. Git names the first file it cannot write,
+then rolls the whole merge back -- so nothing arrives at all, not even
+directories that would have collided with nothing. `kubernetes/` is new to
+anybody pulling it for the first time and could not conflict with anything
+they have, and it still will not appear until this setting is on.
+
+The paths are under `postman/postman/collections/`, where a doubled directory
+name meets collection names like `Character Manager (local direct API)`.
+Shortening them would remove the need for the setting; until somebody does,
+it is a prerequisite rather than a workaround.
 
 [Lens](https://lenshq.io/) is a free GUI for browsing the cluster and is worth
 having, but nothing here depends on it — every step is a `kubectl` command.
