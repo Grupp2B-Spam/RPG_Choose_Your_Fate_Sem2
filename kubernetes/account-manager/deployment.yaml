@@ -136,6 +136,32 @@ spec:
             # from that point on.
             - name: ACCOUNT_WEB_ORIGIN
               value: http://localhost
+
+            # The account deletion saga calls these three services directly,
+            # one synchronous step each. All three default to localhost, and
+            # localhost inside a pod is the pod itself: left unset, the saga
+            # calls its own container, the step fails, and it compensates a
+            # deletion that never reached anybody.
+            #
+            # character-manager and recap-manager answer on port 80.
+            # storypath-manager answers on 9091 -- the port recap-manager
+            # already uses to reach it, chosen there and kept here.
+            - name: ACCOUNT_DELETION_CHARACTER_MANAGER_URI
+              value: http://character-manager
+            - name: ACCOUNT_DELETION_RECAP_MANAGER_URI
+              value: http://recap-manager
+            - name: ACCOUNT_DELETION_STORY_PATH_MANAGER_URI
+              value: http://storypath-manager:9091
+
+            # How long a marked account waits before the sweep hard-deletes
+            # it. Thirty days is the product answer and also the code's own
+            # default; it is written out because a demo needs the opposite --
+            # set PT30S to watch phase two finish while someone is looking.
+            #
+            # The sweep runs in every pod, so two replicas means two sweeps
+            # over one table. That is why this deployment stays at one.
+            - name: ACCOUNT_DELETION_GRACE_PERIOD
+              value: P30D
             - name: SERVER_SHUTDOWN
               value: graceful
             - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
