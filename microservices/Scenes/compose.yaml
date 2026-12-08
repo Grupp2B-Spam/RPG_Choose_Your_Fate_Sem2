@@ -40,6 +40,8 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
       MONGODB_URI: mongodb://manager:manager-local-only@mongo:27017/scenes?authSource=scenes
+      STORYPATH_GRAPHQL_URL: http://storypath-manager:8080/graphql
+      SCENE_MANAGER_STARTING_SCENE_ID: ${SCENE_MANAGER_STARTING_SCENE_ID:-start}
       RABBIT_HOST: rabbitmq
       RABBIT_USER: ${RABBITMQ_USERNAME:-${RABBITMQ_USER:-rabbitmq}}
       RABBIT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq}
@@ -48,6 +50,7 @@ services:
     depends_on:
       mongo: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      storypath-manager: { condition: service_started }
     restart: unless-stopped
 
 volumes:

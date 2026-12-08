@@ -11,13 +11,17 @@ import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
@@ -28,16 +32,46 @@ public class SceneController {
     private final SceneRepository scenes;
     private final RabbitTemplate rabbit;
     private final JsonMapper json;
+    private final StoryPathClient storyPath;
+    private final String startingSceneId;
 
-    public SceneController(SceneRepository scenes, RabbitTemplate rabbit, JsonMapper json) {
+    public SceneController(SceneRepository scenes, RabbitTemplate rabbit, JsonMapper json,
+            StoryPathClient storyPath, @Value("${scene-manager.starting-scene-id}") String startingSceneId) {
         this.scenes = scenes;
         this.rabbit = rabbit;
         this.json = json;
+        this.storyPath = storyPath;
+        this.startingSceneId = startingSceneId;
     }
 
     @GetMapping("/{id}")
-    public SceneView getScene(@PathVariable String id) {
-        return toView(requireScene(id));
+    public ResponseEntity<SceneView> getScene(@PathVariable String id, @RequestParam String characterId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (characterId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "characterId is required");
+        }
+        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)
+                || authorization.substring(7).isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Bearer access token is required");
+        }
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (attempt > 0) {
+                // Give StoryPathManager time to record a choice accepted by the POST endpoint.
+                try {
+                    Thread.sleep(250);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Scene verification interrupted");
+                }
+            }
+            boolean canServe = storyPath.latestChoice(characterId, authorization)
+                    .map(choice -> id.equals(choice.sceneId())).orElseGet(() -> id.equals(startingSceneId));
+            if (canServe) {
+                return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(toView(requireScene(id)));
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Scene does not match the character's current story path");
     }
 
     @GetMapping("/{id}/nextscenes")
