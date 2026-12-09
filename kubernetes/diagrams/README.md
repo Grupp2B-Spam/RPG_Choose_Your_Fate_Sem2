@@ -16,14 +16,29 @@ detail views, each answering a single question about how the cluster is wired.
 Every claim in these diagrams was read out of the manifests in `kubernetes/`,
 the service sources in `microservices/`, and the workflows in `.github/`.
 
+Each diagram is committed twice: the `.drawio` source and an `.svg` beside it.
+The `.svg` carries a copy of its own source, so it can be opened and edited in
+draw.io like the `.drawio` file.
+
 ## Editing
 
 Open a file in the draw.io desktop app or at <https://app.diagrams.net>. The
 icons are loaded from `icons.diagrams.net` and `app.diagrams.net`, so editing
-and exporting need a network connection.
+needs a network connection.
 
-Export to SVG with **File - Export as - SVG**, with *Include a copy of my
-diagram* enabled so the `.svg` can be opened and edited again.
+## Regenerating the SVG files
+
+Export from the draw.io desktop app, from this folder:
+
+```powershell
+& "$env:ProgramFiles\draw.io\draw.io.exe" --export --format svg --embed-diagram --crop --border 10 <file>.drawio
+```
+
+The export leaves the Kubernetes and vendor icons as `https://` references, so
+the result needs a network connection to render and the icons stay blank on
+GitHub. The committed files have those references replaced with base64 data
+URIs, which is why they are around 1.5 MB each and render offline. Redo that
+replacement after any re-export, or the icons disappear.
 
 ## Conventions
 
