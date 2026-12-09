@@ -2104,17 +2104,20 @@ database on one laptop. What is written down is how to recreate them.
   audio. Everything around the synthesis call -- queue, consumer, job table,
   lease, object store, retry and dead-letter -- still works and can still be
   shown.
-- **TextToSpeechManager scales to zero on an empty queue**, which is what the
-  serverless requirement asks for. KEDA's RabbitMQ scaler polls the queue whether
-  or not a consumer exists, so it can start the first pod from nothing. Verified:
-  with the queue empty the deployment sits at 0 replicas and 0 pods.
+- **TextToSpeechManager does not scale to zero**, which is what the serverless
+  requirement asks for. It runs with a floor of one. Scaling to zero was tried on
+  a freshly built cluster and deadlocks: the deployment declares its own queue on
+  startup, so with no pod there is no queue, and KEDA's scaler fails with
+  `NOT_FOUND - no queue 'text-to-speech-manager.recap-generated'`. The
+  ScaledObject goes Ready=False with TriggerError and never starts anything.
 
-  The caveat is real and is the price of not running a pod around the clock.
-  There is no activator holding the first message while a pod starts, so after an
-  idle period that message waits up to one pollingInterval (15s) plus the pod's
-  own startup before anything consumes it. Knative has such an activator; KEDA
-  does not. **The wake-up latency has not been measured end to end**, because
-  doing so means publishing a real recap event, and the worker calls ElevenLabs.
+  The fix is to declare the queue independently of its consumer -- RabbitMQ
+  loading a definitions file at startup, which this project does not do. That is
+  a change to shared broker configuration, not to the ScaledObject.
+
+  Separately: KEDA has no activator to hold the first message while a pod starts,
+  so even once this works a message waits up to one pollingInterval. Knative has
+  one. Unresolved, and the one gap that is a requirement rather than a nicety.
 - **No Ollama in the cluster**, so `recap-manager` runs with `AI_ENABLED=false`
   rather than failing at call time with a connection error.
 - **The demo seed is in the content database.** `story-content-vault` is loaded
