@@ -452,6 +452,42 @@ Three things have to line up, and the first two are easy to forget.
    loads over TLS is nothing -- it talks to the dev server over plain HTTP, and
    the dev server talks to the ingress.
 
+### Reaching the cluster from an API client
+
+A browser is not needed to get a token. `choose-your-fate-web` is a public
+client with direct access grants enabled, so the password grant works against
+the realm's own seeded users:
+
+```powershell
+curl.exe -s -X POST "http://localhost/auth/realms/choose-your-fate/protocol/openid-connect/token" -H "Content-Type: application/x-www-form-urlencoded" -d "grant_type=password&client_id=choose-your-fate-web&username=player&password=<from the realm file>&scope=openid"
+```
+
+**That token does not work through the front door, and it is not meant to.**
+The BFF asks for a session and discards whatever `Authorization` header came
+in, so the ingress answers 401 with a perfectly valid token in hand. Use the
+service's own NodePort instead -- CharacterManager 30010, RecapManager 30090,
+SceneManager 30080, StoryContentManager 30081, StoryPathManager 30091,
+AccountManager 30092.
+
+Measured on 9 December, CharacterManager on 30010:
+
+| | no token | `player` | `author` |
+|---|---|---|---|
+| `/choose-your-fate/characters` | 401 | 403 | 200 |
+| `/choose-your-fate/characters/all/view` | 401 | 200 | 200 |
+| `/choose-your-fate/race-details` | 401 | 200 | 200 |
+
+The 403 is the interesting column: the service is reading the role inside the
+token, not merely checking that a token exists.
+
+**To exercise the cookie path instead**, Postman has to do what a browser does
+-- follow `/oauth2/authorization/keycloak`, post the Keycloak login form, and
+keep `ACCOUNT_SESSION` in its cookie jar. There is no shortcut: AccountManager
+keeps sessions in the pod's own memory, with no Spring Session store behind
+them, so there is no row anywhere to read a session id out of, and an invented
+one just starts an empty unauthenticated session. It also means a restart of
+AccountManager signs everybody out, and that `replicas: 1` is load-bearing.
+
 **Every browser-reachable path goes through the BFF.** `ingress-public.yaml`
 lists four prefixes and sends all of them to the `gateway` Service, which owns
 the route table. The services' own addresses appear only in

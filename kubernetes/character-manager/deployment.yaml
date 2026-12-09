@@ -47,6 +47,24 @@ spec:
             - name: http
               containerPort: 8010
           env:
+            # Token validation. This deployment carried neither of these until
+            # now, so the service fell back to the Compose defaults in its
+            # application.properties -- localhost:8082, and no /auth prefix --
+            # and every authenticated request ended as 500 with
+            # "An error occurred while attempting to decode the Jwt:
+            # I/O error ... Connection refused" in the log. Not 401: the
+            # request got past the filter chain and died fetching the keys, so
+            # the symptom reads like a broken service rather than a missing
+            # address.
+            #
+            # Two addresses, and they are not interchangeable. The first is
+            # what Keycloak minted into the token's iss claim, which is the
+            # address outside the cluster. The second is where this pod
+            # actually fetches the signing keys from, which has to be inside.
+            - name: OIDC_ISSUER_URI
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: OIDC_BACKCHANNEL_ISSUER_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate
             # The database name contains a hyphen, which is why it is quoted in
             # the schema file. It is fine in a JDBC URL.
             - name: MYSQL_URI
