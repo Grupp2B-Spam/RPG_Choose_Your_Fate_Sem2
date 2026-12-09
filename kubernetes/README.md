@@ -2104,12 +2104,17 @@ database on one laptop. What is written down is how to recreate them.
   audio. Everything around the synthesis call -- queue, consumer, job table,
   lease, object store, retry and dead-letter -- still works and can still be
   shown.
-- **TextToSpeechManager does not scale to zero**, which is what the serverless
-  requirement actually asks for. It runs as an ordinary Deployment with a floor
-  of one. The accepted design is Knative; KEDA can also do it for a queue
-  consumer, far more cheaply, with the caveat that there is no activator to hold
-  a message while a pod starts. Unresolved, and the one gap that is a
-  requirement rather than a nicety.
+- **TextToSpeechManager scales to zero on an empty queue**, which is what the
+  serverless requirement asks for. KEDA's RabbitMQ scaler polls the queue whether
+  or not a consumer exists, so it can start the first pod from nothing. Verified:
+  with the queue empty the deployment sits at 0 replicas and 0 pods.
+
+  The caveat is real and is the price of not running a pod around the clock.
+  There is no activator holding the first message while a pod starts, so after an
+  idle period that message waits up to one pollingInterval (15s) plus the pod's
+  own startup before anything consumes it. Knative has such an activator; KEDA
+  does not. **The wake-up latency has not been measured end to end**, because
+  doing so means publishing a real recap event, and the worker calls ElevenLabs.
 - **No Ollama in the cluster**, so `recap-manager` runs with `AI_ENABLED=false`
   rather than failing at call time with a connection error.
 - **The demo seed is in the content database.** `story-content-vault` is loaded

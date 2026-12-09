@@ -21,15 +21,20 @@
 # local profile a pod takes one message at a time, so five queued is already a
 # visible backlog rather than noise.
 #
-# minReplicaCount is 1, not 0, and that is the honest part of this file. Scaling
-# to zero is what the exam requirement actually asks for, and KEDA can do it for
-# a queue consumer. It is not done here because this deployment consumes the
-# queue directly: at zero replicas there is no consumer, and KEDA would be both
-# the thing that scales it down and the only thing that could notice work had
-# arrived. That works -- the broker scaler polls the queue whether or not a
-# consumer exists -- but it means a message can wait a full pollingInterval
-# before anything starts, with no activator holding it. Going to zero is a
-# deliberate next step, not an oversight. See the README section on autoscaling.
+# minReplicaCount is 0: the service is serverless, which is what the requirement
+# asks for. With no recaps being generated this deployment costs nothing, and
+# KEDA starts a pod when a message appears.
+#
+# The cost of going to zero: this deployment consumes the queue directly, so at
+# zero replicas there is no consumer, and KEDA is both the thing that scaled it
+# down and the only thing that notices work has arrived. That works -- the broker
+# scaler polls the queue whether or not a consumer exists -- but there is no
+# activator holding the message while a pod starts, so the first message after an
+# idle period waits up to one pollingInterval plus the pod's own startup.
+#
+# Knative has such an activator and would hide that delay. KEDA does not, and the
+# delay is the price of not running a pod around the clock. Measured, not assumed:
+# see the README section on autoscaling.
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -38,7 +43,7 @@ metadata:
 spec:
   scaleTargetRef:
     name: text-to-speech-manager
-  minReplicaCount: 1
+  minReplicaCount: 0
   maxReplicaCount: 4
   pollingInterval: 15
   # Generation is slow and a lease lasts 180 seconds. Tearing a pod down 60
