@@ -140,17 +140,16 @@ spec:
             # whitelisted, which is why Keycloak's deployment sets the same
             # variable to the same value.
             #
-            # Without it the service falls back to the Compose default of
-            # http://localhost:5173 and every login fails at Keycloak with
-            # "Invalid parameter: redirect_uri".
+            # Without it the service falls back to its own default, and a
+            # mismatch fails at Keycloak with "Invalid parameter: redirect_uri".
             #
-            # The landing page after login is /player-profile, which belongs
-            # to the frontend. No frontend is deployed, so a browser login
-            # succeeds and then lands on a 404 from the ingress controller.
-            # The session cookie is set correctly on the way, so /admin works
-            # from that point on.
+            # The landing page after login belongs to the frontend, which is not
+            # a cluster workload: it runs as its own container or as the Vite dev
+            # server, both on 5173. So the browser is sent back to 5173, not to
+            # the ingress. The day the frontend is deployed behind the ingress
+            # this becomes http://localhost again, here and in Keycloak at once.
             - name: ACCOUNT_WEB_ORIGIN
-              value: http://localhost
+              value: http://localhost:5173
 
             # The account deletion saga calls these three services directly,
             # one synchronous step each. All three default to localhost, and
