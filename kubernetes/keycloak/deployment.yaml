@@ -191,7 +191,7 @@ spec:
             # started: a realm is imported only into an empty data directory.
             # The README says how to reset it.
             - name: ACCOUNT_WEB_ORIGIN
-              value: http://localhost
+              value: http://localhost:5173
             # GitHub as a brokered identity provider. Deliberately left empty:
             # the realm still imports and the provider is still created, it
             # just cannot complete a login. Real values are OAuth app

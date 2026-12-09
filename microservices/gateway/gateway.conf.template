@@ -53,7 +53,7 @@ server {
 
     # CharacterManager uses the same server-held bearer token as the authoring API.
     # Ownership comes from the token's subject, never a browser-selected account ID.
-    location ~ ^/choose-your-fate/(characters|race-details|loadout)(/|$) {
+    location ~ ^/choose-your-fate/(characters|inventories|items|loadout|quests|race-details)(/|$) {
         set $character_manager http://character-manager:8010;
         if ($http_x_requested_with != "XMLHttpRequest") { return 403; }
         auth_request /_account_session;
@@ -66,6 +66,26 @@ server {
         proxy_set_header X-API-VERSION $http_x_api_version;
         proxy_set_header Idempotency-Key $http_idempotency_key;
         proxy_pass $character_manager;
+    }
+
+    # CharacterManager's two /api roots. Same service and same credential as the
+    # regex above, kept apart only because the paths do not share its prefix.
+    # Nothing in the frontend calls either one yet; they are routed so that the
+    # ingress can hand this file every path a browser can reach, rather than
+    # keeping a second, quietly diverging list of its own.
+    location ~ ^/api/(character-details|equipment)(/|$) {
+        set $character_api http://character-manager:8010;
+        if ($http_x_requested_with != "XMLHttpRequest") { return 403; }
+        auth_request /_account_session;
+        auth_request_set $access_token $upstream_http_x_access_token;
+        add_header Cache-Control no-store always;
+        proxy_pass_request_headers off;
+        proxy_set_header Authorization "Bearer $access_token";
+        proxy_set_header Content-Type $http_content_type;
+        proxy_set_header Accept $http_accept;
+        proxy_set_header X-API-VERSION $http_x_api_version;
+        proxy_set_header Idempotency-Key $http_idempotency_key;
+        proxy_pass $character_api;
     }
 
     # Scene reads and choice commands require the browser's AccountManager session.

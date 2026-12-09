@@ -129,13 +129,18 @@ spec:
             # http://localhost:5173 and every login fails at Keycloak with
             # "Invalid parameter: redirect_uri".
             #
-            # The landing page after login is /player-profile, which belongs
-            # to the frontend. No frontend is deployed, so a browser login
-            # succeeds and then lands on a 404 from the ingress controller.
-            # The session cookie is set correctly on the way, so /admin works
-            # from that point on.
+            # The frontend is not a workload in this cluster -- it stays a
+            # plain container, or the Vite dev server, on the host. That makes
+            # its address, not the ingress's, the one origin the browser sees:
+            # the SPA fetches relative paths, so whatever serves the SPA has to
+            # proxy the API too, and the redirect URI has to come back there.
+            #
+            # 5173 is Vite's port, and vite.config.ts sets strictPort, so it is
+            # that or nothing. Serve the built SPA from a container on another
+            # port and this has to follow, in both places, and Keycloak has to
+            # be reset again for the realm to pick it up.
             - name: ACCOUNT_WEB_ORIGIN
-              value: http://localhost
+              value: http://localhost:5173
 
             # The account deletion saga calls these three services directly,
             # one synchronous step each. All three default to localhost, and

@@ -420,9 +420,44 @@ from this route.
 builds AccountManager's allowed redirect URI from it; AccountManager builds the
 redirect it asks for from its own copy. Disagreement fails the login with
 `Invalid parameter: redirect_uri` and names neither side. Both are
-`http://localhost` here. And because a realm is imported only into an empty
-data directory, changing it does not reach a Keycloak that has already started
--- see the reset above.
+`http://localhost:5173` here. And because a realm is imported only into an
+empty data directory, changing it does not reach a Keycloak that has already
+started -- see the reset above.
+
+**Why 5173 and not the ingress.** The frontend is not a workload in this
+cluster. It stays on the host, so the browser's origin is the dev server's and
+not the front door's: the SPA fetches relative paths, which means whatever
+serves the SPA also has to carry the API to it. 5173 is Vite's port and
+`vite.config.ts` sets `strictPort`, so Vite will fail rather than move to 5174
+and break the redirect.
+
+### Reaching the cluster from a browser
+
+Three things have to line up, and the first two are easy to forget.
+
+1. The realm has to know the origin. If `ACCOUNT_WEB_ORIGIN` changed since
+   Keycloak first started, empty its volume -- scale to zero, clear
+   `/var/lib/choose-your-fate/keycloak`, scale back up.
+2. The dev server has to proxy to the cluster rather than to Compose:
+
+   ```powershell
+   $env:CYF_API = 'cluster'; npm run dev
+   ```
+
+   Without it the SPA talks to Compose on 8083 and 8092 while the login
+   redirect comes back to 5173, which is the confusing half-state: the sign-in
+   succeeds and every call afterwards goes somewhere else.
+3. The certificate is self-signed. The proxy is told to accept it; the browser
+   is not, and it never sees it anyway, because the only thing the browser
+   loads over TLS is nothing -- it talks to the dev server over plain HTTP, and
+   the dev server talks to the ingress.
+
+**Every browser-reachable path goes through the BFF.** `ingress-public.yaml`
+lists four prefixes and sends all of them to the `gateway` Service, which owns
+the route table. The services' own addresses appear only in
+`gateway.conf.template`. The one exception is `/ws`, AccountManager's SOAP
+endpoint for the JWT verification key: no browser, no cookie, nothing to
+exchange.
 
 ---
 

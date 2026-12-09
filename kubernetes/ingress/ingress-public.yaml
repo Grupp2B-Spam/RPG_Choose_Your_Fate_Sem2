@@ -4,10 +4,30 @@
 # gateways. They are split by audience, authors against players, because that is
 # what decides how much traffic a caller is allowed.
 #
-# The gateway routes, rate-limits and terminates TLS. It does NOT verify tokens:
-# open source ingress-nginx cannot check an RS256 signature, and auth-request
-# forwarding would put AccountManager on the critical path of every request. The
-# security boundary is each service, which verifies the token itself.
+# The controller routes, rate-limits and terminates TLS. It does NOT verify
+# tokens: open source ingress-nginx cannot check an RS256 signature, and an
+# auth-url annotation cannot carry one either, because copying X-Access-Token
+# into an Authorization header needs a configuration-snippet and the admission
+# webhook refuses snippet annotations outright. ingress-admin.yaml has the long
+# version of why that road is closed.
+#
+# So every route that a browser reaches with a session cookie goes to the BFF,
+# which exchanges the cookie for the access token AccountManager holds and
+# passes it on as a bearer credential. The service still validates it in full --
+# signature, issuer, audience and role -- so the hop grants nothing on its own.
+#
+# These paths used to point at the services directly. That is why they are here
+# rather than in ingress-session.yaml, and it did not work: a browser sends a
+# cookie, the services are STATELESS resource servers that only read a bearer
+# token, and nothing between the two turned one into the other. Every call
+# answered 401 except /scenes, which answered at all only because SceneManager
+# has no security on its classpath.
+#
+# The consequence is the same one ingress-admin.yaml states: the BFF answers
+# with proxy_pass_request_headers off, so an API client that presents its own
+# bearer token here has it discarded. Each service's NodePort is the route for
+# that -- CharacterManager on 30010, RecapManager on 30090, SceneManager on
+# 30080 -- and verify.ps1 already uses 30081 that way for StoryContentManager.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -34,77 +54,46 @@ spec:
     - host: localhost
       http:
         paths:
-          # The prefixes under /choose-your-fate are listed one by one, not as a
-          # catch-all: two services share that root, and a catch-all would hand
-          # one of them the other's traffic. Longest matching prefix wins.
+          # One prefix per service's root, not one per endpoint. The BFF owns
+          # the route table now, so listing the individual gameplay paths here
+          # would be the same knowledge in two places, drifting apart the first
+          # time one of them gains an endpoint.
+          #
+          # /choose-your-fate is a catch-all on purpose, even though two
+          # services share that root. The BFF separates them: a regex sends the
+          # CharacterManager paths one way, an exact match sends
+          # /choose-your-fate/ai/ask to RecapManager, and anything else there
+          # answers 503 rather than reaching a service that was never wired up.
           - path: /scenes
             pathType: Prefix
             backend:
               service:
-                name: scene-manager
+                name: gateway
                 port:
                   name: http
-          - path: /choose-your-fate/ai
+          - path: /choose-your-fate
             pathType: Prefix
             backend:
               service:
-                name: recap-manager
+                name: gateway
                 port:
                   name: http
-          - path: /choose-your-fate/characters
-            pathType: Prefix
-            backend:
-              service:
-                name: character-manager
-                port:
-                  name: http
-          - path: /choose-your-fate/inventories
-            pathType: Prefix
-            backend:
-              service:
-                name: character-manager
-                port:
-                  name: http
-          - path: /choose-your-fate/items
-            pathType: Prefix
-            backend:
-              service:
-                name: character-manager
-                port:
-                  name: http
-          - path: /choose-your-fate/loadout
-            pathType: Prefix
-            backend:
-              service:
-                name: character-manager
-                port:
-                  name: http
-          - path: /choose-your-fate/quests
-            pathType: Prefix
-            backend:
-              service:
-                name: character-manager
-                port:
-                  name: http
-          - path: /choose-your-fate/race-details
-            pathType: Prefix
-            backend:
-              service:
-                name: character-manager
-                port:
-                  name: http
+          # CharacterManager's two /api roots. Not folded into a single /api
+          # prefix: ingress-session.yaml owns /api/accounts with Exact paths,
+          # and a prefix here would be one controller-version change away from
+          # swallowing them.
           - path: /api/character-details
             pathType: Prefix
             backend:
               service:
-                name: character-manager
+                name: gateway
                 port:
                   name: http
           - path: /api/equipment
             pathType: Prefix
             backend:
               service:
-                name: character-manager
+                name: gateway
                 port:
                   name: http
           # The SOAP endpoint that hands out the JWT verification key, and its
