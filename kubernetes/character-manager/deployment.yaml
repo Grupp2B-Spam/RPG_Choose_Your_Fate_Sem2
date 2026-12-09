@@ -47,6 +47,22 @@ spec:
             - name: http
               containerPort: 8010
           env:
+            # Without these the service falls back to the Compose defaults in
+            # application-local.properties and asks localhost:8082 for Keycloak's
+            # signing keys, which nothing in the pod answers. Every request
+            # carrying a token then fails with 500, not 401: the token is never
+            # judged invalid, it cannot be read at all.
+            #
+            # The issuer is the address Keycloak mints into the token, so it is
+            # the one the browser uses. The JWKS URI is fetched by this pod, so
+            # it is the in-cluster Service. They differ on purpose.
+            # These are the names application.properties reads. The KEYCLOAK_*
+            # pair in application-local.properties is for the "local" profile,
+            # which is not active here, so setting those does nothing.
+            - name: OIDC_ISSUER_URI
+              value: http://localhost/auth/realms/choose-your-fate
+            - name: OIDC_BACKCHANNEL_ISSUER_URI
+              value: http://keycloak:8080/auth/realms/choose-your-fate
             - name: SPRING_FLYWAY_LOCATIONS
               value: classpath:db/migration,classpath:dev/migration
             # The database name contains a hyphen, which is why it is quoted in
