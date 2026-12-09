@@ -1,11 +1,11 @@
 <mxfile host="app.diagrams.net" pages="5">
   <diagram name="Alternative - separate indexer" id="arch-alt-indexer">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+    <mxGraphModel dx="1084" dy="563" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="agrp1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 8;fillColor=#eceff1;strokeColor=#90a4ae;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#546e7a;arcSize=6;" value="IDENTITY" vertex="1">
-          <mxGeometry height="230" width="450" x="30" y="380" as="geometry" />
+          <mxGeometry height="302.5" width="500" x="30" y="300" as="geometry" />
         </mxCell>
         <mxCell id="agrp2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 8;fillColor=#fff8e1;strokeColor=#d6a860;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#8d6e28;arcSize=6;" value="CONTENT&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;author-defined&lt;/font&gt;" vertex="1">
           <mxGeometry height="590" width="450" x="30" y="660" as="geometry" />
@@ -19,20 +19,38 @@
         <mxCell id="atitle" parent="1" style="text;html=1;fontSize=26;fontStyle=1;align=center;verticalAlign=middle;" value="Choose Your Fate" vertex="1">
           <mxGeometry height="40" width="800" x="610" y="90" as="geometry" />
         </mxCell>
-        <mxCell id="ac1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="Author / admin client" vertex="1">
-          <mxGeometry height="60" width="200" x="700" y="200" as="geometry" />
+        <mxCell id="ac2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="Client (frontend)" vertex="1">
+          <mxGeometry height="60" width="200" x="910" y="215" as="geometry" />
         </mxCell>
-        <mxCell id="ac2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="Player client (frontend)" vertex="1">
-          <mxGeometry height="60" width="200" x="1120" y="200" as="geometry" />
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-4" edge="1" parent="1" source="agw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.002;exitY=0.392;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;exitPerimeter=0;strokeColor=#FF3333;" target="j3ZsYcbAHFuMNbzkYm-3-3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="395.3" />
+              <mxPoint x="490" y="537.5" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="agw" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;fontStyle=1" value="API Gateway&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot; color=&quot;#555555&quot;&gt;TLS termination · JWT validation · rate limiting · routing&lt;br&gt;/admin/* is its own route group: role requirements, tighter limits&lt;/font&gt;" vertex="1">
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-7" connectable="0" parent="j3ZsYcbAHFuMNbzkYm-3-4" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="HTTP" vertex="1">
+          <mxGeometry relative="1" x="0.1697" y="-4" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="agw" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=15;fontStyle=1" value="API Gateway&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot; color=&quot;#555555&quot;&gt;TLS termination · rate limiting · routing&lt;br&gt;/admin/* is its own route group: role requirements, tighter limits&lt;/font&gt;" vertex="1">
           <mxGeometry height="90" width="500" x="760" y="360" as="geometry" />
         </mxCell>
-        <mxCell id="as1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="AccountManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;identity · login · issues the JWT&lt;/font&gt;" vertex="1">
-          <mxGeometry height="75" width="180" x="270" y="450" as="geometry" />
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-5" edge="1" parent="1" source="as1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="j3ZsYcbAHFuMNbzkYm-3-3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-8" connectable="0" parent="j3ZsYcbAHFuMNbzkYm-3-5" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="Retreive token for account validation" vertex="1">
+          <mxGeometry relative="1" x="-0.3652" y="-1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="as1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="AccountManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;identity · login&lt;/font&gt;" vertex="1">
+          <mxGeometry height="75" width="180" x="230" y="340" as="geometry" />
         </mxCell>
         <mxCell id="adb1" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Account vault&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MySQL&lt;/div&gt;" vertex="1">
-          <mxGeometry height="80" width="80" x="80" y="447.5" as="geometry" />
+          <mxGeometry height="80" width="80" x="70" y="410" as="geometry" />
         </mxCell>
         <mxCell id="as3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="StoryContentManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;write side · chapters · scenes · choices&lt;br&gt;NPCs · item definitions&lt;/font&gt;" vertex="1">
           <mxGeometry height="75" width="180" x="270" y="720" as="geometry" />
@@ -40,25 +58,51 @@
         <mxCell id="adb3" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Story content vault&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MySQL&lt;/div&gt;" vertex="1">
           <mxGeometry height="80" width="80" x="80" y="717.5" as="geometry" />
         </mxCell>
-        <mxCell id="aq2" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=12;fillColor=#ffffff;strokeColor=#999999;" value="SceneUpdateQueue" vertex="1">
+        <mxCell id="aq2" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=12;fillColor=#ffffff;strokeColor=#999999;" value="RabbitMQ" vertex="1">
           <mxGeometry height="56" width="195" x="57.5" y="859" as="geometry" />
         </mxCell>
-        <mxCell id="aq2c" parent="aq2" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="SceneContent.updated" vertex="1">
+        <mxCell id="aq2c" parent="aq2" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="scene-indexer.scene-changed" vertex="1">
           <mxGeometry height="30" width="195" y="26" as="geometry" />
         </mxCell>
         <mxCell id="aidx" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="SceneIndexer&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;builds the read model&lt;br&gt;writes only&lt;/font&gt;&lt;/div&gt;" vertex="1">
           <mxGeometry height="75" width="170" x="70" y="980" as="geometry" />
         </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-9" edge="1" parent="1" source="as4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;strokeColor=#CCCC00;" target="as6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="640" y="1017.5" />
+              <mxPoint x="640" y="927.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-10" connectable="0" parent="j3ZsYcbAHFuMNbzkYm-3-9" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="GraphQL - Validates scene retreival" vertex="1">
+          <mxGeometry relative="1" x="0.1149" y="-2" as="geometry">
+            <mxPoint x="22" y="-2" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-16" edge="1" parent="1" source="as4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="j3ZsYcbAHFuMNbzkYm-3-14">
+          <mxGeometry relative="1" x="-0.0008" as="geometry">
+            <Array as="points">
+              <mxPoint x="660" y="1036.3" />
+              <mxPoint x="660" y="988" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-17" connectable="0" parent="j3ZsYcbAHFuMNbzkYm-3-16" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="&lt;span style=&quot;background-color: rgb(255, 255, 255);&quot;&gt;Publisher — after validation&lt;/span&gt;" vertex="1">
+          <mxGeometry relative="1" x="-0.1769" y="2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
         <mxCell id="as4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="SceneManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;serves scenes · validates choices&lt;br&gt;reads only&lt;/font&gt;" vertex="1">
-          <mxGeometry height="75" width="170" x="280" y="980" as="geometry" />
+          <mxGeometry height="75" width="170" x="252.5" y="980" as="geometry" />
         </mxCell>
         <mxCell id="adb4" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Scene read model&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MongoDB&lt;/div&gt;" vertex="1">
           <mxGeometry height="80" width="80" x="115" y="1120" as="geometry" />
         </mxCell>
-        <mxCell id="aq4" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=11;fillColor=#ffffff;strokeColor=#999999;" value="ChoiceQueue" vertex="1">
-          <mxGeometry height="56" width="240" x="820" y="985" as="geometry" />
+        <mxCell id="aq4" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=11;fillColor=#ffffff;strokeColor=#999999;" value="RabbitMQ" vertex="1">
+          <mxGeometry height="56" width="240" x="780" y="1030" as="geometry" />
         </mxCell>
-        <mxCell id="aq4c" parent="aq4" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="PlayerChoice.made" vertex="1">
+        <mxCell id="aq4c" parent="aq4" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="&lt;li&gt;&lt;code dir=&quot;ltr&quot;&gt;charactermanager.player-choice&lt;/code&gt;&lt;/li&gt;" vertex="1">
           <mxGeometry height="30" width="240" y="26" as="geometry" />
         </mxCell>
         <mxCell id="as6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="StoryPathManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;the history&lt;br&gt;append-only log of beats&lt;/font&gt;" vertex="1">
@@ -79,36 +123,33 @@
         <mxCell id="adb7" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Recap vault&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MySQL&lt;/div&gt;" vertex="1">
           <mxGeometry height="80" width="80" x="1980" y="457.5" as="geometry" />
         </mxCell>
-        <mxCell id="aq5" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=12;fillColor=#ffffff;strokeColor=#999999;" value="TextToSpeechQueue" vertex="1">
-          <mxGeometry height="56" width="180" x="1700" y="585" as="geometry" />
+        <mxCell id="aq5" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=12;fillColor=#ffffff;strokeColor=#999999;" value="RabbitMQ" vertex="1">
+          <mxGeometry height="56" width="210" x="1700" y="585" as="geometry" />
         </mxCell>
-        <mxCell id="aq5c" parent="aq5" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="RecapGenerated" vertex="1">
-          <mxGeometry height="30" width="180" y="26" as="geometry" />
+        <mxCell id="aq5c" parent="aq5" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="text-to-speech-manager.recap-generated" vertex="1">
+          <mxGeometry height="30" width="210" y="26" as="geometry" />
         </mxCell>
-        <mxCell id="as8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="TextToSpeechManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;Knative - scales to zero&lt;br&gt;gRPC + CloudEvents&lt;/font&gt;" vertex="1">
+        <mxCell id="as8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="TextToSpeechManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;scales to zero&amp;nbsp;+ CloudEvents&lt;/font&gt;" vertex="1">
           <mxGeometry height="75" width="180" x="1700" y="700" as="geometry" />
         </mxCell>
         <mxCell id="adb8" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Audio store&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MinIO - audio files&lt;/div&gt;" vertex="1">
           <mxGeometry height="80" width="80" x="1750" y="840" as="geometry" />
         </mxCell>
-        <mxCell id="aext1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="11labs&lt;br&gt;Text-to-Speech&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;external · billed per call&lt;/font&gt;" vertex="1">
+        <mxCell id="aext1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="11labs&lt;br&gt;Text-to-Speech&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;external&lt;/font&gt;" vertex="1">
           <mxGeometry height="75" width="180" x="1960" y="700" as="geometry" />
         </mxCell>
-        <mxCell id="ae1" edge="1" parent="1" source="ac1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.08;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="agw" value="HTTPS">
+        <mxCell id="ae2" edge="1" parent="1" source="ac2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=11;startArrow=none;startFill=0;" target="agw" value="HTTPS">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ae2" edge="1" parent="1" source="ac2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.92;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="agw" value="HTTPS">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="ae3" edge="1" parent="1" source="agw" style="rounded=0;html=1;exitX=0;exitY=0.2;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;startArrow=classic;startFill=1;strokeColor=#FF0000;" target="as1">
+          <mxGeometry relative="1" x="0.272" as="geometry" />
         </mxCell>
-        <mxCell id="ae3" edge="1" parent="1" source="agw" style="rounded=0;html=1;exitX=0;exitY=0.2;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;" target="as1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="540" y="378" />
-              <mxPoint x="540" y="487.53" />
-            </Array>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-2" connectable="0" parent="ae3" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;" value="HTTP" vertex="1">
+          <mxGeometry relative="1" x="0.0176" as="geometry">
+            <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ae4" edge="1" parent="1" source="agw" style="rounded=0;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=10;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;" target="as3" value="&lt;font color=&quot;#777777&quot;&gt;/admin/*&lt;/font&gt;">
+        <mxCell id="ae4" edge="1" parent="1" source="agw" style="rounded=0;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontSize=10;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;strokeColor=#FF0000;" target="as3" value="&lt;font color=&quot;#777777&quot;&gt;/admin/*&lt;/font&gt;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="570" y="405.06" />
@@ -116,25 +157,28 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ae5" edge="1" parent="1" source="agw" style="rounded=0;html=1;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;" target="as4">
+        <mxCell id="ae5" edge="1" parent="1" source="agw" style="rounded=0;html=1;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;strokeColor=#FF0000;" target="as4">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ae7" edge="1" parent="1" source="agw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.82;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;fontSize=10;strokeWidth=1.5;" target="as6" value="&lt;font color=&quot;#777777&quot;&gt;read only&lt;/font&gt;">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1170" y="909" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ae6" edge="1" parent="1" source="agw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.74;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;strokeWidth=1.5;" target="as5">
+        <mxCell id="ae6" edge="1" parent="1" source="agw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.74;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;strokeWidth=1.5;strokeColor=#CC0000;" target="as5">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1130" y="1089" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ae8" edge="1" parent="1" source="agw" style="rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;" target="as7">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-12" connectable="0" parent="ae6" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;" value="HTTP" vertex="1">
+          <mxGeometry relative="1" x="-0.011" y="1" as="geometry">
+            <mxPoint y="-1" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ae8" edge="1" parent="1" source="agw" style="rounded=0;html=1;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;strokeColor=#FF3333;" target="as7">
+          <mxGeometry relative="1" x="-0.0435" as="geometry">
+            <Array as="points">
+              <mxPoint x="1260" y="430" />
+              <mxPoint x="1745" y="430" />
+            </Array>
+          </mxGeometry>
         </mxCell>
         <mxCell id="ae9" edge="1" parent="1" source="as1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=classic;startArrow=classic;strokeColor=#005700;startFill=1;endFill=1;strokeWidth=3;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;fillColor=#008a00;" target="adb1">
           <mxGeometry relative="1" as="geometry" />
@@ -163,35 +207,36 @@
         <mxCell id="aew" edge="1" parent="1" source="aidx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#005700;fontColor=default;fontSize=11;strokeWidth=3;align=center;verticalAlign=middle;fontFamily=Helvetica;labelBackgroundColor=default;startArrow=none;startFill=0;endArrow=classic;endFill=1;fillColor=#008a00;" target="adb4" value="writes">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="aer" edge="1" parent="1" source="as4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#CC0000;fontColor=#CC0000;fontSize=11;startArrow=classic;startFill=1;endArrow=none;endFill=0;strokeWidth=3;" target="adb4" value="reads">
+        <mxCell id="aer" edge="1" parent="1" source="as4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#009999;fontColor=#009999;fontSize=11;startArrow=classic;startFill=1;endArrow=none;endFill=0;strokeWidth=3;" target="adb4" value="reads">
           <mxGeometry relative="1" x="-0.7455" y="-15" as="geometry">
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ae27" edge="1" parent="1" source="as4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;verticalAlign=bottom;" target="aq4" value="Publisher — after validation">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="ae27" edge="1" parent="1" source="as4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;verticalAlign=bottom;" target="aq4" value="Publisher — after validation">
+          <mxGeometry relative="1" x="0.2493" y="-10" as="geometry">
+            <mxPoint x="1" as="offset" />
             <Array as="points">
-              <mxPoint x="680" y="1032.53" />
-              <mxPoint x="680" y="1013.07" />
+              <mxPoint x="490" y="1036.3" />
+              <mxPoint x="490" y="1060" />
+              <mxPoint x="680" y="1060" />
+              <mxPoint x="680" y="1058" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ae29" edge="1" parent="1" source="aq4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0.33;entryY=1;entryDx=0;entryDy=0;fontSize=11;verticalAlign=bottom;" target="as6" value="Consumer — appends the beat">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="ae29" edge="1" parent="1" source="j3ZsYcbAHFuMNbzkYm-3-14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.33;entryY=1;entryDx=0;entryDy=0;fontSize=11;verticalAlign=bottom;" target="as6" value="Consumer — appends the beat">
+          <mxGeometry relative="1" x="-0.0858" as="geometry" />
+        </mxCell>
+        <mxCell id="ae28" edge="1" parent="1" source="aq4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;verticalAlign=top;" target="as5" value="Consumer — applies the effects">
+          <mxGeometry relative="1" x="-0.4432" y="-18" as="geometry">
+            <mxPoint as="offset" />
             <Array as="points">
-              <mxPoint x="1260" y="999" />
+              <mxPoint x="1100" y="1072" />
+              <mxPoint x="1100" y="1107.5" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ae28" edge="1" parent="1" source="aq4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=11;verticalAlign=top;" target="as5" value="Consumer — applies the effects">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1290" y="1027" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ae23" edge="1" parent="1" source="as7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.25;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="as6" value="GET /storypaths/{characterId}">
-          <mxGeometry relative="1" x="-0.1723" y="30" as="geometry">
+        <mxCell id="ae23" edge="1" parent="1" source="as7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.25;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="as6" value="GraphQL retreival of story beats">
+          <mxGeometry relative="1" x="0.0467" as="geometry">
             <mxPoint as="offset" />
             <Array as="points">
               <mxPoint x="1700" y="480" />
@@ -202,11 +247,17 @@
         <mxCell id="ae32" edge="1" parent="1" source="as7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="aq5" value="Publisher">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ae33" edge="1" parent="1" source="aq5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="as8" value="Knative event delivery&lt;br&gt;Generate, persist, then acknowledge">
+        <mxCell id="ae33" edge="1" parent="1" source="aq5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="as8" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ae24" edge="1" parent="1" source="as7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;align=right;" target="as8" value="gRPC GetOrCreateSpeech&lt;br&gt;via Knative activation">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-18" connectable="0" parent="ae33" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;" value="consumer - activate audio generation" vertex="1">
+          <mxGeometry relative="1" x="0.0161" y="-5" as="geometry">
+            <mxPoint x="5" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ae24" edge="1" parent="1" source="as7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;align=right;" target="as8" value="GraphQL retreive audio object">
+          <mxGeometry relative="1" x="0.4688" y="34" as="geometry">
+            <mxPoint as="offset" />
             <Array as="points">
               <mxPoint x="1676" y="516" />
               <mxPoint x="1676" y="737" />
@@ -216,29 +267,48 @@
         <mxCell id="ae25" edge="1" parent="1" source="as8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;verticalAlign=bottom;" target="aext1" value="HTTP">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="aq6" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=12;fillColor=#ffffff;strokeColor=#999999;" value="CharacterUpdateQueue" vertex="1">
-          <mxGeometry height="56" width="195" x="280" y="859" as="geometry" />
+        <mxCell id="aq6" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=12;fillColor=#ffffff;strokeColor=#999999;" value="RabbitMQ" vertex="1">
+          <mxGeometry height="86" width="195" x="280" y="859" as="geometry" />
         </mxCell>
-        <mxCell id="aq6c" parent="aq6" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="ItemDefinition.updated" vertex="1">
+        <mxCell id="aq6c" parent="aq6" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="charactermanager.item-rules" vertex="1">
           <mxGeometry height="30" width="195" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-11" parent="aq6" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="charactermanager.race-definitions" vertex="1">
+          <mxGeometry height="30" width="195" y="56" as="geometry" />
         </mxCell>
         <mxCell id="ae19b" edge="1" parent="1" source="as3" style="rounded=0;html=1;fontSize=11;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;edgeStyle=orthogonalEdgeStyle;" target="aq6" value="Publisher">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="2" edge="1" parent="1" source="aq6" style="rounded=0;html=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.002;entryY=0.569;entryDx=0;entryDy=0;verticalAlign=bottom;entryPerimeter=0;edgeStyle=orthogonalEdgeStyle;" target="as5" value="Consumer">
-          <mxGeometry relative="1" x="0.7679" y="-17" as="geometry">
+        <mxCell id="2" edge="1" parent="1" source="aq6" style="rounded=0;html=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;verticalAlign=bottom;edgeStyle=orthogonalEdgeStyle;" target="as5" value="Consumer">
+          <mxGeometry relative="1" x="0.7371" y="-17" as="geometry">
             <mxPoint x="-1" as="offset" />
             <Array as="points">
-              <mxPoint x="750" y="887" />
-              <mxPoint x="750" y="1112.73" />
+              <mxPoint x="475" y="900" />
+              <mxPoint x="570" y="900" />
+              <mxPoint x="570" y="1126.3" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="adb8-metadata" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Speech metadata vault&lt;br&gt;MySQL&lt;br&gt;jobs / leases / retries" vertex="1">
-          <mxGeometry height="80" width="100" x="2010" y="840" as="geometry" />
+          <mxGeometry height="80" width="100" x="1920" y="840" as="geometry" />
         </mxCell>
-        <mxCell id="adb8-metadata-edge" edge="1" parent="1" source="as8" target="adb8-metadata" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=1;entryX=0.5;entryY=0;" value="Generation state / content hash">
+        <mxCell id="adb8-metadata-edge" edge="1" parent="1" source="as8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=1;entryX=0.5;entryY=0;" target="adb8-metadata" value="Generation state / content hash">
           <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="Keycloak&lt;div&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;OIDC - OAUTH - controls login and registration -&amp;nbsp;&lt;/font&gt;&lt;span style=&quot;color: rgb(85, 85, 85); font-size: 10px; background-color: transparent;&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;span style=&quot;color: rgb(85, 85, 85); font-size: 10px; background-color: transparent;&quot;&gt;issues the JWT&lt;/span&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="75" width="180" x="230" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-14" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=11;fillColor=#ffffff;strokeColor=#999999;" value="RabbitMQ" vertex="1">
+          <mxGeometry height="56" width="240" x="780" y="960" as="geometry" />
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-15" parent="j3ZsYcbAHFuMNbzkYm-3-14" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="storypathmanager.history" vertex="1">
+          <mxGeometry height="30" width="240" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-23" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f8cecc;strokeColor=#b85450;" value="&lt;div&gt;&lt;font style=&quot;font-size: 22px;&quot;&gt;&lt;b&gt;IMPORTANT RULE&lt;/b&gt;&lt;/font&gt;&lt;/div&gt;One important rule for the whole system.&lt;div&gt;Every service validates the bearer token itself, against Keycloak&#39;s signing keys.&lt;/div&gt;&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;Since it will destroy the readability of the whole diagram, the arrows to the keycloak have not been drawn, but should be handled, when creating services.&lt;/div&gt;" vertex="1">
+          <mxGeometry height="132.5" width="520" x="1650" y="1012.5" as="geometry" />
+        </mxCell>
+        <mxCell id="j3ZsYcbAHFuMNbzkYm-3-24" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;Arrow legend&lt;/b&gt;&lt;div&gt;Each colour corresponds to a different type of query.&lt;/div&gt;&lt;div&gt;Green is the queries between vaults and their owner service.&lt;/div&gt;&lt;div&gt;Red is queries between the gateway and a service.&lt;/div&gt;&lt;div&gt;Yellow is verification of allowed data between microservices.&lt;/div&gt;&lt;div&gt;The dark turquoise for when the service can only read from the vault.&lt;/div&gt;" vertex="1">
+          <mxGeometry height="165" width="520" x="1650" y="1175" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
@@ -760,6 +830,75 @@
       </root>
     </mxGraphModel>
   </diagram>
-<diagram name="RecapManager - interface contracts" id="recapmanager-level-2-contracts"><mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="2400" pageHeight="2200" tooltips="1" connect="1" arrows="1" fold="1"><root><mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="title" parent="1" vertex="1" value="RECAP MANAGER - LEVEL 2&#10;RecapManager boundary contracts. Original four pages retained as historical context.&#10;GraphQL replaces RecapManager internal gRPC connections (2026-12-04). RabbitMQ publishing unchanged. StoryPath provider agreement pending." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=16;fillColor=#dae8fc;strokeColor=#6c8ebf;"><mxGeometry x="30" y="20" width="2310" height="100" as="geometry" /></mxCell><mxCell id="frontend" parent="1" vertex="1" value="Frontend&#10;External; no changes" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#d5e8d4;strokeColor=#6c8ebf;"><mxGeometry x="30" y="170" width="240" height="80" as="geometry" /></mxCell><mxCell id="gateway" parent="1" vertex="1" value="Gateway&#10;Verifies AccountManager session&#10;Forwards Keycloak access token" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#e1d5e7;strokeColor=#6c8ebf;"><mxGeometry x="350" y="170" width="300" height="80" as="geometry" /></mxCell><mxCell id="recap" parent="1" vertex="1" value="RecapManager :8090&#10;HTTP server; GraphQL client&#10;Existing AiService + AiTools" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;"><mxGeometry x="820" y="170" width="360" height="100" as="geometry" /></mxCell><mxCell id="story" parent="1" vertex="1" value="StoryPathManager&#10;External GraphQL provider (pending)&#10;Journey includes characterId + ownerSubject" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#fff2cc;strokeColor=#6c8ebf;"><mxGeometry x="1400" y="140" width="370" height="100" as="geometry" /></mxCell><mxCell id="vault" parent="1" vertex="1" value="Recap vault / MySQL&#10;Narrative + checkpoint&#10;Transactional publication outbox" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#d5e8d4;strokeColor=#6c8ebf;"><mxGeometry x="820" y="360" width="360" height="100" as="geometry" /></mxCell><mxCell id="rabbit" parent="1" vertex="1" value="RabbitMQ&#10;Durable topic exchange&#10;Real publishing + confirms" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#ffe6cc;strokeColor=#6c8ebf;"><mxGeometry x="1400" y="340" width="370" height="100" as="geometry" /></mxCell><mxCell id="tts" parent="1" vertex="1" value="TextToSpeechManager&#10;Knative; scales to zero&#10;GraphQL + authenticated CloudEvents&#10;MinIO audio + MySQL metadata" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#fff2cc;strokeColor=#6c8ebf;"><mxGeometry x="1940" y="170" width="400" height="130" as="geometry" /></mxCell><mxCell id="f-g" parent="1" edge="1" source="frontend" target="gateway" value="HTTP(S)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="g-r" parent="1" edge="1" source="gateway" target="recap" value="HTTP POST /choose-your-fate/ai/ask&#10;X-API-VERSION selects 1 or 2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="r-s" parent="1" edge="1" source="recap" target="story" value="GraphQL query getChoicesAfter&#10;POST /graphql" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="r-v" parent="1" edge="1" source="recap" target="vault" value="JPA transaction" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="r-q" parent="1" edge="1" source="recap" target="rabbit" value="AMQP RecapGenerated" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="q-t" parent="1" edge="1" source="rabbit" target="tts" value="External durable queue + consumer&#10;owned by TTS team" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#d79b00;dashed=1;"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="r-t" parent="1" edge="1" source="recap" target="tts" value="GraphQL mutation getOrCreateSpeech&#10;POST /graphql; cache or generate; bounded wait" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#d79b00;dashed=0;"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="http-get" parent="1" vertex="1" value="HTTP INBOUND - POST VERSION 2&#10;POST /choose-your-fate/ai/ask&#10;Authorization: Bearer &lt;Keycloak access token&gt;&#10;X-API-VERSION: 2&#10;Content-Type: application/json&#10;&#10;Request:&#10;{ &quot;characterId&quot;: 1,&#10;  &quot;requestType&quot;: &quot;PATH_SUMMARY&quot;,&#10;  &quot;audio&quot;: true }&#10;requestType: PATH_SUMMARY | CHARACTER_RECAP.&#10;audio defaults false; characterId &gt; 0.&#10;&#10;200 JSON response:&#10;{&#10;  &quot;response&quot;: &quot;The current narrative...&quot;,&#10;  &quot;audioStatus&quot;: &quot;READY&quot;,&#10;  &quot;audioUrl&quot;: &quot;https://audio.example/summary.mp3&quot;,&#10;  &quot;contentHash&quot;: &quot;&lt;64 lowercase hex characters&gt;&quot;&#10;}&#10;&#10;Audio states:&#10;NOT_REQUESTED: audio=false; hash/url=null.&#10;NO_TEXT: no narrative to narrate; hash/url=null.&#10;READY: TTS-provided hash and HTTP(S) audio URL.&#10;PENDING: still generating / HTTP deadline elapsed.&#10;FAILED: TTS reports generation failed.&#10;UNAVAILABLE: lookup failed or response was invalid.&#10;Non-READY states have audioUrl=null. No TTS response: hash=null.&#10;&#10;Returns the requested format, updated before audio lookup.&#10;No separate GET route or RecapController.&#10;Swagger: ai-v2 group." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;"><mxGeometry x="30" y="550" width="750" height="760" as="geometry" /></mxCell><mxCell id="http-post" parent="1" vertex="1" value="HTTP INBOUND - POST VERSION 1 PRESERVED&#10;POST /choose-your-fate/ai/ask&#10;Authorization: Bearer &lt;Keycloak access token&gt;&#10;X-API-VERSION: 1&#10;Content-Type: application/json&#10;&#10;Request:&#10;{ &quot;characterId&quot;: 1, &quot;requestType&quot;: &quot;PATH_SUMMARY&quot; }&#10;requestType: PATH_SUMMARY | CHARACTER_RECAP.&#10;characterId: positive integer, required.&#10;&#10;200 response:&#10;{ &quot;response&quot;: &quot;The current narrative...&quot; }&#10;&#10;Version 1 has no audio lookup or audio response fields.&#10;A saved PATH_SUMMARY update creates an outbox event&#10;from either version. CHARACTER_RECAP does not publish.&#10;Version 2 can request on-demand speech for either format.&#10;&#10;Both versions:&#10;Method-level versions; same AiController, same path.&#10;Keycloak signature/issuer/audience/lifetime checked locally.&#10;Character ownership required; no ADMIN bypass.&#10;Ownership comes from StoryPath response ownerSubject, including empty history.&#10;Checked against the verified Keycloak subject before returning text or invoking AI.&#10;Validation/version: 400; authentication: 401; access: 403;&#10;update conflict: 409; AI failure: 502; history failure: 503.&#10;Audio failure does not discard the successful text.&#10;&#10;No additions: no model call or narrative/outbox write.&#10;Gateway forwards Keycloak access token + X-API-VERSION.&#10;Swagger: ai-v1 group." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;"><mxGeometry x="810" y="550" width="750" height="760" as="geometry" /></mxCell><mxCell id="story-body" parent="1" vertex="1" value="GRAPHQL - STORY PATH REQUEST / RESPONSE&#10;RecapManager -&gt; StoryPathManager; POST /graphql&#10;Authorization: Bearer &lt;Keycloak access token&gt;&#10;HTTPS default; local HTTP; no redirect following.&#10;&#10;query GetChoicesAfter($characterId:Int!,$afterSequence:Long!,&#10;  $pageSize:Int!,$snapshotSequence:Long!) {&#10;  getChoicesAfter(characterId:$characterId,&#10;    afterSequence:$afterSequence,pageSize:$pageSize,&#10;    snapshotSequence:$snapshotSequence) {&#10;    characterId ownerSubject snapshotSequence hasMore&#10;    choices { sequence choiceId fromScene toScene&#10;      description consequence storyWeight }&#10;  }&#10;}&#10;Long: nonnegative signed64 sequence as decimal string.&#10;Int: signed32. Response: data.getChoicesAfter.&#10;Exclusive cursor; fixed snapshot; ascending sequence.&#10;First snapshot=0, later pages echo returned snapshot.&#10;Empty history still returns owner and current checkpoint.&#10;Owner/snapshot must stay constant on every page.&#10;No CharacterManager lookup or separate ownership feed.&#10;Errors, partial data and failed HTTP reads are never empty history.&#10;Canonical consumer SDL: recapManager/contracts/storypath.graphqls&#10;StoryPathManager team must implement/agree this contract." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;"><mxGeometry x="1590" y="550" width="750" height="760" as="geometry" /></mxCell><mxCell id="queue-body" parent="1" vertex="1" value="RABBITMQ - REAL OUTBOUND EVENT&#10;Durable topic exchange: choose-your-fate.recap&#10;Routing key: recap.generated.v2 (both configurable)&#10;Persistent JSON message; messageId = eventId.&#10;&#10;{&#10;  &quot;eventId&quot;: &quot;&lt;UUID stable across delivery retries&gt;&quot;,&#10;  &quot;eventType&quot;: &quot;RecapGenerated&quot;, &quot;eventVersion&quot;: 2,&#10;  &quot;occurredAt&quot;: &quot;&lt;UTC ISO-8601 timestamp&gt;&quot;,&#10;  &quot;characterId&quot;: 1, &quot;requestType&quot;: &quot;PATH_SUMMARY&quot;,&#10;  &quot;throughSequence&quot;: 2, &quot;summaryVersion&quot;: 0,&#10;  &quot;text&quot;: &quot;The saved complete summary...&quot;&#10;}&#10;&#10;Narrative + event saved in one DB transaction.&#10;Worker sends committed outbox records only.&#10;Remove record only after broker ack and no return.&#10;Failures / no bound queue: retain and retry.&#10;At-least-once delivery; TTS reuses jobs by audio identity.&#10;No JWT in messages; broker credentials/ACLs apply.&#10;No caller-selected voice, model, format or audio hash.&#10;TTS computes its hash from text + its own configuration.&#10;TTS owns the durable queue, binding and consumer.&#10;Older queued recap events are accepted as text only." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#ffe6cc;strokeColor=#6c8ebf;"><mxGeometry x="30" y="1350" width="750" height="780" as="geometry" /></mxCell><mxCell id="speech-body" parent="1" vertex="1" value="GRAPHQL - SPEECH REQUEST / RESPONSE&#10;RecapManager -&gt; TextToSpeechManager; POST /graphql&#10;Authorization: Bearer &lt;Keycloak access token&gt;&#10;&#10;mutation GetOrCreateSpeech($text:String!,$waitMillis:Int!) {&#10;  getOrCreateSpeech(text:$text,waitMillis:$waitMillis) {&#10;    contentHash status audioUrl&#10;  }&#10;}&#10;JSON body: query, operationName, variables.&#10;Response: data.getOrCreateSpeech.&#10;status: READY | PENDING | FAILED.&#10;audioUrl: signed URL when READY, empty string otherwise.&#10;TTS alone owns voice/model/format and hash calculation.&#10;Reuse cached/in-flight work before generating.&#10;RabbitMQ primarily generates; mutation may queue a cache miss.&#10;Default wait: 5000ms; caller timeout: wait + 1000ms.&#10;Errors may accompany HTTP 200: inspect errors before data.&#10;HTTP401/403 preserve credential/account rejection.&#10;No audio bytes or provider calls in RecapManager.&#10;Canonical SDL: TTS src/main/resources/graphql/speech.graphqls&#10;Deploy both services together; gRPC endpoint removed." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#fff2cc;strokeColor=#6c8ebf;"><mxGeometry x="810" y="1350" width="750" height="780" as="geometry" /></mxCell><mxCell id="identity" parent="1" vertex="1" value="TTS CONTENT IDENTITY / OWNERSHIP&#10;&#10;TextToSpeechManager alone owns synthesis configuration:&#10;SPEECH_VOICE_ID, SPEECH_MODEL, SPEECH_OUTPUT_FORMAT.&#10;Audio identity is lowercase SHA-256 of these strings:&#10;1. &quot;recap-speech-v1&quot;&#10;2. exact narrative text&#10;3. configured voiceId&#10;4. configured model&#10;5. configured outputFormat&#10;Each UTF-8 string has a 4-byte big-endian byte-length prefix.&#10;Changing text or settings creates a different audio identity.&#10;RecapManager sends text and wait only and forwards the reply.&#10;If no speech response arrives, HTTP contentHash is null.&#10;TTS internal SpeechRequested v2 references a stored job hash.&#10;The metadata vault preserves queued job synthesis settings.&#10;No user-selectable voice endpoint is added.&#10;Audio is owned by TTS, not the recap vault.&#10;&#10;Runtime uses real GraphQL clients, provider adapters and storage.&#10;No runtime ownership/journey/speech mocks.&#10;Unit/connection/CI tests mock Ollama and ElevenLabs only.&#10;StoryPath live connection waits for its owning team's service.&#10;No secrets or identity fields in RabbitMQ messages.&#10;See GraphQL SDLs and RecapGenerated.java." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#d5e8d4;strokeColor=#6c8ebf;"><mxGeometry x="1590" y="1350" width="750" height="780" as="geometry" /></mxCell></root></mxGraphModel></diagram>
-
+  <diagram name="RecapManager - interface contracts" id="recapmanager-level-2-contracts">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="2400" pageHeight="2200" tooltips="1" connect="1" arrows="1" fold="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="RECAP MANAGER - LEVEL 2&#xa;RecapManager boundary contracts. Original four pages retained as historical context.&#xa;GraphQL replaces RecapManager internal gRPC connections (2026-12-04). RabbitMQ publishing unchanged. StoryPath provider agreement pending." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=16;fillColor=#dae8fc;strokeColor=#6c8ebf;">
+          <mxGeometry x="30" y="20" width="2310" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="frontend" parent="1" vertex="1" value="Frontend&#xa;External; no changes" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#d5e8d4;strokeColor=#6c8ebf;">
+          <mxGeometry x="30" y="170" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="gateway" parent="1" vertex="1" value="Gateway&#xa;Verifies AccountManager session&#xa;Forwards Keycloak access token" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#e1d5e7;strokeColor=#6c8ebf;">
+          <mxGeometry x="350" y="170" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="recap" parent="1" vertex="1" value="RecapManager :8090&#xa;HTTP server; GraphQL client&#xa;Existing AiService + AiTools" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;">
+          <mxGeometry x="820" y="170" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="story" parent="1" vertex="1" value="StoryPathManager&#xa;External GraphQL provider (pending)&#xa;Journey includes characterId + ownerSubject" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#fff2cc;strokeColor=#6c8ebf;">
+          <mxGeometry x="1400" y="140" width="370" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="vault" parent="1" vertex="1" value="Recap vault / MySQL&#xa;Narrative + checkpoint&#xa;Transactional publication outbox" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#d5e8d4;strokeColor=#6c8ebf;">
+          <mxGeometry x="820" y="360" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rabbit" parent="1" vertex="1" value="RabbitMQ&#xa;Durable topic exchange&#xa;Real publishing + confirms" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#ffe6cc;strokeColor=#6c8ebf;">
+          <mxGeometry x="1400" y="340" width="370" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="tts" parent="1" vertex="1" value="TextToSpeechManager&#xa;Knative; scales to zero&#xa;GraphQL + authenticated CloudEvents&#xa;MinIO audio + MySQL metadata" style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#fff2cc;strokeColor=#6c8ebf;">
+          <mxGeometry x="1940" y="170" width="400" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="f-g" parent="1" edge="1" source="frontend" target="gateway" value="HTTP(S)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="g-r" parent="1" edge="1" source="gateway" target="recap" value="HTTP POST /choose-your-fate/ai/ask&#xa;X-API-VERSION selects 1 or 2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r-s" parent="1" edge="1" source="recap" target="story" value="GraphQL query getChoicesAfter&#xa;POST /graphql" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r-v" parent="1" edge="1" source="recap" target="vault" value="JPA transaction" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r-q" parent="1" edge="1" source="recap" target="rabbit" value="AMQP RecapGenerated" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#6c8ebf;dashed=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="q-t" parent="1" edge="1" source="rabbit" target="tts" value="External durable queue + consumer&#xa;owned by TTS team" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#d79b00;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r-t" parent="1" edge="1" source="recap" target="tts" value="GraphQL mutation getOrCreateSpeech&#xa;POST /graphql; cache or generate; bounded wait" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;fontSize=12;endArrow=block;strokeColor=#d79b00;dashed=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="http-get" parent="1" vertex="1" value="HTTP INBOUND - POST VERSION 2&#xa;POST /choose-your-fate/ai/ask&#xa;Authorization: Bearer &lt;Keycloak access token&gt;&#xa;X-API-VERSION: 2&#xa;Content-Type: application/json&#xa;&#xa;Request:&#xa;{ &quot;characterId&quot;: 1,&#xa;  &quot;requestType&quot;: &quot;PATH_SUMMARY&quot;,&#xa;  &quot;audio&quot;: true }&#xa;requestType: PATH_SUMMARY | CHARACTER_RECAP.&#xa;audio defaults false; characterId &gt; 0.&#xa;&#xa;200 JSON response:&#xa;{&#xa;  &quot;response&quot;: &quot;The current narrative...&quot;,&#xa;  &quot;audioStatus&quot;: &quot;READY&quot;,&#xa;  &quot;audioUrl&quot;: &quot;https://audio.example/summary.mp3&quot;,&#xa;  &quot;contentHash&quot;: &quot;&lt;64 lowercase hex characters&gt;&quot;&#xa;}&#xa;&#xa;Audio states:&#xa;NOT_REQUESTED: audio=false; hash/url=null.&#xa;NO_TEXT: no narrative to narrate; hash/url=null.&#xa;READY: TTS-provided hash and HTTP(S) audio URL.&#xa;PENDING: still generating / HTTP deadline elapsed.&#xa;FAILED: TTS reports generation failed.&#xa;UNAVAILABLE: lookup failed or response was invalid.&#xa;Non-READY states have audioUrl=null. No TTS response: hash=null.&#xa;&#xa;Returns the requested format, updated before audio lookup.&#xa;No separate GET route or RecapController.&#xa;Swagger: ai-v2 group." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;">
+          <mxGeometry x="30" y="550" width="750" height="760" as="geometry" />
+        </mxCell>
+        <mxCell id="http-post" parent="1" vertex="1" value="HTTP INBOUND - POST VERSION 1 PRESERVED&#xa;POST /choose-your-fate/ai/ask&#xa;Authorization: Bearer &lt;Keycloak access token&gt;&#xa;X-API-VERSION: 1&#xa;Content-Type: application/json&#xa;&#xa;Request:&#xa;{ &quot;characterId&quot;: 1, &quot;requestType&quot;: &quot;PATH_SUMMARY&quot; }&#xa;requestType: PATH_SUMMARY | CHARACTER_RECAP.&#xa;characterId: positive integer, required.&#xa;&#xa;200 response:&#xa;{ &quot;response&quot;: &quot;The current narrative...&quot; }&#xa;&#xa;Version 1 has no audio lookup or audio response fields.&#xa;A saved PATH_SUMMARY update creates an outbox event&#xa;from either version. CHARACTER_RECAP does not publish.&#xa;Version 2 can request on-demand speech for either format.&#xa;&#xa;Both versions:&#xa;Method-level versions; same AiController, same path.&#xa;Keycloak signature/issuer/audience/lifetime checked locally.&#xa;Character ownership required; no ADMIN bypass.&#xa;Ownership comes from StoryPath response ownerSubject, including empty history.&#xa;Checked against the verified Keycloak subject before returning text or invoking AI.&#xa;Validation/version: 400; authentication: 401; access: 403;&#xa;update conflict: 409; AI failure: 502; history failure: 503.&#xa;Audio failure does not discard the successful text.&#xa;&#xa;No additions: no model call or narrative/outbox write.&#xa;Gateway forwards Keycloak access token + X-API-VERSION.&#xa;Swagger: ai-v1 group." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;">
+          <mxGeometry x="810" y="550" width="750" height="760" as="geometry" />
+        </mxCell>
+        <mxCell id="story-body" parent="1" vertex="1" value="GRAPHQL - STORY PATH REQUEST / RESPONSE&#xa;RecapManager -&gt; StoryPathManager; POST /graphql&#xa;Authorization: Bearer &lt;Keycloak access token&gt;&#xa;HTTPS default; local HTTP; no redirect following.&#xa;&#xa;query GetChoicesAfter($characterId:Int!,$afterSequence:Long!,&#xa;  $pageSize:Int!,$snapshotSequence:Long!) {&#xa;  getChoicesAfter(characterId:$characterId,&#xa;    afterSequence:$afterSequence,pageSize:$pageSize,&#xa;    snapshotSequence:$snapshotSequence) {&#xa;    characterId ownerSubject snapshotSequence hasMore&#xa;    choices { sequence choiceId fromScene toScene&#xa;      description consequence storyWeight }&#xa;  }&#xa;}&#xa;Long: nonnegative signed64 sequence as decimal string.&#xa;Int: signed32. Response: data.getChoicesAfter.&#xa;Exclusive cursor; fixed snapshot; ascending sequence.&#xa;First snapshot=0, later pages echo returned snapshot.&#xa;Empty history still returns owner and current checkpoint.&#xa;Owner/snapshot must stay constant on every page.&#xa;No CharacterManager lookup or separate ownership feed.&#xa;Errors, partial data and failed HTTP reads are never empty history.&#xa;Canonical consumer SDL: recapManager/contracts/storypath.graphqls&#xa;StoryPathManager team must implement/agree this contract." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;">
+          <mxGeometry x="1590" y="550" width="750" height="760" as="geometry" />
+        </mxCell>
+        <mxCell id="queue-body" parent="1" vertex="1" value="RABBITMQ - REAL OUTBOUND EVENT&#xa;Durable topic exchange: choose-your-fate.recap&#xa;Routing key: recap.generated.v2 (both configurable)&#xa;Persistent JSON message; messageId = eventId.&#xa;&#xa;{&#xa;  &quot;eventId&quot;: &quot;&lt;UUID stable across delivery retries&gt;&quot;,&#xa;  &quot;eventType&quot;: &quot;RecapGenerated&quot;, &quot;eventVersion&quot;: 2,&#xa;  &quot;occurredAt&quot;: &quot;&lt;UTC ISO-8601 timestamp&gt;&quot;,&#xa;  &quot;characterId&quot;: 1, &quot;requestType&quot;: &quot;PATH_SUMMARY&quot;,&#xa;  &quot;throughSequence&quot;: 2, &quot;summaryVersion&quot;: 0,&#xa;  &quot;text&quot;: &quot;The saved complete summary...&quot;&#xa;}&#xa;&#xa;Narrative + event saved in one DB transaction.&#xa;Worker sends committed outbox records only.&#xa;Remove record only after broker ack and no return.&#xa;Failures / no bound queue: retain and retry.&#xa;At-least-once delivery; TTS reuses jobs by audio identity.&#xa;No JWT in messages; broker credentials/ACLs apply.&#xa;No caller-selected voice, model, format or audio hash.&#xa;TTS computes its hash from text + its own configuration.&#xa;TTS owns the durable queue, binding and consumer.&#xa;Older queued recap events are accepted as text only." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#ffe6cc;strokeColor=#6c8ebf;">
+          <mxGeometry x="30" y="1350" width="750" height="780" as="geometry" />
+        </mxCell>
+        <mxCell id="speech-body" parent="1" vertex="1" value="GRAPHQL - SPEECH REQUEST / RESPONSE&#xa;RecapManager -&gt; TextToSpeechManager; POST /graphql&#xa;Authorization: Bearer &lt;Keycloak access token&gt;&#xa;&#xa;mutation GetOrCreateSpeech($text:String!,$waitMillis:Int!) {&#xa;  getOrCreateSpeech(text:$text,waitMillis:$waitMillis) {&#xa;    contentHash status audioUrl&#xa;  }&#xa;}&#xa;JSON body: query, operationName, variables.&#xa;Response: data.getOrCreateSpeech.&#xa;status: READY | PENDING | FAILED.&#xa;audioUrl: signed URL when READY, empty string otherwise.&#xa;TTS alone owns voice/model/format and hash calculation.&#xa;Reuse cached/in-flight work before generating.&#xa;RabbitMQ primarily generates; mutation may queue a cache miss.&#xa;Default wait: 5000ms; caller timeout: wait + 1000ms.&#xa;Errors may accompany HTTP 200: inspect errors before data.&#xa;HTTP401/403 preserve credential/account rejection.&#xa;No audio bytes or provider calls in RecapManager.&#xa;Canonical SDL: TTS src/main/resources/graphql/speech.graphqls&#xa;Deploy both services together; gRPC endpoint removed." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#fff2cc;strokeColor=#6c8ebf;">
+          <mxGeometry x="810" y="1350" width="750" height="780" as="geometry" />
+        </mxCell>
+        <mxCell id="identity" parent="1" vertex="1" value="TTS CONTENT IDENTITY / OWNERSHIP&#xa;&#xa;TextToSpeechManager alone owns synthesis configuration:&#xa;SPEECH_VOICE_ID, SPEECH_MODEL, SPEECH_OUTPUT_FORMAT.&#xa;Audio identity is lowercase SHA-256 of these strings:&#xa;1. &quot;recap-speech-v1&quot;&#xa;2. exact narrative text&#xa;3. configured voiceId&#xa;4. configured model&#xa;5. configured outputFormat&#xa;Each UTF-8 string has a 4-byte big-endian byte-length prefix.&#xa;Changing text or settings creates a different audio identity.&#xa;RecapManager sends text and wait only and forwards the reply.&#xa;If no speech response arrives, HTTP contentHash is null.&#xa;TTS internal SpeechRequested v2 references a stored job hash.&#xa;The metadata vault preserves queued job synthesis settings.&#xa;No user-selectable voice endpoint is added.&#xa;Audio is owned by TTS, not the recap vault.&#xa;&#xa;Runtime uses real GraphQL clients, provider adapters and storage.&#xa;No runtime ownership/journey/speech mocks.&#xa;Unit/connection/CI tests mock Ollama and ElevenLabs only.&#xa;StoryPath live connection waits for its owning team&#39;s service.&#xa;No secrets or identity fields in RabbitMQ messages.&#xa;See GraphQL SDLs and RecapGenerated.java." style="rounded=1;whiteSpace=wrap;html=0;align=left;verticalAlign=top;spacing=15;fontFamily=monospace;fontSize=13;fillColor=#d5e8d4;strokeColor=#6c8ebf;">
+          <mxGeometry x="1590" y="1350" width="750" height="780" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>
