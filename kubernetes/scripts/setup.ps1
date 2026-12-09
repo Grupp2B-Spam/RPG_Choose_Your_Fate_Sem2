@@ -419,6 +419,41 @@ if (Test-SecretExists 'keycloak-credentials') {
     Write-Note 'Read the admin password with: kubectl -n choose-your-fate get secret keycloak-credentials -o jsonpath="{.data.admin-password}" | base64 -d'
 }
 
+# The GitHub OAuth app Keycloak brokers logins through. Applied rather than
+# created-if-missing, for the same reason as the GHCR one above: these mirror a
+# credential that lives on github.com, so the file on this machine is the truth
+# and re-running has to pick up a change.
+#
+# Empty is a supported state and the common one. Keycloak then creates the
+# provider without a client id, the GitHub button appears, and pressing it ends
+# in "Could not send authentication request to identity provider" -- which is
+# the realm saying the OAuth app was never registered, not a fault.
+#
+# These reach a realm only at import time, into an empty data directory. On a
+# Keycloak that has already imported, this secret changes nothing; set the
+# values in the admin console under Identity Providers instead.
+$githubId     = $env:GITHUB_CLIENT_ID
+$githubSecret = $env:GITHUB_CLIENT_SECRET
+if (-not $githubId)     { $githubId     = $repoEnv.Values['GITHUB_CLIENT_ID'] }
+if (-not $githubSecret) { $githubSecret = $repoEnv.Values['GITHUB_CLIENT_SECRET'] }
+if ($githubId -and $repoEnv.Sources['GITHUB_CLIENT_ID']) {
+    Write-Note "Read the GitHub OAuth app from $($repoEnv.Sources['GITHUB_CLIENT_ID'])."
+}
+$rendered = kubectl create secret generic github-oidc `
+    -n $Namespace `
+    "--from-literal=client-id=$githubId" `
+    "--from-literal=client-secret=$githubSecret" `
+    --dry-run=client -o yaml
+if ($LASTEXITCODE -ne 0) { throw 'could not render the github-oidc secret' }
+$rendered | kubectl apply -f - | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'could not apply the github-oidc secret' }
+if ($githubId) {
+    Write-Ok 'github-oidc'
+} else {
+    Write-Ok 'github-oidc (empty -- the GitHub button will not complete a login)'
+    Write-Note 'To enable it, put GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in .local/github.env and run this again.'
+}
+
 # AccountManager refuses to start without this: it builds the Keycloak client
 # registration at startup and fails with "Set ACCOUNT_OIDC_CLIENT_SECRET to the
 # Keycloak client secret". The value is arbitrary but shared -- the realm in

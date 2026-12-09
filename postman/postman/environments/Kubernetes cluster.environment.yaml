@@ -1,0 +1,20 @@
+name: Kubernetes cluster
+values:
+  - key: keycloak_url
+    value: http://localhost/auth
+    enabled: true
+  - key: account_url
+    value: http://localhost
+    enabled: true
+  - key: character_url
+    value: http://localhost:30010
+    enabled: true
+  - key: scene_url
+    value: http://localhost:30080
+    enabled: true
+  - key: story_url
+    value: http://localhost:30081
+    enabled: true
+  - key: recap_url
+    value: http://localhost:30090
+    enabled: true

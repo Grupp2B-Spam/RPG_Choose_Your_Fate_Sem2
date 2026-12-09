@@ -1,0 +1,59 @@
+# Where this container sends the calls the browser makes.
+#
+# The frontend is served as static files and talks to the backend over the same
+# origin, so this file decides what "the backend" means. That differs between
+# the two ways the system runs, which is why the addresses are variables rather
+# than literals. The gateway service already uses NGINX_ENVSUBST_FILTER the same
+# way; only names starting with CYF_ are substituted, so nginx keeps its own
+# $uri, $remote_addr and the set-variables below.
+#
+# Compose (the defaults): the services sit on the same user-defined network and
+# answer on their own ports.
+#
+# Kubernetes: every service answers on port 80 behind one ingress, so both
+# addresses become the ingress and CYF_UPSTREAM_HOST has to be the hostname the
+# ingress routes on. All four ingress objects require Host: localhost; without
+# it they answer 404.
+#
+# The addresses stay in set-variables so nginx resolves them per request rather
+# than at startup. That needs a resolver, and Docker only runs one on a
+# user-defined network - on the default bridge 127.0.0.11 refuses the
+# connection, so a plain `docker run` must still pass --network.
+
+server {
+    listen 80;
+
+    resolver ${CYF_RESOLVER} ipv6=off;
+
+    # The account routes go straight to account-manager, not through the gateway.
+    # The anchoring $ is correct here: nginx matches a location against the
+    # normalised URI without the query string. (The dev server's proxy does not -
+    # see the note in vite.config.ts.)
+    location ~ ^/(api/accounts/(me|csrf)|oauth2/authorization/keycloak|login/oauth2/code/keycloak|auth/keycloak/logout)$ {
+        access_log off;
+        set $account_manager ${CYF_ACCOUNT_MANAGER};
+        proxy_pass $account_manager;
+        proxy_set_header Host ${CYF_UPSTREAM_HOST};
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location ^~ /choose-your-fate/ {
+        set $gateway ${CYF_GATEWAY};
+        proxy_pass $gateway;
+        proxy_set_header Host ${CYF_UPSTREAM_HOST};
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location ^~ /scenes/ {
+        set $gateway ${CYF_GATEWAY};
+        proxy_pass $gateway;
+        proxy_set_header Host ${CYF_UPSTREAM_HOST};
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location / {
+        root /usr/share/nginx/html;
+        index index.html;
+        try_files $uri $uri/ /index.html;
+    }
+}

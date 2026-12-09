@@ -185,21 +185,39 @@ spec:
             # for out of its own copy. If the two disagree, Keycloak refuses
             # the login with "Invalid parameter: redirect_uri" and says
             # nothing about which side is wrong -- so both read the same
-            # address, and it is the one address the front door answers on.
+            # address, and it is the address the frontend is served on.
+            #
+            # Port 5173 rather than the ingress, because the frontend is not a
+            # cluster workload. It runs as its own container or as the Vite dev
+            # server, both on 5173, and the browser talks to that rather than to
+            # the ingress. The day the frontend is deployed behind the ingress
+            # this becomes http://localhost again, in both files at once.
             #
             # Changing this does not reach a Keycloak that has already
             # started: a realm is imported only into an empty data directory.
             # The README says how to reset it.
             - name: ACCOUNT_WEB_ORIGIN
-              value: http://localhost
-            # GitHub as a brokered identity provider. Deliberately left empty:
-            # the realm still imports and the provider is still created, it
-            # just cannot complete a login. Real values are OAuth app
-            # credentials and do not belong in a manifest.
+              value: http://localhost:5173
+            # GitHub as a brokered identity provider. These are the credentials
+            # of an OAuth app on github.com, so they cannot live in a manifest.
+            # setup.ps1 creates the secret from .local/github.env, and writes
+            # empty strings when that file is absent. Empty is a working state:
+            # the realm still imports and the provider is still created, the
+            # GitHub button just cannot complete a login.
+            #
+            # Like the origin above, these reach a realm only at import time.
+            # Filling them in for a Keycloak that has already imported changes
+            # nothing; the admin console is the way to fix a running instance.
             - name: GITHUB_CLIENT_ID
-              value: ""
+              valueFrom:
+                secretKeyRef:
+                  name: github-oidc
+                  key: client-id
             - name: GITHUB_CLIENT_SECRET
-              value: ""
+              valueFrom:
+                secretKeyRef:
+                  name: github-oidc
+                  key: client-secret
           startupProbe:
             httpGet:
               path: /auth/health/ready
