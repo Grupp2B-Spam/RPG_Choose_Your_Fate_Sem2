@@ -480,6 +480,13 @@ Measured on 9 December, CharacterManager on 30010:
 The 403 is the interesting column: the service is reading the role inside the
 token, not merely checking that a token exists.
 
+`postman/choose-your-fate-cluster.postman_collection.json` is that table as a
+runnable collection, plus the front-door half. Import it, fill in the two
+password variables from the realm file, and turn off SSL certificate
+verification -- the ingress certificate is self-signed. Every request asserts
+its status code, so the Collection Runner gives a pass or a fail rather than
+thirteen bodies to read.
+
 **To exercise the cookie path instead**, Postman has to do what a browser does
 -- follow `/oauth2/authorization/keycloak`, post the Keycloak login form, and
 keep `ACCOUNT_SESSION` in its cookie jar. There is no shortcut: AccountManager

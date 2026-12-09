@@ -1,0 +1,254 @@
+{
+  "info": {
+    "name": "Choose Your Fate - cluster",
+    "description": "Tests the local Kubernetes deployment, not Compose.\n\nWhat it is for: showing that the two ways into the system behave differently on purpose. A bearer token works against a service's own NodePort and is discarded at the front door; a browser session works at the front door and does not exist anywhere else.\n\nBefore running:\n\n1. Fill in the collection variables `playerPassword` and `authorPassword`. Both are in `microservices/auth/choose-your-fate-realm.json` under `users[].credentials[0].value`. They are seeded test users for the local realm.\n2. Turn OFF Settings - General - SSL certificate verification. The ingress certificate is self-signed.\n3. Run the folders in order. Folder 1 stores the tokens the rest use.\n\nEvery request asserts its status code, so Collection Runner gives a pass or fail rather than something to read.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "frontDoor", "value": "https://localhost", "description": "The ingress. One host, TLS terminated there, self-signed certificate." },
+    { "key": "keycloak", "value": "http://localhost/auth", "description": "Keycloak through the ingress, on the /auth prefix." },
+    { "key": "characterManager", "value": "http://localhost:30010", "description": "NodePort, straight to the service, past the ingress and the BFF." },
+    { "key": "storyContentManager", "value": "http://localhost:30081" },
+    { "key": "playerPassword", "value": "", "description": "From microservices/auth/choose-your-fate-realm.json. Not stored here on purpose." },
+    { "key": "authorPassword", "value": "", "description": "From microservices/auth/choose-your-fate-realm.json. Not stored here on purpose." },
+    { "key": "playerToken", "value": "" },
+    { "key": "authorToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Tokens",
+      "description": "No browser needed. The realm's `choose-your-fate-web` client is public with direct access grants enabled, so the password grant works.",
+      "item": [
+        {
+          "name": "Token for player",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('carries an access token', () => pm.expect(body.access_token).to.be.a('string'));",
+                  "pm.collectionVariables.set('playerToken', body.access_token);",
+                  "",
+                  "// The roles the services read. USER but not ADMIN is what makes",
+                  "// the 403 in folder 2 a role decision rather than a missing token.",
+                  "const claims = JSON.parse(atob(body.access_token.split('.')[1]));",
+                  "const roles = (claims.realm_access || {}).roles || [];",
+                  "pm.test('has USER', () => pm.expect(roles).to.include('USER'));",
+                  "pm.test('does not have ADMIN', () => pm.expect(roles).to.not.include('ADMIN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "client_id", "value": "choose-your-fate-web" },
+                { "key": "username", "value": "player" },
+                { "key": "password", "value": "{{playerPassword}}" },
+                { "key": "scope", "value": "openid" }
+              ]
+            },
+            "url": { "raw": "{{keycloak}}/realms/choose-your-fate/protocol/openid-connect/token" },
+            "description": "Keycloak is inside the cluster but perfectly reachable: ingress-auth.yaml routes /auth to it."
+          }
+        },
+        {
+          "name": "Token for author",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('authorToken', body.access_token);",
+                  "const claims = JSON.parse(atob(body.access_token.split('.')[1]));",
+                  "const roles = (claims.realm_access || {}).roles || [];",
+                  "pm.test('has ADMIN', () => pm.expect(roles).to.include('ADMIN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "client_id", "value": "choose-your-fate-web" },
+                { "key": "username", "value": "author" },
+                { "key": "password", "value": "{{authorPassword}}" },
+                { "key": "scope", "value": "openid" }
+              ]
+            },
+            "url": { "raw": "{{keycloak}}/realms/choose-your-fate/protocol/openid-connect/token" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. The service is the security boundary",
+      "description": "Straight to CharacterManager on its NodePort, past the ingress and past the BFF. Nothing in front of it has checked anything, so whatever happens here is the service's own doing.\n\nThe three outcomes are the point: 401 says a lock exists, 403 says the service read the role inside the token, 200 says it let the right caller through.",
+      "item": [
+        {
+          "name": "race-details, no token -> 401",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-API-VERSION", "value": "1" }],
+            "url": { "raw": "{{characterManager}}/choose-your-fate/race-details" }
+          }
+        },
+        {
+          "name": "race-details, player -> 200",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{playerToken}}" },
+              { "key": "X-API-VERSION", "value": "1" }
+            ],
+            "url": { "raw": "{{characterManager}}/choose-your-fate/race-details" }
+          }
+        },
+        {
+          "name": "characters, player -> 403",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403, not 401 -- the token is valid, the role is not enough', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{playerToken}}" },
+              { "key": "X-API-VERSION", "value": "1" }
+            ],
+            "url": { "raw": "{{characterManager}}/choose-your-fate/characters" }
+          }
+        },
+        {
+          "name": "characters, author -> 200",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authorToken}}" },
+              { "key": "X-API-VERSION", "value": "1" }
+            ],
+            "url": { "raw": "{{characterManager}}/choose-your-fate/characters" }
+          }
+        },
+        {
+          "name": "characters/all/view, player -> 200",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{playerToken}}" },
+              { "key": "X-API-VERSION", "value": "1" }
+            ],
+            "url": { "raw": "{{characterManager}}/choose-your-fate/characters/all/view" },
+            "description": "The same player the previous request refused. A different endpoint, a different rule."
+          }
+        },
+        {
+          "name": "story content admin, player -> 403",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{playerToken}}" },
+              { "key": "X-API-VERSION", "value": "1" }
+            ],
+            "url": { "raw": "{{storyContentManager}}/admin/v1/scenes" },
+            "description": "A second service reaching the same conclusion about the same token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. The front door only takes a session",
+      "description": "The same requests at https://localhost. Everything a browser can reach goes through the BFF, and the BFF answers with `proxy_pass_request_headers off` -- it drops what came in and puts back only what the service needs.\n\nThat is why a valid token gets 401 here. It is not broken; it is the thing that makes a smuggled Authorization header impossible rather than merely unlikely.",
+      "item": [
+        {
+          "name": "a valid token at the front door -> 401",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401 -- the BFF discarded the token and asked for a session', () => pm.response.to.have.status(401));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authorToken}}" },
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" },
+              { "key": "X-API-VERSION", "value": "1" }
+            ],
+            "url": { "raw": "{{frontDoor}}/choose-your-fate/characters" }
+          }
+        },
+        {
+          "name": "no X-Requested-With -> 403",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-API-VERSION", "value": "1" }],
+            "url": { "raw": "{{frontDoor}}/choose-your-fate/characters" },
+            "description": "The cross-site write guard. A cross-site form cannot set a custom header without starting a CORS preflight, and nothing here answers one."
+          }
+        },
+        {
+          "name": "no session -> 401",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" },
+              { "key": "X-API-VERSION", "value": "1" }
+            ],
+            "url": { "raw": "{{frontDoor}}/scenes/any" }
+          }
+        },
+        {
+          "name": "a route nobody wired up -> 503",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('503, not 404 -- the BFF says so itself', () => pm.response.to.have.status(503));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" },
+              { "key": "X-API-VERSION", "value": "1" }
+            ],
+            "url": { "raw": "{{frontDoor}}/choose-your-fate/journeys" },
+            "description": "Routed to the BFF, which has no location for it and says so in JSON rather than letting it reach a service that was never integrated. /quests would not do: it is one of the paths the BFF gained when these routes moved behind it."
+          }
+        },
+        {
+          "name": "login redirect names the frontend origin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('302', () => pm.response.to.have.status(302));",
+                  "const loc = pm.response.headers.get('location') || '';",
+                  "pm.test('goes to Keycloak', () => pm.expect(loc).to.include('/auth/realms/choose-your-fate/protocol/openid-connect/auth'));",
+                  "pm.test('redirect_uri is the frontend, not the ingress', () => pm.expect(loc).to.include('redirect_uri=http://localhost:5173/login/oauth2/code/keycloak'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": { "followRedirects": false },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{frontDoor}}/oauth2/authorization/keycloak" },
+            "description": "The SPA is served from the host, not from the cluster, so the browser's origin is the dev server's. ACCOUNT_WEB_ORIGIN has to match it byte for byte or Keycloak refuses with Invalid parameter: redirect_uri."
+          }
+        }
+      ]
+    }
+  ]
+}
