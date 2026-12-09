@@ -27,6 +27,21 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
+        <!-- Sessions in account-vault rather than in this pod's heap, so the
+             deployment can run more than one replica and survive a restart.
+
+             This is Boot's module, not Spring Session's own spring-session-jdbc.
+             Boot 4 split autoconfiguration out of spring-boot-autoconfigure into a
+             module per technology, and spring-session-jdbc carries no
+             AutoConfiguration.imports of its own. Depending on it alone puts the
+             library on the classpath with nothing to wire it up: the application
+             starts, the schema is created, and sessions quietly stay in Tomcat's
+             heap. This artifact brings the library and the autoconfiguration.
+             Version comes from the Spring Boot parent. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-session-jdbc</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>

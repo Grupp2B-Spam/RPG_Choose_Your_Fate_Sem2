@@ -19,6 +19,21 @@ metadata:
     app.kubernetes.io/component: service
     app.kubernetes.io/part-of: choose-your-fate
 spec:
+  # Still 1, but no longer because it has to be.
+  #
+  # Sessions used to live in this pod's heap, so a second replica held a different
+  # set of them and a request landing on it was signed out. Since account-manager
+  # stores sessions in account-vault (spring-boot-session-jdbc, and
+  # db/create_spring_session.sql beside the service's other tables) that is no
+  # longer true: a session created by one pod is read by any of them, and a rolling
+  # restart no longer signs everyone out. Verified on this cluster -- a session
+  # survived two full pod replacements and was served afterwards by pods that had
+  # started after it was created.
+  #
+  # Raise this to 2 together with an image that carries the change. The tag below
+  # predates it, and replicas: 2 against an older image is the in-memory behaviour
+  # again, which fails intermittently rather than loudly. That ordering is the whole
+  # point: the number and the image have to move together.
   replicas: 1
   selector:
     matchLabels:
