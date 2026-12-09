@@ -2072,8 +2072,21 @@ database on one laptop. What is written down is how to recreate them.
   and that is not in this cluster -- so the last hop of a successful login is a
   404 from the ingress controller. The BFF's own `location /` points at a
   `frontend` Service that does not exist, which answers 502 rather than
-  silently going somewhere else. Everything behind the login works; there is
-  just no page to look at it with.
+  silently going somewhere else.
+
+  There is a page to look at it with, but it is not a cluster workload: it runs
+  as a container on the developer's machine, built from
+  `choose-your-fate-frontend`, and the browser talks to that on 5173 rather than
+  to the ingress. Start it with:
+
+      docker build -t choose-your-fate-frontend:local choose-your-fate-frontend
+      docker run -d --name cyf-frontend --network cyf -p 5173:80         -e CYF_ACCOUNT_MANAGER=http://host.docker.internal         -e CYF_GATEWAY=http://host.docker.internal:30083         -e CYF_UPSTREAM_HOST=localhost         -e CYF_RESOLVER=127.0.0.11         choose-your-fate-frontend:local
+
+  The two addresses differ on purpose. Login and profile go to the ingress,
+  which routes them to the BFF. Gameplay goes to 30083, the gateway's NodePort,
+  because the ingress sends `/choose-your-fate/characters` and its siblings
+  straight to character-manager, which answers only to a Bearer token -- and a
+  browser carries a session cookie instead. See `gateway/nodeport.yaml`.
 
   The history below is kept because it explains the shape of what is deployed.
   It changed shape on 4 December. RecapManager and TextToSpeechManager no
