@@ -9,6 +9,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
+import jakarta.servlet.http.Cookie;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -92,18 +92,23 @@ class KeycloakLoginFlowTest {
                 .andExpect(status().isFound()).andReturn();
         var parameters = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl()).build().getQueryParams();
         nonce = URLDecoder.decode(parameters.getFirst("nonce"), StandardCharsets.UTF_8);
-        var session = (MockHttpSession) start.getRequest().getSession(false);
-        var callback = mvc.perform(get("/login/oauth2/code/keycloak").session(session)
+        // Sessions live in account-vault now, not in this request. Spring Session
+        // carries them in the SESSION cookie, so the mock request has no HttpSession
+        // of its own to hand on. Chaining by cookie is what a browser does anyway.
+        Cookie session = start.getResponse().getCookie("SESSION");
+        var callback = mvc.perform(get("/login/oauth2/code/keycloak").cookie(session)
                         .param("state", URLDecoder.decode(parameters.getFirst("state"), StandardCharsets.UTF_8)).param("code", "one-time-code"))
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("http://localhost:5173/account")).andReturn();
-        var signedIn = (MockHttpSession) callback.getRequest().getSession(false);
-        mvc.perform(get("/api/accounts/me").session(signedIn))
+        // Logging in rotates the session id, so the callback hands back a new cookie.
+        Cookie rotated = callback.getResponse().getCookie("SESSION");
+        Cookie signedIn = rotated != null ? rotated : session;
+        mvc.perform(get("/api/accounts/me").cookie(signedIn))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("player@example.com"))
                 .andExpect(jsonPath("$.subject").value("keycloak-player-id"))
                 .andExpect(jsonPath("$.profile").isEmpty());
-        mvc.perform(get("/api/accounts/gateway-session").session(signedIn)
+        mvc.perform(get("/api/accounts/gateway-session").cookie(signedIn)
                         .header("X-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isNoContent())
                 .andExpect(header().string("X-Access-Token", "server-held-access-token"));
