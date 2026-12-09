@@ -79,6 +79,8 @@ spec:
               value: jdbc:mysql://storypath-vault:3306/storypath
             - name: STORYPATH_DB_USER
               value: storypath
+            - name: STORYPATH_CHARACTER_MANAGER_URL
+              value: http://character-manager:80
             - name: STORYPATH_DB_PASSWORD
               valueFrom:
                 secretKeyRef:

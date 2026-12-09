@@ -18,9 +18,11 @@ import org.springframework.stereotype.Controller;
 @Controller
 class StoryPathQuery {
     private final ChoiceHistory history;
+    private final CharacterOwnership ownership;
 
-    StoryPathQuery(ChoiceHistory history) {
+    StoryPathQuery(ChoiceHistory history, CharacterOwnership ownership) {
         this.history = history;
+        this.ownership = ownership;
     }
 
     @QueryMapping
@@ -35,8 +37,8 @@ class StoryPathQuery {
         ChoiceEvent.requireIdentifier(characterId, "characterId");
         checkPageSize(limit);
         Long snapshot = snapshotSequence == null ? null : parseSequence(snapshotSequence);
-        return history.read(characterId, caller.getClaimAsString("iss"), caller.getSubject(),
-                parseSequence(afterSequence), snapshot, limit);
+        ownership.requireOwner(characterId, caller);
+        return history.read(characterId, parseSequence(afterSequence), snapshot, limit);
     }
 
     @QueryMapping
@@ -53,8 +55,8 @@ class StoryPathQuery {
         }
         checkPageSize(pageSize);
         // Reuse the same issuer/subject ownership check as the raw history query.
-        var page = history.read(Integer.toString(characterId), caller.getClaimAsString("iss"), caller.getSubject(),
-                afterSequence, snapshotSequence == 0 ? null : snapshotSequence, pageSize);
+        ownership.requireOwner(Integer.toString(characterId), caller);
+        var page = history.read(Integer.toString(characterId), afterSequence, snapshotSequence == 0 ? null : snapshotSequence, pageSize);
         var choices = page.choices().stream().map(StoryPathQuery::recapChoice).toList();
         return new JourneyPage(characterId, caller.getSubject(), page.snapshotSequence(), page.hasMore(), choices);
     }

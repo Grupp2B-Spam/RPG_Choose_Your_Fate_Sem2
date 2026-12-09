@@ -67,7 +67,7 @@ services:
     command:
       - /bin/sh
       - -ec
-      - 'test -n "$$ACCOUNT_GATEWAY_SECRET" || { echo "Set ACCOUNT_GATEWAY_SECRET in the root .env for both Gateway and AccountManager" >&2; exit 1; }; exec nginx -g "daemon off;"'
+      - 'test -n "$$ACCOUNT_GATEWAY_SECRET" || { echo "Set ACCOUNT_GATEWAY_SECRET in the root .env for both Gateway and AccountManager" >&2; exit 1; }; exec /docker-entrypoint.sh nginx -g "daemon off;"'
     ports:
       - "127.0.0.1:8083:8080"
     volumes:

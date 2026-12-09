@@ -10,6 +10,21 @@ import org.springframework.context.annotation.Configuration;
 public class RabbitConfig {
 
     @Bean
+    public TopicExchange sceneManagerExchange() {
+        return new TopicExchange("scenemanager.events", true, false);
+    }
+
+    @Bean
+    public Queue playerChoiceQueue() {
+        return QueueBuilder.durable("charactermanager.player-choice").build();
+    }
+
+    @Bean
+    public Binding playerChoiceBinding() {
+        return BindingBuilder.bind(playerChoiceQueue()).to(sceneManagerExchange()).with("player-choice.made");
+    }
+
+    @Bean
     public MessageConverter jsonMessageConverter() {
         return new JacksonJsonMessageConverter();
     }

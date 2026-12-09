@@ -73,6 +73,7 @@ class JourneyDeletionContractTest {
     private static HttpServer jwks;
 
     @Autowired JdbcClient db;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean CharacterOwnership ownership;
     @Autowired ChoiceHistory history;
     @Autowired JourneyDeletion deletion;
     @Autowired ObjectMapper json;
@@ -109,6 +110,7 @@ class JourneyDeletionContractTest {
 
     @BeforeEach
     void prepareDatabase() {
+        CharacterOwnershipFixture.configure(ownership, db);
         // Test dialect schema only; the MySQL migrations are unchanged.
         db.sql("""
                 CREATE TABLE IF NOT EXISTS character_journey (

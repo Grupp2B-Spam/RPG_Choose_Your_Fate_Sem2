@@ -34,7 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Real GraphQL HTTP + JWT/JWKS + ownership SQL, without Docker or external providers. */
+/** Real GraphQL HTTP and JWT/JWKS with a simulated CharacterManager ownership lookup. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:recap-contract;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa", "spring.datasource.password=",
@@ -58,6 +58,7 @@ class RecapOwnershipContractTest {
     private static RSAKey key;
     private static HttpServer jwks;
     @Autowired JdbcClient db;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean CharacterOwnership ownership;
     @Autowired ChoiceHistory history;
     @Autowired ObjectMapper json;
     @LocalServerPort int port;
@@ -83,6 +84,7 @@ class RecapOwnershipContractTest {
 
     @BeforeEach
     void prepareDatabase() {
+        CharacterOwnershipFixture.configure(ownership, db);
         // Test dialect schema only. Production MySQL migrations remain unchanged.
         db.sql("""
                 CREATE TABLE IF NOT EXISTS character_journey (

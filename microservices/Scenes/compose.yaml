@@ -12,6 +12,7 @@ services:
     volumes:
       - mongo_data:/data/db
       - ./mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+      - ./mongo/seed-demo-scenes.js:/docker-entrypoint-initdb.d/seed-demo-scenes.js:ro
     ports:
       - "127.0.0.1:27017:27017"
     healthcheck:

@@ -31,24 +31,24 @@ export default function Game() {
     const cache = useRef(new Map<string, SceneResponse>());
     const lifetime = useRef<AbortController | null>(null);
 
-    const prefetchDestinations = useCallback(async (sceneId: string, signal: AbortSignal) => {
+    const prefetchDestinations = useCallback(async (sceneId: string, characterId: number, signal: AbortSignal) => {
         try {
             const destinations = await loadNextScenes(sceneId, signal);
             await Promise.allSettled(destinations.map(async ({ id }) => {
-                const next = await loadScene(id, signal);
-                if (!signal.aborted) cache.current.set(String(id), next);
+                const next = await loadScene(id, characterId, signal);
+                if (!signal.aborted) cache.current.set(`${characterId}:${id}`, next);
             }));
         } catch {
             // Prefetch is optional. A selected destination is loaded normally if absent.
         }
     }, []);
 
-    const showScene = useCallback(async (id: string | number, signal: AbortSignal) => {
-        const next = cache.current.get(String(id)) ?? await loadScene(id, signal);
+    const showScene = useCallback(async (id: string | number, characterId: number, signal: AbortSignal) => {
+        const next = cache.current.get(`${characterId}:${id}`) ?? await loadScene(id, characterId, signal);
         if (signal.aborted) return;
         setScene(toDialogScene(next));
         setVisit((current) => current + 1);
-        void prefetchDestinations(String(id), signal);
+        void prefetchDestinations(String(id), characterId, signal);
     }, [prefetchDestinations]);
 
     useEffect(() => {
@@ -61,7 +61,7 @@ export default function Game() {
                 if (!Number.isSafeInteger(characterId) || characterId <= 0) throw new Error("No character selected.");
                 const character = await loadCharacter(characterId, controller.signal);
                 if (character.sceneId === "") throw new Error("The character has no current scene.");
-                await showScene(character.sceneId, controller.signal);
+                await showScene(character.sceneId, characterId, controller.signal);
             } catch (reason) {
                 if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Failed to load game.");
             } finally {
@@ -88,7 +88,7 @@ export default function Game() {
                 return;
             }
             setRetryScene(receipt.nextSceneId);
-            await showScene(receipt.nextSceneId, signal);
+            await showScene(receipt.nextSceneId, characterId, signal);
             setRetryScene(null);
         } catch (reason) {
             if (!signal.aborted) setError(reason instanceof Error ? reason.message : "The choice could not be completed.");
@@ -105,7 +105,9 @@ export default function Game() {
         setTransitioning(true);
         try {
             // The choice was already accepted: retry the read, never republish the action.
-            await showScene(retryScene, signal);
+            const characterId = Number(sessionStorage.getItem("characterId"));
+            if (!Number.isSafeInteger(characterId) || characterId <= 0) throw new Error("No character selected.");
+            await showScene(retryScene, characterId, signal);
             setRetryScene(null);
             setError(null);
         } catch (reason) {

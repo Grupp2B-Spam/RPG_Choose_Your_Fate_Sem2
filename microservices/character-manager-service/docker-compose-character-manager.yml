@@ -11,6 +11,7 @@ services:
       MYSQL_URI: jdbc:mysql://character-vault:3306/character-vault
       MYSQL_USERNAME: root
       MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:dev/migration
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-rabbitmq}

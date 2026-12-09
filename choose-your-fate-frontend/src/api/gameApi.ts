@@ -16,8 +16,8 @@ export const createCharacter = (name: string, raceDetailsId: number) =>
 export const loadLoadout = (id: number, signal?: AbortSignal) =>
   apiGet<Loadout>(`loadout/${id}`, { signal });
 
-export async function loadScene(id: string | number, signal?: AbortSignal) {
-  const scene = await apiGet<SceneResponse>(`/scenes/${encodeURIComponent(id)}`, { signal });
+export async function loadScene(id: string | number, characterId: number, signal?: AbortSignal) {
+  const scene = await apiGet<SceneResponse>(`/scenes/${encodeURIComponent(id)}?characterId=${encodeURIComponent(characterId)}`, { signal });
   if (!Array.isArray(scene.choices) || typeof scene.text !== "string") {
     throw new Error("The scene service has not supplied playable scene text and choices.");
   }

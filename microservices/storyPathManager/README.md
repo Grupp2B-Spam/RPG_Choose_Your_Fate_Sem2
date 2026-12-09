@@ -12,7 +12,7 @@ docker compose up --build -d storypath-manager
 
 Run `docker compose up --build -d` for the default stack, or `docker compose --profile prod up --build -d` to include Recap Manager. On the Compose network, Recap Manager defaults to `http://storypath-manager:8080/graphql`. From the host, Story Path Manager is available at `http://localhost:8091/graphql`.
 
-StoryPath and Recap use the same configured Keycloak realm and API audience. Recap forwards the verified bearer token; StoryPath validates it independently and authorizes the character using its issuer/subject ownership binding. Numeric AccountManager IDs and internal identity headers are not used.
+StoryPath and Recap use the same configured Keycloak realm and API audience. Recap forwards the bearer token; StoryPath validates it independently and forwards it to CharacterManager's owner-scoped character lookup. Numeric AccountManager IDs and internal identity headers are not used.
 
 ### Keycloak configuration for both history queries
 
@@ -32,20 +32,13 @@ Docker DNS. No local signing keys or runtime identity mocks are installed.
 MySQL is available locally on port `3311`, and Flyway initializes and updates
 its schema. RabbitMQ uses port `5672`, with management on `15672`.
 
-### Bind a character to its owner
+### Character ownership
 
-Use a verified Keycloak subject and issuer. The character ID must match the one in incoming events. Ownership is provisioned in this service's database by a trusted operator.
-
-```powershell
-docker compose exec storypath-db mysql -u storypath -p storypath
-```
-
-```sql
-INSERT INTO character_owner (character_id, issuer, subject)
-VALUES ('char-123', 'http://localhost:8082/realms/choose-your-fate', 'verified-keycloak-subject');
-```
-
-Choices may be ingested before ownership is provisioned. The history becomes readable after the binding exists. This model assumes character IDs are permanent and belong to one owner.
+Each history query checks the positive numeric character ID with CharacterManager,
+using the caller's verified bearer token. Set `STORYPATH_CHARACTER_MANAGER_URL` to
+the CharacterManager base URL (Compose and Kubernetes set it automatically).
+CharacterManager must be reachable and configured to validate the same issuer and
+audience. Existing StoryPath ownership rows are retained but are not used to grant access.
 
 ## RabbitMQ event contract
 
@@ -106,15 +99,12 @@ exact Keycloak subject, including empty pages.
 
 Send `Authorization: Bearer <access-token>` on every page. Recap forwards the
 same token its resource server validated; StoryPath validates signature, issuer,
-expiration and API audience again. Ownership is checked using both `iss` and
-`sub`. Old `X-Gateway-Secret` and `X-Account-Manager-Id` headers cannot authenticate
+expiration and API audience again. CharacterManager independently validates the
+token and checks its subject against the character owner. Old `X-Gateway-Secret` and `X-Account-Manager-Id` headers cannot authenticate
 or select another owner. An owner mismatch returns GraphQL `FORBIDDEN` rather
 than an empty successful history.
 
-Use the issuer/subject binding shown above. Existing numeric-only legacy rows
-are deliberately denied until a trusted operator adds verified Keycloak identity
-values. Existing migrations and journey data are preserved; no automatic identity
-conversion or database reset is required.
+Existing migrations and journey data are preserved; no database reset is required.
 
 Host-based Recap defaults to `http://localhost:8091/graphql`; Compose uses
 `http://storypath-manager:8080/graphql`. `STORYPATH_GRAPHQL_URL` can override either.
