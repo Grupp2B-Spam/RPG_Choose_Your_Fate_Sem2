@@ -10,16 +10,16 @@ test("character, inventory and scene requests use the session cookie contract wi
   const calls = [];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     calls.push({ url, options });
-    return json(url === "/scenes/1" ? { id: "1", text: "A road.", choices: [] } : {});
+    return json(url === "/scenes/1?characterId=7" ? { id: "1", text: "A road.", choices: [] } : {});
   });
   await loadCharacters();
   await loadRaces();
   await loadLoadout(7);
-  await loadScene(1);
+  await loadScene(1, 7);
   await loadNextScenes(1);
   assert.deepEqual(calls.map(({ url }) => url), [
     "/choose-your-fate/characters/all/view", "/choose-your-fate/race-details",
-    "/choose-your-fate/loadout/7", "/scenes/1", "/scenes/1/nextscenes",
+    "/choose-your-fate/loadout/7", "/scenes/1?characterId=7", "/scenes/1/nextscenes",
   ]);
   for (const { options } of calls) {
     assert.equal(options.credentials, "same-origin");
@@ -106,7 +106,7 @@ test("a SPA fallback or incomplete scene projection is not shown as valid gamepl
   await assert.rejects(loadCharacters(), /unexpected response/i);
   mock.mock.restore();
   t.mock.method(globalThis, "fetch", async () => json({ id: "1", text: null, choices: [] }));
-  await assert.rejects(loadScene(1), /playable scene text/i);
+  await assert.rejects(loadScene(1, 7), /playable scene text/i);
 });
 
 test("API helpers reject external origins before sending the session request", async (t) => {

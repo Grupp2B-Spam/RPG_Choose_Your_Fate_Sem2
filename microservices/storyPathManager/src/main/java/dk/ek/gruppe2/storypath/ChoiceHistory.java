@@ -75,16 +75,11 @@ class ChoiceHistory {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public StoryPathPage read(String characterId, String issuer, String subject, long after, Long snapshot, int limit) {
-        boolean ownsCharacter = db.sql("""
-                SELECT 1 FROM character_owner
-                WHERE character_id = :character AND issuer = :issuer AND subject = :subject
-                """).param("character", characterId).param("issuer", issuer).param("subject", subject)
-                .query(Integer.class).optional().isPresent();
+    public StoryPathPage read(String characterId, long after, Long snapshot, int limit) {
         // A character whose history belongs to an unfinished deletion answers the same
         // way as one the caller does not own. Saying "pending deletion" instead would
         // turn the flag into a way of asking whether an account is on its way out.
-        if (!ownsCharacter || deletion.isPending(characterId)) {
+        if (deletion.isPending(characterId)) {
             throw new AccessDeniedException("Access to character history denied");
         }
         return readPage(characterId, after, snapshot, limit);

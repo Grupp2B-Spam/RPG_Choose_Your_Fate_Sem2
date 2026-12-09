@@ -773,6 +773,10 @@ if (-not (Test-Path -LiteralPath $gatewaySource)) {
 Set-SqlConfigMap -Name 'recap-vault-init' -KeyName '01_schema_recap_vault.sql' `
     -SourcePath (Join-Path $RepoRoot 'microservices\recapManager\src\main\resources\01_schema_recap_vault.sql')
 
+# Use the same development scene seed as Compose on first MongoDB initialization.
+Set-SqlConfigMap -Name 'scene-demo-seed' -KeyName '02-seed-demo-scenes.js' `
+    -SourcePath (Join-Path $RepoRoot 'microservices\Scenes\mongo\seed-demo-scenes.js')
+
 # -- character-vault gets no init script, deliberately -----------------------
 # CharacterManager moved to Flyway and carries its own migrations in
 # src/main/resources/db/migration. An init script would beat Flyway to the

@@ -120,6 +120,10 @@ spec:
           persistentVolumeClaim:
             claimName: scene-read-model-data
         - name: init
-          configMap:
-            name: scene-read-model-init
+          projected:
             defaultMode: 0555
+            sources:
+              - configMap:
+                  name: scene-read-model-init
+              - configMap:
+                  name: scene-demo-seed

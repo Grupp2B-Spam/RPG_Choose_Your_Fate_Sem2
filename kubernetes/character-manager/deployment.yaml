@@ -47,6 +47,8 @@ spec:
             - name: http
               containerPort: 8010
           env:
+            - name: SPRING_FLYWAY_LOCATIONS
+              value: classpath:db/migration,classpath:dev/migration
             # Token validation. This deployment carried neither of these until
             # now, so the service fell back to the Compose defaults in its
             # application.properties -- localhost:8082, and no /auth prefix --

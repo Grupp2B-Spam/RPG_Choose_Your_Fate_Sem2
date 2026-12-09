@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -20,15 +21,59 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 class SceneControllerTest {
+    private static final String TOKEN = "Bearer test-token";
+    private final SceneRepository repository = mock(SceneRepository.class);
+    private final RabbitTemplate rabbit = mock(RabbitTemplate.class);
+    private final StoryPathClient storyPath = mock(StoryPathClient.class);
+    private final JsonMapper json = JsonMapper.builder().build();
+    private final SceneController controller = new SceneController(repository, rabbit, json, storyPath, "start");
+
+    @Test
+    void servesStartingSceneForAnOwnedCharacterWithNoChoices() {
+        when(storyPath.latestChoice("char-1", TOKEN)).thenReturn(Optional.empty());
+        when(repository.findById("start")).thenReturn(Optional.of(new SceneDocument(
+                "start", 1, "Start", "A fork", List.of(), false)));
+
+        assertEquals("start", controller.getScene("start", "char-1", TOKEN).getBody().id());
+        verify(storyPath).latestChoice("char-1", TOKEN);
+    }
+
+    @Test
+    void retriesUntilTheLatestChoiceHasBeenRecorded() {
+        when(storyPath.latestChoice("char-1", TOKEN)).thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new StoryPathClient.ChoiceDestination("mill")));
+        when(repository.findById("mill")).thenReturn(Optional.of(new SceneDocument(
+                "mill", 1, "Mill", "An old mill", List.of(), false)));
+
+        assertEquals("mill", controller.getScene("mill", "char-1", TOKEN).getBody().id());
+        verify(storyPath, times(2)).latestChoice("char-1", TOKEN);
+    }
+
+    @Test
+    void terminalChoiceDoesNotReopenStartingScene() {
+        when(storyPath.latestChoice("char-1", TOKEN)).thenReturn(
+                Optional.of(new StoryPathClient.ChoiceDestination(null)));
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> controller.getScene("start", "char-1", TOKEN));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verify(storyPath, times(3)).latestChoice("char-1", TOKEN);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void rejectsUnauthenticatedSceneRead() {
+        var error = assertThrows(ResponseStatusException.class,
+                () -> controller.getScene("start", "char-1", null));
+        assertEquals(HttpStatus.UNAUTHORIZED, error.getStatusCode());
+        verifyNoInteractions(storyPath, repository);
+    }
+
     @Test
     void acceptedChoicePublishesSnapshotForBothSubscribers() {
-        SceneRepository repository = mock(SceneRepository.class);
-        RabbitTemplate rabbit = mock(RabbitTemplate.class);
-        JsonMapper json = JsonMapper.builder().build();
         when(repository.findById("start")).thenReturn(Optional.of(new SceneDocument(
                 "start", 3, "Start", "A fork", List.of(new Choice(
                         "left", "Go left", "mill", Map.of("courage", 1))), false)));
-        SceneController controller = new SceneController(repository, rabbit, json);
 
         var response = controller.choose("start", "left", new SceneController.ChooseRequest("char-1"));
 
@@ -45,11 +90,8 @@ class SceneControllerTest {
 
     @Test
     void rejectsChoiceNotInSceneWithoutPublishing() {
-        SceneRepository repository = mock(SceneRepository.class);
-        RabbitTemplate rabbit = mock(RabbitTemplate.class);
         when(repository.findById("start")).thenReturn(Optional.of(new SceneDocument(
                 "start", 1, "Start", "A fork", List.of(new Choice("left", "Go left", "mill", Map.of())), false)));
-        SceneController controller = new SceneController(repository, rabbit, JsonMapper.builder().build());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> controller.choose("start", "unknown", new SceneController.ChooseRequest("char-1")));
