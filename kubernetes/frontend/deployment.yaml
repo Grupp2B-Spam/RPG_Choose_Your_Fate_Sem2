@@ -1,0 +1,82 @@
+# The browser's entry point, and the last piece that used to live outside the
+# cluster. It ran as a container started by hand with four -e flags, which meant
+# the system worked on one laptop and nowhere else. The gateway has always
+# expected it here: its own `location /` proxies to a Service named "frontend",
+# which did not exist and answered 502.
+#
+# Static files plus an nginx that forwards the calls the browser makes. It talks
+# to the gateway rather than to the services, because a browser carries a
+# session cookie and only the gateway turns that into a bearer token.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: frontend
+        app.kubernetes.io/component: frontend
+        app.kubernetes.io/part-of: choose-your-fate
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/grupp2b-spam/rpg_choose_your_fate_sem2/frontend:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            # Both point at the gateway. The image's own defaults name the
+            # services and their compose ports; in the cluster every Service
+            # answers on 80, and the browser should only ever reach the BFF.
+            #
+            # The fully qualified name is not decoration. nginx asks the
+            # resolver below directly and does not apply the search domains in
+            # the pod's resolv.conf, so a bare "gateway" comes back as
+            # "could not be resolved (2: Server failure)". Compose hides this
+            # because Docker's embedded resolver does answer short names.
+            - name: CYF_ACCOUNT_MANAGER
+              value: http://gateway.choose-your-fate.svc.cluster.local
+            - name: CYF_GATEWAY
+              value: http://gateway.choose-your-fate.svc.cluster.local
+            # The Host sent upstream. $proxy_host is nginx's own variable, left
+            # for nginx to expand: NGINX_ENVSUBST_FILTER=^CYF_ means only the
+            # CYF_ names are substituted when the template is rendered.
+            - name: CYF_UPSTREAM_HOST
+              value: $proxy_host
+            # kube-dns. The template resolves its upstreams per request rather
+            # than at startup, which needs an explicit resolver -- nginx does not
+            # read resolv.conf for that. Check it with:
+            #   kubectl -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}'
+            - name: CYF_RESOLVER
+              value: 10.96.0.10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 128Mi

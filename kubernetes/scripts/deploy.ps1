@@ -224,7 +224,16 @@ $Services = @(
     # microservices/ because it configures a product the group runs, it does
     # not build code the group wrote. The first build runs Keycloak's own
     # augmentation step and takes minutes; after that it is cached.
-    @{ Name = 'keycloak';             Path = 'kubernetes\keycloak';                     NeedsJar = $false }
+    @{ Name = 'keycloak';             Path = 'kubernetes\keycloak';                     NeedsJar = $false },
+    # The browser's entry point. Not under microservices/ because it is not one:
+    # it is the page the system is used through. Its Dockerfile runs npm ci and
+    # the Vite build itself, so nothing has to be built on the host first.
+    #
+    # The group publishes no image for it, so the registry lookup finds nothing
+    # and the plan falls back to building it here. That is the intended path
+    # rather than a failure, and it is why a fresh checkout still ends up with a
+    # working frontend.
+    @{ Name = 'frontend';             Path = 'choose-your-fate-frontend';               NeedsJar = $false }
 )
 
 function Get-ImageReference {
@@ -573,7 +582,7 @@ Write-Step 'Waiting for rollouts'
 # ConfigMap, so it is not in the build table above -- there is no image to
 # make -- but it still has to be up before verify.ps1 tests the admin route.
 $infrastructure = @('rabbitmq', 'story-content-vault', 'recap-vault', 'character-vault', 'storypath-vault', 'scene-read-model', 'keycloak')
-$applications   = @('storycontent-manager', 'recap-manager', 'account-manager', 'character-manager', 'scene-manager', 'scene-indexer', 'storypath-manager', 'gateway')
+$applications   = @('storycontent-manager', 'recap-manager', 'account-manager', 'character-manager', 'scene-manager', 'scene-indexer', 'storypath-manager', 'gateway', 'frontend')
 $failed = @()
 
 foreach ($deployment in ($infrastructure + $applications)) {

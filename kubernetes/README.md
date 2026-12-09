@@ -955,7 +955,9 @@ Neither is a service of ours -- one is MinIO compiled from source, the other is
 Keycloak with its build-time configuration baked in -- which is why the group
 has not had to decide who owns their release cadence.
 
-The frontend has no image and no workflow at all; it is not deployed here.
+The frontend has no workflow, so the group publishes no image for it. The
+registry lookup finds nothing and `deploy.ps1` builds it here instead, which
+is the intended path rather than a failure.
 
 Two mismatches are worth knowing about, because both are the kind that only
 surface as `ImagePullBackOff`:
@@ -2063,7 +2065,7 @@ database on one laptop. What is written down is how to recreate them.
   is the design rather than a gap -- the service will not infer who owns a
   character -- but it means a demo needs one SQL statement first. See the
   section above.
-- **No frontend is deployed.** This is what is left of the largest gap, and
+- **The frontend is deployed, but nothing publishes it.** This was the largest gap, and
   the gap itself is closed: Keycloak went in on 4 December and the nginx BFF on
   5 December, so a browser can now sign in at
   `/oauth2/authorization/keycloak` and reach `/admin` with nothing but its
@@ -2074,19 +2076,24 @@ database on one laptop. What is written down is how to recreate them.
   `frontend` Service that does not exist, which answers 502 rather than
   silently going somewhere else.
 
-  There is a page to look at it with, but it is not a cluster workload: it runs
-  as a container on the developer's machine, built from
-  `choose-your-fate-frontend`, and the browser talks to that on 5173 rather than
-  to the ingress. Start it with:
+  That gap is now closed. The frontend is a workload like everything else --
+  `frontend/deployment.yaml`, built by `deploy.ps1` from
+  `choose-your-fate-frontend` -- and it is reached at **http://app.localhost**.
+  Nothing has to be started by hand.
 
-      docker build -t choose-your-fate-frontend:local choose-your-fate-frontend
-      docker run -d --name cyf-frontend --network cyf -p 5173:80         -e CYF_ACCOUNT_MANAGER=http://host.docker.internal         -e CYF_GATEWAY=http://host.docker.internal:30083         -e CYF_UPSTREAM_HOST=localhost         -e CYF_RESOLVER=127.0.0.11         choose-your-fate-frontend:local
+  It has a host of its own rather than a path on `localhost`, because the two
+  kinds of caller cannot share a path. A service or a Postman request carries a
+  bearer token and is routed straight to the service that owns the data;
+  `/choose-your-fate/characters` belongs to character-manager in
+  `ingress/ingress-public.yaml`. A browser carries a session cookie and no
+  token, so the same path has to reach the gateway, which exchanges one for the
+  other. Splitting by host keeps both and changes none of the groups that
+  already existed. `app.localhost` resolves to loopback without a hosts file,
+  so a fresh machine needs no setup for it.
 
-  The two addresses differ on purpose. Login and profile go to the ingress,
-  which routes them to the BFF. Gameplay goes to 30083, the gateway's NodePort,
-  because the ingress sends `/choose-your-fate/characters` and its siblings
-  straight to character-manager, which answers only to a Bearer token -- and a
-  browser carries a session cookie instead. See `gateway/nodeport.yaml`.
+  Everything on that host goes to the frontend pod, API calls included. Its
+  nginx forwards those to the gateway, so the browser only ever talks to the
+  BFF and the token never reaches the page.
 
   The history below is kept because it explains the shape of what is deployed.
   It changed shape on 4 December. RecapManager and TextToSpeechManager no

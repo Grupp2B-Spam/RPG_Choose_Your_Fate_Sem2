@@ -143,13 +143,13 @@ spec:
             # Without it the service falls back to its own default, and a
             # mismatch fails at Keycloak with "Invalid parameter: redirect_uri".
             #
-            # The landing page after login belongs to the frontend, which is not
-            # a cluster workload: it runs as its own container or as the Vite dev
-            # server, both on 5173. So the browser is sent back to 5173, not to
-            # the ingress. The day the frontend is deployed behind the ingress
-            # this becomes http://localhost again, here and in Keycloak at once.
+            # The landing page after login belongs to the frontend, which is a
+            # cluster workload with its own route group on app.localhost. The
+            # browser is served there, so that is where it is sent back to.
+            # ingress/ingress-frontend.yaml explains why it has a host of its
+            # own instead of a path on localhost.
             - name: ACCOUNT_WEB_ORIGIN
-              value: http://localhost:5173
+              value: http://app.localhost
 
             # The account deletion saga calls these three services directly,
             # one synchronous step each. All three default to localhost, and
