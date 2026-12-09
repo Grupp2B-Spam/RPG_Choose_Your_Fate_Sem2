@@ -66,10 +66,19 @@ function Get-RepoEnvironment {
         $ErrorActionPreference = $previous
     }
 
+    # Every .env in .local/, not one named file. The directory already means
+    # "this machine only, never committed", so a second credential should not
+    # have to be pasted into a file named after the first one. Sorted, so two
+    # files defining the same key resolve the same way on every machine.
     $candidates = @()
-    foreach ($leaf in '.local\ghcr.env', '.env') {
-        foreach ($root in $roots) { $candidates += (Join-Path $root $leaf) }
+    foreach ($root in $roots) {
+        $localDir = Join-Path $root '.local'
+        if (Test-Path -LiteralPath $localDir) {
+            $candidates += (Get-ChildItem -LiteralPath $localDir -Filter '*.env' -File |
+                Sort-Object Name | ForEach-Object { $_.FullName })
+        }
     }
+    foreach ($root in $roots) { $candidates += (Join-Path $root '.env') }
 
     $values = @{}
     $sources = @{}
