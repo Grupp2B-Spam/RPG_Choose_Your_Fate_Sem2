@@ -30,11 +30,20 @@ spec:
   # survived two full pod replacements and was served afterwards by pods that had
   # started after it was created.
   #
-  # Raise this to 2 together with an image that carries the change. The tag below
-  # predates it, and replicas: 2 against an older image is the in-memory behaviour
-  # again, which fails intermittently rather than loudly. That ordering is the whole
-  # point: the number and the image have to move together.
-  replicas: 1
+  # The number and the image moved together, which was the condition. The tag
+  # below is 1.0.6, and ghcr's 1.0.6 and main resolve to the same digest
+  # (sha256:71e39b12...), so the pinned image is the build that carries JDBC
+  # sessions rather than one that predates them. Against an older image this
+  # number would be the in-memory behaviour again, failing intermittently
+  # rather than loudly -- so if the tag above is ever moved backwards, move
+  # this back to 1 in the same commit.
+  #
+  # Checked here, not assumed: a session was created, both pods were deleted,
+  # and after two new ones came up the same session answered 200 on
+  # /api/accounts/me and on the gameplay route through the gateway. The second
+  # of those also proves the access token in the session survived, since that
+  # route is the BFF exchanging one for the other.
+  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: account-manager
