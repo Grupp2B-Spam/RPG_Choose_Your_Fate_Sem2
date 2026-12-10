@@ -79,7 +79,7 @@ The volumes use `Retain`, so an ordinary teardown keeps authored content. Use
 One trap worth knowing: `-IncludeData` deletes the volumes and secrets, but not
 the files they pointed at. Those live inside the Docker Desktop VM and have to go
 separately, or the next start comes up looking fine and then login does not work.
-The command is under **Taking it down** in the long README.
+The command is under **Taking it down** in the long README (kubernetes/README.md).
 
 ---
 
