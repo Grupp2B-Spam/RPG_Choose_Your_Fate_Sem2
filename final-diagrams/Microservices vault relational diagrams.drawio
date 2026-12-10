@@ -1,4 +1,4 @@
-<mxfile host="app.diagrams.net" agent="Codex" pages="3">
+<mxfile host="app.diagrams.net" agent="Codex" pages="4">
   <diagram id="page-1" name="Logical model · former relations split into vaults">
     <mxGraphModel dx="4120" dy="2140" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="5300" pageHeight="4250" background="#eeeeee" math="0" shadow="0">
       <root>
@@ -1494,6 +1494,78 @@
         </mxCell>
         <mxCell id="p3-c83" value="Identity is scoped by the trusted issuer; owner_subject is not the numeric account_profile.account_id. StoryPath.character_owner exists physically but is unused by the current flow.&lt;br&gt;The TTS hash-to-object association belongs entirely to TTS: speech/v1/&amp;lt;contentHash&amp;gt;.mp3. It does not link TTS to a character or recap row." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=19;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="45" y="2160" width="3500" height="140" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="sOc1cT_n0F-al3G_jehk" name="Page-4">
+    <mxGraphModel dx="817" dy="459" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="LewyN9_-nIy5QgsYO52p-3" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="LewyN9_-nIy5QgsYO52p-2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="210" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-15" edge="1" parent="1" source="LewyN9_-nIy5QgsYO52p-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="LewyN9_-nIy5QgsYO52p-14" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
+          <mxGeometry height="210" width="160" x="300" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-6" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Affected workflows" vertex="1">
+          <mxGeometry height="30" width="120" x="320" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;direction=west;fillColor=#eeeeee;strokeColor=#36393d;" value="&lt;div&gt;Build&lt;/div&gt;" vertex="1">
+          <mxGeometry height="30" width="90" x="335" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;direction=west;fillColor=#eeeeee;strokeColor=#36393d;" value="Package" vertex="1">
+          <mxGeometry height="30" width="90" x="335" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-10" parent="1" style="rounded=0;whiteSpace=wrap;html=1;direction=west;fillColor=#eeeeee;strokeColor=#36393d;" value="&lt;div&gt;Test&lt;/div&gt;" vertex="1">
+          <mxGeometry height="30" width="90" x="335" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-16" edge="1" parent="1" source="LewyN9_-nIy5QgsYO52p-14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="LewyN9_-nIy5QgsYO52p-17">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="270" y="530" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-18" connectable="0" parent="LewyN9_-nIy5QgsYO52p-16" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="No" vertex="1">
+          <mxGeometry relative="1" x="-0.1111" y="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-19" edge="1" parent="1" source="LewyN9_-nIy5QgsYO52p-14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="LewyN9_-nIy5QgsYO52p-20">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="510" y="530" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-21" connectable="0" parent="LewyN9_-nIy5QgsYO52p-19" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="Yes" vertex="1">
+          <mxGeometry relative="1" x="-0.4321" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-14" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;rounded=1;roundedPerimeter=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Is commit on main?" vertex="1">
+          <mxGeometry height="80" width="90" x="335" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-17" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="End" vertex="1">
+          <mxGeometry height="60" width="120" x="150" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-20" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
+          <mxGeometry height="180" width="120" x="490" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-22" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Reusable workflow" vertex="1">
+          <mxGeometry height="30" width="120" x="490" y="590" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-24" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#36393d;" value="Version and tag" vertex="1">
+          <mxGeometry height="40" width="90" x="505" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-25" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#36393d;" value="&lt;div&gt;Publish&lt;/div&gt;&amp;nbsp;to GHCR" vertex="1">
+          <mxGeometry height="40" width="90" x="505" y="690" as="geometry" />
+        </mxCell>
+        <mxCell id="LewyN9_-nIy5QgsYO52p-26" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="Pull request or push to main" vertex="1">
+          <mxGeometry height="30" width="140" x="310" y="170" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
