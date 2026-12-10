@@ -129,7 +129,7 @@
         <mxCell id="aq5c" parent="aq5" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="text-to-speech-manager.recap-generated" vertex="1">
           <mxGeometry height="30" width="210" y="26" as="geometry" />
         </mxCell>
-        <mxCell id="as8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="TextToSpeechManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;scales to zero&amp;nbsp;+ CloudEvents&lt;/font&gt;" vertex="1">
+        <mxCell id="as8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="TextToSpeechManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;KEDA-scaled Deployment, min 1&lt;br&gt;GraphQL + queue consumer&lt;/font&gt;" vertex="1">
           <mxGeometry height="75" width="180" x="1700" y="700" as="geometry" />
         </mxCell>
         <mxCell id="adb8" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Audio store&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MinIO - audio files&lt;/div&gt;" vertex="1">
@@ -327,9 +327,7 @@
         <mxCell id="grp3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 8;fillColor=#e8f5e9;strokeColor=#66a06a;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#3f7043;arcSize=6;" value="STATE&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;the player&#39;s own, per character&lt;/font&gt;" vertex="1">
           <mxGeometry height="400" width="450" x="1150" y="810" as="geometry" />
         </mxCell>
-        <mxCell id="grp5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 8;fillColor=#e0f2f1;strokeColor=#4db6ac;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#2b7a72;arcSize=6;" value="COMMERCE" vertex="1">
-          <mxGeometry height="320" width="450" x="1150" y="1250" as="geometry" />
-        </mxCell>
+        
         <mxCell id="grp4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 8;fillColor=#f3edf7;strokeColor=#9673a6;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;fontColor=#6a4f7a;arcSize=6;" value="GENERATED MEDIA" vertex="1">
           <mxGeometry height="590" width="510" x="1620" y="380" as="geometry" />
         </mxCell>
@@ -390,18 +388,10 @@
         <mxCell id="db5" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Character vault&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MySQL&lt;/div&gt;" vertex="1">
           <mxGeometry height="80" width="80" x="1460" y="1065" as="geometry" />
         </mxCell>
-        <mxCell id="q1" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;align=center;fontSize=12;fillColor=#ffffff;strokeColor=#999999;" value="Queue" vertex="1">
-          <mxGeometry height="56" width="200" x="1190" y="1300" as="geometry" />
-        </mxCell>
-        <mxCell id="q1c" parent="q1" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="SlotsPurchased" vertex="1">
-          <mxGeometry height="30" width="200" y="26" as="geometry" />
-        </mxCell>
-        <mxCell id="s2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="PurchaseManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;orders · payment provider&lt;br&gt;purchase of character slots&lt;/font&gt;" vertex="1">
-          <mxGeometry height="75" width="180" x="1200" y="1410" as="geometry" />
-        </mxCell>
-        <mxCell id="db2" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Purchase vault&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MySQL&lt;/div&gt;" vertex="1">
-          <mxGeometry height="80" width="80" x="1460" y="1405" as="geometry" />
-        </mxCell>
+        
+        
+        
+        
         <mxCell id="s7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="RecapManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;recaps (LLM) — per character&lt;/font&gt;" vertex="1">
           <mxGeometry height="75" width="180" x="1670" y="450" as="geometry" />
         </mxCell>
@@ -414,7 +404,7 @@
         <mxCell id="q5c" parent="q5" style="text;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;whiteSpace=wrap;html=1;fillColor=#ffffff;" value="RecapGenerated" vertex="1">
           <mxGeometry height="30" width="180" y="26" as="geometry" />
         </mxCell>
-        <mxCell id="s8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="TextToSpeechManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;Knative - scales to zero&lt;br&gt;gRPC + CloudEvents&lt;/font&gt;" vertex="1">
+        <mxCell id="s8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="TextToSpeechManager&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot; color=&quot;#555555&quot;&gt;KEDA-scaled Deployment, min 1&lt;br&gt;GraphQL + queue consumer&lt;/font&gt;" vertex="1">
           <mxGeometry height="75" width="180" x="1670" y="690" as="geometry" />
         </mxCell>
         <mxCell id="db8" parent="1" style="image;html=1;image=img/lib/clip_art/computers/Database_128x128.png;" value="Audio store&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;MinIO - audio files&lt;/div&gt;" vertex="1">
@@ -462,13 +452,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e34" edge="1" parent="1" source="gw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.66;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeWidth=1.5;" target="s2">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1090" y="1447" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
+        
         <mxCell id="e8" edge="1" parent="1" source="gw" style="rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;strokeWidth=1.5;edgeStyle=orthogonalEdgeStyle;" target="s7">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
@@ -487,9 +471,7 @@
         <mxCell id="e12" edge="1" parent="1" source="s5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeColor=#666666;" target="db5">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e16" edge="1" parent="1" source="s2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeColor=#666666;" target="db2">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
+        
         <mxCell id="e14" edge="1" parent="1" source="s7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeColor=#666666;" target="db7">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
@@ -524,12 +506,8 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e30" edge="1" parent="1" source="s2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fontSize=11;" target="q1" value="Publisher">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e31" edge="1" parent="1" source="q1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fontSize=11;" target="s5" value="Consumer — raises the character limit">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
+        
+        
         <mxCell id="e23" edge="1" parent="1" source="s7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.25;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="s6" value="GET /storypaths/{characterId}">
           <mxGeometry relative="1" x="0.5239" y="105" as="geometry">
             <mxPoint as="offset" />
@@ -541,10 +519,10 @@
         <mxCell id="e32" edge="1" parent="1" source="s7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="q5" value="Publisher">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e33" edge="1" parent="1" source="q5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="s8" value="Knative event delivery&lt;br&gt;Generate, persist, then acknowledge">
+        <mxCell id="e33" edge="1" parent="1" source="q5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=11;" target="s8" value="Queue consumer&lt;br&gt;Generate, persist, then acknowledge">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e24" edge="1" parent="1" source="s7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;align=right;" target="s8" value="gRPC GetOrCreateSpeech&lt;br&gt;via Knative activation">
+        <mxCell id="e24" edge="1" parent="1" source="s7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;align=right;" target="s8" value="GraphQL GetOrCreateSpeech">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1646" y="506" />
@@ -552,7 +530,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e26" edge="1" parent="1" source="s4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.56;exitY=1;exitDx=0;exitDy=0;entryX=0.94;entryY=1;entryDx=0;entryDy=0;dashed=1;strokeColor=#9673a6;fontColor=#9673a6;fontSize=11;" target="s8" value="gRPC GetOrCreateSpeech&lt;br&gt;via Knative activation">
+        <mxCell id="e26" edge="1" parent="1" source="s4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.56;exitY=1;exitDx=0;exitDy=0;entryX=0.94;entryY=1;entryDx=0;entryDy=0;dashed=1;strokeColor=#9673a6;fontColor=#9673a6;fontSize=11;" target="s8" value="GraphQL GetOrCreateSpeech">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="371" y="1650" />
@@ -572,9 +550,7 @@
         <mxCell id="n4" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;fillColor=#e8f5e9;strokeColor=#66a06a;align=left;verticalAlign=top;spacing=8;size=16;fontSize=11;" value="&lt;b&gt;Log vs. state&lt;/b&gt;&lt;br&gt;&lt;br&gt;StoryPathManager holds the history: immutable, append-only.&lt;br&gt;&lt;br&gt;CharacterManager holds the present: stats, HP, inventory, equipment. Everything an equip or a potion touches lives in the same place — one transaction, no saga." vertex="1">
           <mxGeometry height="200" width="250" x="1650" y="1010" as="geometry" />
         </mxCell>
-        <mxCell id="n3" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;fillColor=#e0f2f1;strokeColor=#4db6ac;align=left;verticalAlign=top;spacing=8;size=16;fontSize=11;" value="&lt;b&gt;The purchase does not gate content&lt;/b&gt;&lt;br&gt;&lt;br&gt;The only thing for sale is more character slots. SceneManager is therefore untouched: no entitlement checks, no claims in the JWT, no projection.&lt;br&gt;&lt;br&gt;The rule is enforced by CharacterManager when a character is created." vertex="1">
-          <mxGeometry height="200" width="250" x="1650" y="1300" as="geometry" />
-        </mxCell>
+        
         <mxCell id="n0" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;fillColor=#f3edf7;strokeColor=#9673a6;align=left;verticalAlign=top;spacing=8;size=16;fontSize=11;" value="&lt;b&gt;Two ways into TTS&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;The event&lt;/b&gt; does the work: TTS listens for RecapGenerated and makes the audio before anyone asks. Nobody waits on 11labs.&lt;br&gt;&lt;br&gt;&lt;b&gt;POST /speech&lt;/b&gt; is then only a lookup — the hash already exists, and the answer is immediate.&lt;br&gt;&lt;br&gt;Any service may use either path. TTS does not know who is asking, and knows no domains." vertex="1">
           <mxGeometry height="280" width="250" x="2160" y="360" as="geometry" />
         </mxCell>
