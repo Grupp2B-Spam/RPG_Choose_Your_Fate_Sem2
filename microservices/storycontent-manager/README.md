@@ -37,7 +37,7 @@ Three events, all on the topic exchange `storycontent.events`. The contract is
 
 | Routing key | Carries | Consumer |
 |---|---|---|
-| `scene-content.updated` | the whole scene aggregate: the scene, its choices with their requirements and effects, its NPC ids and quest ids | SceneManager |
+| `scene-content.updated` | the whole scene aggregate: the scene, its choices with their requirements and effects, its NPC ids and quest ids | SceneIndexer |
 | `item-definition.updated` | what a consumer needs to enforce rules: type, slot, requirements, modifiers | CharacterManager |
 | `race-definition.updated` | a race, its starting chapter **and that chapter's starting scene** | CharacterManager |
 
@@ -48,7 +48,7 @@ published in that window is discarded with the publish call still succeeding.
 
 | Event | Queue | Dead-letter queue |
 |---|---|---|
-| `scene-content.updated` | `scenemanager.scene-content` | `scenemanager.scene-content.dlq` |
+| `scene-content.updated` | `scene-indexer.scene-changed` | `scene-indexer.scene-changed.dlq` |
 | `item-definition.updated` | `charactermanager.item-rules` | `charactermanager.item-rules.dlq` |
 | `race-definition.updated` | `charactermanager.race-definitions` | `charactermanager.race-definitions.dlq` |
 

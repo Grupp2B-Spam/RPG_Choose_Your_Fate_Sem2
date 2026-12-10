@@ -144,14 +144,14 @@ class ContentPublishingIT {
     void thePublisherDeclaresTheConsumerTopology() {
         // No consumer has ever started against this broker, so if the queues are here, this
         // service created them. The other tests cannot show that: they declare their own.
-        assertThat(rabbitAdmin.getQueueProperties(RabbitConfig.QUEUE_SCENE_CONTENT)).isNotNull();
+        assertThat(rabbitAdmin.getQueueProperties("scene-indexer.scene-changed")).isNotNull();
         assertThat(rabbitAdmin.getQueueProperties(RabbitConfig.QUEUE_ITEM_RULES)).isNotNull();
         assertThat(rabbitAdmin.getQueueProperties(RabbitConfig.QUEUE_RACE_DEFINITIONS)).isNotNull();
 
         // Declaring dlx alone is not enough: an exchange with nothing bound to it discards
         // what it receives, so the dead-letter path would look configured and still lose
         // every message.
-        assertThat(rabbitAdmin.getQueueProperties(RabbitConfig.QUEUE_SCENE_CONTENT + ".dlq")).isNotNull();
+        assertThat(rabbitAdmin.getQueueProperties("scene-indexer.scene-changed.dlq")).isNotNull();
         assertThat(rabbitAdmin.getQueueProperties(RabbitConfig.QUEUE_ITEM_RULES + ".dlq")).isNotNull();
         assertThat(rabbitAdmin.getQueueProperties(RabbitConfig.QUEUE_RACE_DEFINITIONS + ".dlq")).isNotNull();
     }
@@ -159,16 +159,17 @@ class ContentPublishingIT {
     @Test
     @DisplayName("a real consumer queue receives the event, not only the test's own queue")
     void theDeclaredConsumerQueueIsBoundToTheRoutingKey() {
-        drain(RabbitConfig.QUEUE_SCENE_CONTENT);
+        drain("scene-indexer.scene-changed");
 
         ChapterResponse chapter = chapters.create(new ChapterRequest("Moonlit Ruins"));
         SceneResponse scene = scenes.create(new SceneRequest(
                 chapter.id(), "The innkeeper", "A low fire burns.", null));
 
-        // The queue SceneManager will actually consume from, not the one this test declared.
+        // Use SceneIndexer's queue name independently of the publisher's constant,
+        // so a publisher-only rename cannot make this check pass against the wrong queue.
         // A queue bound to the wrong routing key is as silent as no queue at all.
-        Message message = poll(RabbitConfig.QUEUE_SCENE_CONTENT, Duration.ofSeconds(10));
-        assertThat(message).as("scenemanager.scene-content should have received the event").isNotNull();
+        Message message = poll("scene-indexer.scene-changed", Duration.ofSeconds(10));
+        assertThat(message).as("scene-indexer.scene-changed should have received the event").isNotNull();
 
         @SuppressWarnings("unchecked")
         Map<String, Object> payload = (Map<String, Object>) readMap(message).get("payload");
