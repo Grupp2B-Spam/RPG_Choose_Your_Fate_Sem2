@@ -89,6 +89,14 @@ then on.
 .\kubernetes\scripts\deploy.ps1
 ```
 
+Then open **http://app.localhost**. That is the system: the frontend pod serves
+the page and forwards its API calls to the gateway. Sign in as `player` /
+`player-local-only`, or `author` / `author-local-only` for the admin routes.
+
+Not plain `localhost`. That host carries the API, auth and admin route groups and
+has no page at `/`, so it answers 404. The frontend has a host of its own, and
+`ingress/ingress-frontend.yaml` says why. Both are the same ingress controller.
+
 ### What `setup.ps1` does
 
 Once per machine, and safe to re-run:
