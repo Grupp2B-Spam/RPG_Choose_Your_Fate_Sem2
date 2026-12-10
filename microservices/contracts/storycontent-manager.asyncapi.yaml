@@ -27,7 +27,7 @@ info:
 
     | Event | Queue the publisher declares | Dead-letter queue |
     |---|---|---|
-    | `scene-content.updated` | `scenemanager.scene-content` | `scenemanager.scene-content.dlq` |
+    | `scene-content.updated` | `scene-indexer.scene-changed` | `scene-indexer.scene-changed.dlq` |
     | `item-definition.updated` | `charactermanager.item-rules` | `charactermanager.item-rules.dlq` |
     | `race-definition.updated` | `charactermanager.race-definitions` | `charactermanager.race-definitions.dlq` |
 

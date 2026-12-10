@@ -46,7 +46,7 @@ public class RabbitConfig {
      * Consumer queues, named "consumer-service.purpose". Renaming one breaks someone else's
      * service, because they bind to the queue we created.
      */
-    public static final String QUEUE_SCENE_CONTENT = "scenemanager.scene-content";
+    public static final String QUEUE_SCENE_CONTENT = "scene-indexer.scene-changed";
     public static final String QUEUE_ITEM_RULES = "charactermanager.item-rules";
     public static final String QUEUE_RACE_DEFINITIONS = "charactermanager.race-definitions";
 

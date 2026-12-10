@@ -73,7 +73,7 @@ Consumer queues are named `<consumer-service>.<purpose>` so that it is obvious f
 broker UI who owns what:
 
 ```
-scenemanager.scene-content          binds storycontent.events / scene-content.updated
+scene-indexer.scene-changed         binds storycontent.events / scene-content.updated
 charactermanager.item-rules         binds storycontent.events / item-definition.updated
 charactermanager.race-definitions   binds storycontent.events / race-definition.updated
 storypathmanager.player-choice      binds scenemanager.events / player-choice.made
