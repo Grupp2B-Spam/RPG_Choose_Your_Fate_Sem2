@@ -1,0 +1,135 @@
+<mxfile host="app.diagrams.net" agent="Codex" pages="1">
+  <diagram id="page-1" name="Item and inventory">
+    <mxGraphModel dx="4120" dy="2140" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="866" pageHeight="810" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p1-c29" data-sources="microservices/storycontent-manager/db-init/01_schema.sql" parent="1" style="shape=swimlane;swimlane;html=1;startSize=54;rounded=0;fillColor=#fff0c2;swimlaneFillColor=#ffffff;strokeColor=#c99832;fontStyle=1;fontSize=19;align=left;spacingLeft=10;collapsible=0;" value="&lt;b&gt;item_requirement&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:14px;font-weight:normal&quot;&gt;NEW authored item rules&lt;/font&gt;" vertex="1">
+          <mxGeometry height="157" width="366.6666666666667" x="20" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c30" parent="p1-c29" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK,FK] item_id : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="54" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c31" parent="p1-c29" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK] stat : VARCHAR(16)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="79" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c32" parent="p1-c29" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="amount : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="104" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c33" parent="p1-c29" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#64748b;fillColor=none;strokeColor=none;" value="PK(item_id, stat)" vertex="1">
+          <mxGeometry height="23" width="356.6666666666667" x="5" y="132" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c34" data-sources="microservices/storycontent-manager/db-init/01_schema.sql" parent="1" style="shape=swimlane;swimlane;html=1;startSize=54;rounded=0;fillColor=#fff0c2;swimlaneFillColor=#ffffff;strokeColor=#c99832;fontStyle=1;fontSize=19;align=left;spacingLeft=10;collapsible=0;" value="&lt;b&gt;item_modifier&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:14px;font-weight:normal&quot;&gt;NEW authored item modifiers&lt;/font&gt;" vertex="1">
+          <mxGeometry height="157" width="366.6666666666667" x="20" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c35" parent="p1-c34" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK,FK] item_id : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="54" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c36" parent="p1-c34" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK] stat : VARCHAR(16)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="79" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c37" parent="p1-c34" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="amount : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="104" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c38" parent="p1-c34" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#64748b;fillColor=none;strokeColor=none;" value="PK(item_id, stat)" vertex="1">
+          <mxGeometry height="23" width="356.6666666666667" x="5" y="132" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c61" data-sources="microservices/storycontent-manager/db-init/01_schema.sql" parent="1" style="shape=swimlane;swimlane;html=1;startSize=54;rounded=0;fillColor=#fff0c2;swimlaneFillColor=#ffffff;strokeColor=#c99832;fontStyle=1;fontSize=19;align=left;spacingLeft=10;collapsible=0;" value="&lt;b&gt;item&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:14px;font-weight:normal&quot;&gt;authored item&lt;/font&gt;" vertex="1">
+          <mxGeometry height="307" width="366.6666666666667" x="20" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c62" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK] id : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="54" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c63" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="name : VARCHAR(100)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="79" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c64" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="description : TEXT ?" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="104" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c65" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="type : VARCHAR(16)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="129" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c66" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="slot : VARCHAR(16) ?" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="154" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c67" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="status : VARCHAR(16)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="179" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c68" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="version : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="204" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c69" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="created_at : DATETIME(6)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="229" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c70" parent="p1-c61" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="updated_at : DATETIME(6)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="254" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c71" parent="p1-c61" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#64748b;fillColor=none;strokeColor=none;" value="" vertex="1">
+          <mxGeometry height="23" width="356.6666666666667" x="5" y="282" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c125" data-sources="microservices/character-manager-service/src/main/resources/db/migration/V1__initial_schema.sql | microservices/character-manager-service/src/main/resources/db/migration/V3__add_character_ownership.sql" parent="1" style="shape=swimlane;swimlane;html=1;startSize=54;rounded=0;fillColor=#dae8fc;swimlaneFillColor=#ffffff;strokeColor=#6c8ebf;fontStyle=1;fontSize=19;align=left;spacingLeft=10;collapsible=0;" value="&lt;b&gt;inventory&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:14px;font-weight:normal&quot;&gt;former inventory&lt;/font&gt;" vertex="1">
+          <mxGeometry height="132" width="366.6666666666667" x="480" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c126" parent="p1-c125" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK] id : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="54" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c127" parent="p1-c125" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[FK] character_id : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="79" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c128" parent="p1-c125" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#64748b;fillColor=none;strokeColor=none;" value="" vertex="1">
+          <mxGeometry height="23" width="356.6666666666667" x="5" y="107" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c144" data-sources="microservices/character-manager-service/src/main/resources/db/migration/V1__initial_schema.sql | microservices/character-manager-service/src/main/resources/db/migration/V3__add_character_ownership.sql" parent="1" style="shape=swimlane;swimlane;html=1;startSize=54;rounded=0;fillColor=#dae8fc;swimlaneFillColor=#ffffff;strokeColor=#6c8ebf;fontStyle=1;fontSize=19;align=left;spacingLeft=10;collapsible=0;" value="&lt;b&gt;inventory_has_item&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:14px;font-weight:normal&quot;&gt;former inventory_has_item&lt;/font&gt;" vertex="1">
+          <mxGeometry height="157" width="366.6666666666667" x="480" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c145" parent="p1-c144" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK,FK] item_id : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="54" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c146" parent="p1-c144" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK,FK] inventory_id : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="79" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c147" parent="p1-c144" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="amount : INT ?" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="104" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c148" parent="p1-c144" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#64748b;fillColor=none;strokeColor=none;" value="PK(item_id, inventory_id)" vertex="1">
+          <mxGeometry height="23" width="356.6666666666667" x="5" y="132" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c293" data-relation-kind="fk" data-source-field="p1-c30" data-target-field="p1-c62" edge="1" parent="1" source="p1-c29" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#222222;strokeWidth=1.3;endArrow=ERone;endFill=0;fontSize=11;fontColor=#222222;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;startArrow=ERmany;startSize=11;endSize=11;startFill=0;exitY=0.42356688;exitPerimeter=0;entryY=0.21661238;entryPerimeter=0;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="p1-c61" value="">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="425" y="708" /><mxPoint x="425" y="213" /></Array></mxGeometry></mxCell>
+        <mxCell id="p1-c294" data-relation-kind="fk" data-source-field="p1-c35" data-target-field="p1-c62" edge="1" parent="1" source="p1-c34" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#222222;strokeWidth=1.3;endArrow=ERone;endFill=0;fontSize=11;fontColor=#222222;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;startArrow=ERmany;startSize=11;endSize=11;startFill=0;exitY=0.42356688;exitPerimeter=0;entryY=0.21661238;entryPerimeter=0;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" target="p1-c61" value="">
+          <mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="p1-c316" data-relation-kind="fk" data-source-field="p1-c145" data-target-field="p1-c155" edge="1" parent="1" source="p1-c144" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#222222;strokeWidth=1.3;endArrow=ERone;endFill=0;fontSize=11;fontColor=#222222;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;startArrow=ERmany;startSize=11;endSize=11;startFill=0;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" target="p1-c154" value="">
+          <mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="p1-c317" data-relation-kind="fk" data-source-field="p1-c146" data-target-field="p1-c126" edge="1" parent="1" source="p1-c144" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#222222;strokeWidth=1.3;endArrow=ERone;endFill=0;fontSize=11;fontColor=#222222;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;startArrow=ERmany;startSize=11;endSize=11;startFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="p1-c125" value="">
+          <mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="p1-c154" data-sources="microservices/character-manager-service/src/main/resources/db/migration/V1__initial_schema.sql" parent="1" style="shape=swimlane;swimlane;html=1;startSize=54;rounded=0;fillColor=#dae8fc;swimlaneFillColor=#ffffff;strokeColor=#6c8ebf;fontStyle=1;fontSize=19;align=left;spacingLeft=10;collapsible=0;" value="&lt;b&gt;item&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:14px;font-weight:normal&quot;&gt;local projection of authored item&lt;/font&gt;" vertex="1">
+          <mxGeometry height="257" width="366.6666666666667" x="480" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c155" parent="p1-c154" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="[PK] id : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="54" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c156" parent="p1-c154" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="name : VARCHAR(45) ?" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="79" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c157" parent="p1-c154" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="description : TEXT ?" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="104" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c158" parent="p1-c154" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="type : VARCHAR(45)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="129" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c159" parent="p1-c154" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="slot : VARCHAR(8) ?" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="154" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c160" parent="p1-c154" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="item_version : INT" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="179" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c161" parent="p1-c154" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Courier New;fontSize=17;fillColor=#ffffff;strokeColor=none;" value="status : VARCHAR(10)" vertex="1">
+          <mxGeometry height="25" width="364.6666666666667" x="1" y="204" as="geometry" />
+        </mxCell>
+        <mxCell id="p1-c162" parent="p1-c154" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#64748b;fillColor=none;strokeColor=none;" value="" vertex="1">
+          <mxGeometry height="23" width="356.6666666666667" x="5" y="232" as="geometry" />
+        </mxCell>
+        <mxCell id="StoryContentManager" parent="1" vertex="1" value="StoryContentManager" style="text;align=center;fontStyle=1;fontSize=23;fontColor=#805810;"><mxGeometry as="geometry" x="20" y="5" width="366" height="46" /></mxCell><mxCell id="CharacterManager" parent="1" vertex="1" value="CharacterManager" style="text;align=center;fontStyle=1;fontSize=23;fontColor=#254f85;"><mxGeometry as="geometry" x="480" y="5" width="366" height="46" /></mxCell></root>
+    </mxGraphModel>
+  </diagram>
+  </mxfile>
