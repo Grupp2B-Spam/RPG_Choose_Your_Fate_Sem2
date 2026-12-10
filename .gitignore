@@ -55,3 +55,9 @@ database_backups/*.sql
 # a .local folder next to the service. None of it belongs in the repository.
 .local/
 **/.local/
+
+# Compose overrides for one machine. The committed compose files publish the
+# ports the README names; when something local already holds one of them, the
+# override goes here rather than into the file everyone shares.
+compose.local.yml
+**/compose.local.yml

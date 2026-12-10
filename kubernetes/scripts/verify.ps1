@@ -776,11 +776,24 @@ if (-not $authorizeUrl) {
     $m = [regex]::Match($authorizeUrl, 'redirect_uri=([^&]+)')
     if ($m.Success) { $redirectUri = [System.Net.WebUtility]::UrlDecode($m.Groups[1].Value) }
 
-    if ($redirectUri -eq "$Gateway/login/oauth2/code/keycloak") {
+    # Read the origin from the Deployment rather than assuming the gateway's own
+    # address. The browser is sent back to wherever the frontend is served, which
+    # is app.localhost -- its own route group, on its own host. What has to hold
+    # is that AccountManager and the realm agree -- the next check proves that.
+    # Read it back as JSON rather than with a jsonpath filter: the ?(@.name==...)
+    # syntax needs quoting that does not survive PowerShell, and it fails to the
+    # empty string rather than to an error, which looked exactly like a real
+    # mismatch here.
+    $accountDeploy = kubectl -n $Namespace get deploy account-manager -o json 2>$null | ConvertFrom-Json
+    $webOrigin = ($accountDeploy.spec.template.spec.containers[0].env |
+        Where-Object { $_.name -eq 'ACCOUNT_WEB_ORIGIN' }).value
+    if (-not $webOrigin) { $webOrigin = $Gateway }
+
+    if ($redirectUri -eq "$webOrigin/login/oauth2/code/keycloak") {
         Write-Pass "AccountManager asks Keycloak to redirect to $redirectUri"
     } else {
         Write-Fail "AccountManager asks for redirect_uri $redirectUri"
-        Write-Info "Expected $Gateway/login/oauth2/code/keycloak. It is built from"
+        Write-Info "Expected $webOrigin/login/oauth2/code/keycloak. It is built from"
         Write-Info 'ACCOUNT_WEB_ORIGIN on the account-manager Deployment.'
     }
 
@@ -806,11 +819,15 @@ if (-not $authorizeUrl) {
 }
 
 Write-Info ''
+# The block above sets this, but it only runs when the realm answered. Fall
+# back rather than printing "open " with nothing after it.
+if (-not $webOrigin) { $webOrigin = $Gateway }
 Write-Info 'The last step needs a browser:'
-Write-Info "  open $Gateway/oauth2/authorization/keycloak"
+Write-Info "  open $webOrigin"
 Write-Info '  sign in as author / author-local-only'
-Write-Info '  the chain ends on a 404 at /player-profile. That is the missing frontend,'
-Write-Info '  not a failed login.'
+Write-Info '  the chain ends on the account page, served by the frontend pod.'
+Write-Info '  Signing in at the gateway directly still lands on a 404: that route'
+Write-Info '  has no page behind it, which is not a failed login.'
 Write-Info 'A first-time user needs an account profile before /admin works. Without one'
 Write-Info 'the BFF answers 403, because AccountManager will not mint a token for a'
 Write-Info 'session with no account behind it -- which looks exactly like a role failure'

@@ -1,0 +1,17 @@
+# Named "frontend" because that is the name the gateway's own config already
+# proxies to for `location /`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/part-of: choose-your-fate
+spec:
+  selector:
+    app.kubernetes.io/name: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -187,17 +187,17 @@ spec:
             # nothing about which side is wrong -- so both read the same
             # address, and it is the address the frontend is served on.
             #
-            # Port 5173 rather than the ingress, because the frontend is not a
-            # cluster workload. It runs as its own container or as the Vite dev
-            # server, both on 5173, and the browser talks to that rather than to
-            # the ingress. The day the frontend is deployed behind the ingress
-            # this becomes http://localhost again, in both files at once.
+            # app.localhost rather than localhost, because the frontend has
+            # its own route group on its own host -- see
+            # ingress/ingress-frontend.yaml for why the two kinds of caller
+            # cannot share one. This is the address the browser is served on,
+            # so it is the address the login has to come back to.
             #
             # Changing this does not reach a Keycloak that has already
             # started: a realm is imported only into an empty data directory.
             # The README says how to reset it.
             - name: ACCOUNT_WEB_ORIGIN
-              value: http://localhost:5173
+              value: http://app.localhost
             # GitHub as a brokered identity provider. These are the credentials
             # of an OAuth app on github.com, so they cannot live in a manifest.
             # setup.ps1 creates the secret from .local/github.env, and writes

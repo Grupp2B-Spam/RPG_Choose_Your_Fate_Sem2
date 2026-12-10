@@ -1,0 +1,48 @@
+# The browser route group: the app itself, and everything it asks for.
+#
+# Why a second hostname instead of a path on localhost. There are two kinds of
+# caller on this system and they cannot share a path. A service or a Postman
+# request carries a bearer token and is routed straight to the service that
+# owns the data -- that is ingress-public.yaml, and /choose-your-fate/characters
+# belongs to character-manager there. A browser carries a session cookie and no
+# token, so the same path has to reach the gateway, which exchanges one for the
+# other. One path cannot have two backends.
+#
+# Splitting by host keeps both, costs nothing, and changes none of the groups
+# that exist. app.localhost resolves to loopback without a hosts file (RFC 6761,
+# and both curl and Chrome honour it here), so a fresh machine needs no setup
+# for it.
+#
+# Everything on this host goes to the frontend pod, including the API calls. Its
+# nginx forwards those to the gateway, so the browser only ever talks to the
+# BFF and the token never reaches the page. That is the whole point of the
+# pattern, and it is why there is no second path rule here: a single Prefix on /
+# is correct, not lazy.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: choose-your-fate-frontend
+  namespace: choose-your-fate
+  labels:
+    app.kubernetes.io/part-of: choose-your-fate
+    choose-your-fate/route-group: frontend
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    # Higher than the public group because one page load is many requests: the
+    # document, the bundle, the styles and every API call behind them. The limit
+    # is here to stop a loop, not to shape traffic.
+    nginx.ingress.kubernetes.io/limit-rps: "100"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: app.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http
