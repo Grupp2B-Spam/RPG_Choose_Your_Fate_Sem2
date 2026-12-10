@@ -23,54 +23,6 @@ this file — say so.
 Nothing else. No Maven, no JDK, no Helm — the scripts run Maven inside a
 container so the only tool you need on your machine is Docker.
 
-That memory figure is worth taking seriously, because the way it fails does
-not look like a memory problem. Requests are what the
-scheduler reads, and they total 7.3 GiB across this namespace; the limits add
-up to 20.6 GiB, but a limit is only a ceiling and the scheduler ignores it.
-Give the VM less than the requests and pods simply sit in `Pending` -- not
-`CrashLoopBackOff`, not an error in any log, just nothing happening. The host
-having plenty of RAM does not help: the VM gets what Docker Desktop allocates
-to it, which defaults to half the machine.
-
-One command says whether that is what you are looking at:
-
-```powershell
-kubectl get events -n choose-your-fate --sort-by=.lastTimestamp | Select-Object -Last 25
-```
-
-`Insufficient memory` is this. `ImagePullBackOff` is a missing GHCR credential.
-`Access denied` from a vault is an old data directory still holding the
-password from a previous setup.
-
-**If Kubernetes will not start in Docker Desktop**, the cause on this course has
-consistently been an out-of-date WSL:
-
-```powershell
-wsl -v
-wsl --update
-```
-
-Then restart Docker Desktop and let Kubernetes come up again.
-
-**If `git pull` or `git clone` fails with `Filename too long`**, that is
-Windows' 260-character path limit, and it has nothing to do with the cluster:
-
-```powershell
-git config --global core.longpaths true
-```
-
-Worth knowing what it looks like, because the message does not suggest the
-fix and the symptom is misleading. Git names the first file it cannot write,
-then rolls the whole merge back -- so nothing arrives at all, not even
-directories that would have collided with nothing. `kubernetes/` is new to
-anybody pulling it for the first time and could not conflict with anything
-they have, and it still will not appear until this setting is on.
-
-The paths are under `postman/postman/collections/`, where a doubled directory
-name meets collection names like `Character Manager (local direct API)`.
-Shortening them would remove the need for the setting; until somebody does,
-it is a prerequisite rather than a workaround.
-
 [Lens](https://lenshq.io/) is a free GUI for browsing the cluster and is worth
 having, but nothing here depends on it — every step is a `kubectl` command.
 
@@ -96,6 +48,63 @@ the page and forwards its API calls to the gateway. Sign in as `player` /
 Not plain `localhost`. That host carries the API, auth and admin route groups and
 has no page at `/`, so it answers 404. The frontend has a host of its own, and
 `ingress/ingress-frontend.yaml` says why. Both are the same ingress controller.
+
+That is the whole of it. To prove it rather than assume it, run `verify.ps1` --
+see **Checking that it works** below. Grafana and Loki are a separate stack and
+are not needed to use the system; **Dashboards** has them.
+
+### If it will not start
+
+Three things go wrong on a new machine, and none of them says what it is.
+
+**Pods sit in `Pending` and nothing happens.** Requests are what the scheduler
+reads, and they total 7.3 GiB across this namespace; the limits add up to
+20.6 GiB, but a limit is only a ceiling and the scheduler ignores it. Give the
+VM less than the requests and the pods simply wait -- not `CrashLoopBackOff`,
+not an error in any log. The host having plenty of RAM does not help: the VM
+gets what Docker Desktop allocates to it, which defaults to half the machine.
+
+One command tells you which of the three you have:
+
+```powershell
+kubectl get events -n choose-your-fate --sort-by=.lastTimestamp | Select-Object -Last 25
+```
+
+`Insufficient memory` is the above. `ImagePullBackOff` is a missing GHCR
+credential. `Access denied` from a vault is an old data directory still holding
+the password from a previous setup.
+
+**Kubernetes will not start in Docker Desktop.** On this course the cause has
+consistently been an out-of-date WSL:
+
+```powershell
+wsl -v
+wsl --update
+```
+
+Then restart Docker Desktop and let Kubernetes come up again.
+
+**`git pull` or `git clone` fails with `Filename too long`.** That is Windows'
+260-character path limit and has nothing to do with the cluster:
+
+```powershell
+git config --global core.longpaths true
+```
+
+Worth knowing what it looks like, because the message does not suggest the fix
+and the symptom is misleading. Git names the first file it cannot write, then
+rolls the whole merge back -- so nothing arrives at all, not even directories
+that would have collided with nothing. `kubernetes/` is new to anybody pulling
+it for the first time and could not conflict with anything they have, and it
+still will not appear until this setting is on.
+
+The paths are under `postman/postman/collections/`, where a doubled directory
+name meets collection names like `Character Manager (local direct API)`.
+Shortening them would remove the need for the setting; until somebody does, it
+is a prerequisite rather than a workaround.
+
+Anything that goes wrong after the cluster is up is in **When something is
+wrong**, near the end.
 
 ### What `setup.ps1` does
 
@@ -197,6 +206,29 @@ front door by design -- see [Showing the flow](#showing-the-flow), step 4.
 The volumes use the `Retain` reclaim policy, so an ordinary teardown does not
 destroy authored content. Use `-IncludeData` when a schema has changed: MySQL and
 MongoDB run their init scripts **only** against an empty data directory.
+
+**`-IncludeData` is not enough on its own, and this is the one to remember.** It
+deletes the PersistentVolumes, the claims and the secrets, but the files those
+volumes pointed at stay where they are, under `/var/lib/choose-your-fate` inside
+the Docker Desktop VM. A fresh `setup.ps1` then mints new database passwords
+against directories that still hold the old ones, and Keycloak skips its realm
+import because its directory is not empty. Nothing fails at that moment --
+everything starts, and then logging in does not work. Delete the contents too:
+
+```powershell
+docker run --rm -v /var/lib/choose-your-fate:/data busybox:1.36 sh -c "rm -rf /data/*"
+```
+
+`sh -c` matters. Without it `rm` is handed the string `/data/*` literally,
+because the image has no shell to expand it. And it is the contents, not
+`/data`: that is the mount point, and removing it fails with `Device or resource
+busy`.
+
+This should check that it is empty and say nothing:
+
+```powershell
+docker run --rm -v /var/lib/choose-your-fate:/data busybox:1.36 ls -1 /data
+```
 
 ### Resetting one database
 
