@@ -837,9 +837,6 @@
         <mxCell id="zGHZqBoUiweVB6cTUnTO-46" parent="1" style="image;aspect=fixed;perimeter=ellipsePerimeter;html=1;align=center;shadow=0;dashed=0;spacingTop=3;image=img/lib/active_directory/databases.svg;points=[[0.501,0.008,0],[0.5,0.992,0],[0,0.5,0],[1,0.5,0],[0.962,0.115,0],[0.98,0.859,0],[0.038,0.875,0],[0.03,0.123,0]];labelPerimeter=1;moveIcon=0;" value="" vertex="1">
           <mxGeometry height="28.8" width="29.39" x="300" y="720" as="geometry" />
         </mxCell>
-        <mxCell id="zGHZqBoUiweVB6cTUnTO-47" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;autosize=1;resizable=0;" value="Text" vertex="1">
-          <mxGeometry height="30" width="50" x="405" y="650" as="geometry" />
-        </mxCell>
         <mxCell id="zGHZqBoUiweVB6cTUnTO-48" parent="1" style="image;aspect=fixed;perimeter=ellipsePerimeter;html=1;align=center;shadow=0;dashed=0;spacingTop=3;image=img/lib/active_directory/databases.svg;points=[[0.501,0.008,0],[0.5,0.992,0],[0,0.5,0],[1,0.5,0],[0.962,0.115,0],[0.98,0.859,0],[0.038,0.875,0],[0.03,0.123,0]];labelPerimeter=1;moveIcon=0;" value="" vertex="1">
           <mxGeometry height="28.8" width="29.39" x="440" y="720" as="geometry" />
         </mxCell>
