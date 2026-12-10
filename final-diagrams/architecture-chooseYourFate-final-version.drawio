@@ -707,7 +707,7 @@
     </mxGraphModel>
   </diagram>
   <diagram id="cMHDz-jw-F9Q09ShgUVr" name="Cloud Deployment">
-    <mxGraphModel dx="1113" dy="662" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="927" dy="551" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -841,7 +841,7 @@
           <mxGeometry height="28.8" width="29.39" x="440" y="720" as="geometry" />
         </mxCell>
         <mxCell id="zGHZqBoUiweVB6cTUnTO-49" parent="1" style="image;aspect=fixed;html=1;align=center;fontSize=12;image=img/lib/azure2/containers/Kubernetes_Services.svg;points=[[0.5,0,0],[0.5,1,0],[0,0.494,0],[1,0.493,0],[0.822,0.066,0],[0.817,0.929,0],[0.158,0.957,0],[0.163,0.034,0]];labelPerimeter=1;" value="" vertex="1">
-          <mxGeometry height="36.5" width="41.37" x="300" y="290" as="geometry" />
+          <mxGeometry height="26.47" width="30" x="313.75" y="280" as="geometry" />
         </mxCell>
         <mxCell id="zGHZqBoUiweVB6cTUnTO-50" parent="1" style="image;aspect=fixed;html=1;align=center;fontSize=12;image=img/lib/azure2/iot/Function_Apps.svg;points=[[0.5,0.003,0],[0.5,0.754,0],[0.005,0.499,0],[0.995,0.499,0],[0.752,0,0],[0.742,0.798,0],[0.278,1,0],[0.253,0.202,0]];labelPerimeter=1;" value="" vertex="1">
           <mxGeometry height="30" width="34" x="573" y="720" as="geometry" />
