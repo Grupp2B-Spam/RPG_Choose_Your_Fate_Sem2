@@ -1,4 +1,4 @@
-<mxfile host="app.diagrams.net" agent="Codex" pages="4">
+<mxfile host="app.diagrams.net" agent="Codex" pages="3">
   <diagram id="page-1" name="Logical model · former relations split into vaults">
     <mxGraphModel dx="4120" dy="2140" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="5300" pageHeight="4250" background="#eeeeee" math="0" shadow="0">
       <root>
@@ -1239,333 +1239,261 @@
     </mxGraphModel>
   </diagram>
   <diagram id="page-3" name="Supporting references · identity, projections and coordination">
-    <mxGraphModel dx="1800" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="3600" pageHeight="2400" math="0" shadow="0" background="#eeeeee">
+    <mxGraphModel dx="6148" dy="3452" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="3600" pageHeight="2400" background="#eeeeee" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="page-background" value="" style="rounded=0;fillColor=#eeeeee;strokeColor=none;connectable=0;locked=1;" vertex="1" parent="1" connectable="0">
-          <mxGeometry as="geometry" x="0" y="0" width="3600" height="2400" />
+        <mxCell id="page-background" connectable="0" parent="1" style="rounded=0;fillColor=#eeeeee;strokeColor=none;connectable=0;locked=1;" value="" vertex="1">
+          <mxGeometry height="2400" width="3600" as="geometry" />
         </mxCell>
-        <mxCell id="p3-c1" value="&lt;b&gt;Supporting references&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=29;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="25" width="3500" height="50" />
+        <mxCell id="p3-c1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=29;fontColor=#334155;fillColor=none;strokeColor=none;" value="&lt;b&gt;Supporting references&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="3500" x="45" y="25" as="geometry" />
         </mxCell>
-        <mxCell id="p3-c2" value="Separate from the former relational split. Each row joins a source key to the field storing or encoding it. Repeated boxes are aliases of existing tables, not new tables.&lt;br&gt;These are logical references, not cross-database foreign keys or direct database access. MongoDB projections remain on the Document model page." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=19;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="85" width="3500" height="90" />
+        <mxCell id="p3-c2" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=19;fontColor=#334155;fillColor=none;strokeColor=none;" value="Separate from the former relational split. Each row joins a source key to the field storing or encoding it. Repeated boxes are aliases of existing tables, not new tables.&lt;br&gt;These are logical references, not cross-database foreign keys or direct database access. MongoDB projections remain on the Document model page." vertex="1">
+          <mxGeometry height="90" width="3500" x="45" y="85" as="geometry" />
         </mxCell>
-        <mxCell id="p3-c3" value="&lt;b&gt;StoryContent.race&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="235" width="760" height="85" />
+        <mxCell id="p3-c3" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" value="&lt;b&gt;StoryContent.race&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="235" as="geometry" />
         </mxCell>
-        <mxCell id="p3-c4" value="&lt;b&gt;Character.race_details&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="235" width="760" height="85" />
+        <mxCell id="p3-c4" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.race_details&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="235" as="geometry" />
         </mxCell>
-        <mxCell id="p3-c5" value="race projection ID · RabbitMQ" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="200" width="1700" height="30" />
+        <mxCell id="p3-c5" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="race projection ID · RabbitMQ" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="200" as="geometry" />
         </mxCell>
-        <mxCell id="p3-c6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c3" target="p3-c4" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c7" value="&lt;b&gt;StoryContent.chapter&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="425" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c8" value="&lt;b&gt;Character.race_details&lt;/b&gt;&lt;br&gt;starting_chapter_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="425" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c9" value="starting chapter ID" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="390" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c7" target="p3-c8" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c11" value="&lt;b&gt;StoryContent.scene&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="615" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c12" value="&lt;b&gt;Character.race_details&lt;/b&gt;&lt;br&gt;starting_scene_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="615" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c13" value="starting scene ID" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="580" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c11" target="p3-c12" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c15" value="&lt;b&gt;StoryContent.item&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="805" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c16" value="&lt;b&gt;Character.item&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="805" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c17" value="item projection ID · RabbitMQ" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="770" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c15" target="p3-c16" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c19" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="995" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c20" value="&lt;b&gt;StoryPath.character_owner&lt;/b&gt;&lt;br&gt;character_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="995" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c21" value="character ID · VARCHAR ↔ INT" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="960" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c19" target="p3-c20" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c23" value="&lt;b&gt;StoryContent.scene&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="1185" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c24" value="&lt;b&gt;StoryPath.player_choice&lt;/b&gt;&lt;br&gt;scene_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="1185" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c25" value="source scene snapshot ID" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="1150" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c23" target="p3-c24" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c27" value="&lt;b&gt;StoryContent.scene&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="1375" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c28" value="&lt;b&gt;StoryPath.player_choice&lt;/b&gt;&lt;br&gt;destination_scene_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="1375" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c29" value="destination snapshot ID" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="1340" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c30" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c27" target="p3-c28" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c31" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="1565" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c32" value="&lt;b&gt;Recap.character_ownership&lt;/b&gt;&lt;br&gt;character_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="1565" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c33" value="character ID" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="1530" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c34" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c31" target="p3-c32" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c35" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="1755" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c36" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;character_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="1755" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c37" value="deletion target ID; may outlive character" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="1720" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c38" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c35" target="p3-c36" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c39" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="45" y="1945" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c40" value="&lt;b&gt;Account.account_deletion_character&lt;/b&gt;&lt;br&gt;character_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="985" y="1945" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c41" value="deletion target ID; may outlive character" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="1910" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c42" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c39" target="p3-c40" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c43" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="235" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c44" value="&lt;b&gt;Account.account_deletion_receipt&lt;/b&gt;&lt;br&gt;character_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="235" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c45" value="deletion target ID; may outlive character" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="200" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c46" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c43" target="p3-c44" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c47" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;saga_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="425" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c48" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;deletion_saga_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="425" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c49" value="deletion lock owner" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="390" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c50" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c47" target="p3-c48" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c51" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;saga_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="615" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c52" value="&lt;b&gt;StoryPath.character_journey&lt;/b&gt;&lt;br&gt;deletion_saga_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="615" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c53" value="deletion lock owner" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="580" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c54" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c51" target="p3-c52" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c55" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;saga_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="805" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c56" value="&lt;b&gt;Recap.character_path&lt;/b&gt;&lt;br&gt;deletion_saga_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="805" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c57" value="deletion lock owner" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="770" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c58" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c55" target="p3-c56" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c59" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;saga_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="995" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c60" value="&lt;b&gt;Recap.character_ownership&lt;/b&gt;&lt;br&gt;deletion_saga_id" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="995" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c61" value="deletion lock owner" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="960" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c62" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c59" target="p3-c60" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c63" value="&lt;b&gt;TTS.speech_job&lt;/b&gt;&lt;br&gt;content_hash" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="1185" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c64" value="&lt;b&gt;MinIO audio object (not SQL)&lt;/b&gt;&lt;br&gt;object_key" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fef9c3;strokeColor=#a16207;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="1185" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c65" value="hash encoded in object key; TTS owns both" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="1150" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c66" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c63" target="p3-c64" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c67" value="&lt;b&gt;Keycloak identity (logical contract)&lt;/b&gt;&lt;br&gt;subject" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="1375" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c68" value="&lt;b&gt;Account.account_profile&lt;/b&gt;&lt;br&gt;oidc_subject" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="1375" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c69" value="OIDC subject, scoped by issuer" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="1340" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c70" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c67" target="p3-c68" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c71" value="&lt;b&gt;Keycloak identity (logical contract)&lt;/b&gt;&lt;br&gt;subject" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="1565" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c72" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;oidc_subject" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="1565" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c73" value="OIDC deletion target" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="1530" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c74" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c71" target="p3-c72" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c75" value="&lt;b&gt;Keycloak identity (logical contract)&lt;/b&gt;&lt;br&gt;subject" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="1755" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c76" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;owner_subject" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="1755" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c77" value="owner subject; configured issuer trust" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="1720" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c78" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c75" target="p3-c76" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c79" value="&lt;b&gt;Keycloak identity (logical contract)&lt;/b&gt;&lt;br&gt;subject" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="1825" y="1945" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c80" value="&lt;b&gt;Recap.character_ownership&lt;/b&gt;&lt;br&gt;owner_subject" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;spacing=10;" vertex="1" parent="1" connectable="1">
-          <mxGeometry as="geometry" x="2765" y="1945" width="760" height="85" />
-        </mxCell>
-        <mxCell id="p3-c81" value="cached owner subject" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="1825" y="1910" width="1700" height="30" />
-        </mxCell>
-        <mxCell id="p3-c82" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" edge="1" parent="1" source="p3-c79" target="p3-c80" data-relation-kind="shallow">
-          <mxGeometry as="geometry" relative="1" />
-        </mxCell>
-        <mxCell id="p3-c83" value="Identity is scoped by the trusted issuer; owner_subject is not the numeric account_profile.account_id. StoryPath.character_owner exists physically but is unused by the current flow.&lt;br&gt;The TTS hash-to-object association belongs entirely to TTS: speech/v1/&amp;lt;contentHash&amp;gt;.mp3. It does not link TTS to a character or recap row." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=19;fontColor=#334155;fillColor=none;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="45" y="2160" width="3500" height="140" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-  <diagram id="sOc1cT_n0F-al3G_jehk" name="CI/CD">
-    <mxGraphModel dx="817" dy="459" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="LewyN9_-nIy5QgsYO52p-3" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="LewyN9_-nIy5QgsYO52p-2">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="380" y="210" as="sourcePoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-15" edge="1" parent="1" source="LewyN9_-nIy5QgsYO52p-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="LewyN9_-nIy5QgsYO52p-14" value="">
+        <mxCell id="p3-c6" data-relation-kind="shallow" edge="1" parent="1" source="p3-c3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c4" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
-          <mxGeometry height="210" width="160" x="300" y="250" as="geometry" />
+        <mxCell id="p3-c7" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" value="&lt;b&gt;StoryContent.chapter&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="425" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-6" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Affected workflows" vertex="1">
-          <mxGeometry height="30" width="120" x="320" y="260" as="geometry" />
+        <mxCell id="p3-c8" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.race_details&lt;/b&gt;&lt;br&gt;starting_chapter_id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="425" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;direction=west;fillColor=#eeeeee;strokeColor=#36393d;" value="&lt;div&gt;Build&lt;/div&gt;" vertex="1">
-          <mxGeometry height="30" width="90" x="335" y="300" as="geometry" />
+        <mxCell id="p3-c9" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="starting chapter ID" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="390" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;direction=west;fillColor=#eeeeee;strokeColor=#36393d;" value="Package" vertex="1">
-          <mxGeometry height="30" width="90" x="335" y="400" as="geometry" />
+        <mxCell id="p3-c10" data-relation-kind="shallow" edge="1" parent="1" source="p3-c7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c8" value="">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-10" parent="1" style="rounded=0;whiteSpace=wrap;html=1;direction=west;fillColor=#eeeeee;strokeColor=#36393d;" value="&lt;div&gt;Test&lt;/div&gt;" vertex="1">
-          <mxGeometry height="30" width="90" x="335" y="350" as="geometry" />
+        <mxCell id="p3-c11" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" value="&lt;b&gt;StoryContent.scene&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="615" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-16" edge="1" parent="1" source="LewyN9_-nIy5QgsYO52p-14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="LewyN9_-nIy5QgsYO52p-17">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="270" y="530" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="p3-c12" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.race_details&lt;/b&gt;&lt;br&gt;starting_scene_id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="615" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-18" connectable="0" parent="LewyN9_-nIy5QgsYO52p-16" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="No" vertex="1">
-          <mxGeometry relative="1" x="-0.1111" y="1" as="geometry">
-            <mxPoint as="offset" />
-          </mxGeometry>
+        <mxCell id="p3-c13" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="starting scene ID" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="580" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-19" edge="1" parent="1" source="LewyN9_-nIy5QgsYO52p-14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="LewyN9_-nIy5QgsYO52p-20">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="510" y="530" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="p3-c14" data-relation-kind="shallow" edge="1" parent="1" source="p3-c11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c12" value="">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-21" connectable="0" parent="LewyN9_-nIy5QgsYO52p-19" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="Yes" vertex="1">
-          <mxGeometry relative="1" x="-0.4321" as="geometry">
-            <mxPoint as="offset" />
-          </mxGeometry>
+        <mxCell id="p3-c15" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" value="&lt;b&gt;StoryContent.item&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="805" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-14" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;rounded=1;roundedPerimeter=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Is commit on main?" vertex="1">
-          <mxGeometry height="80" width="90" x="335" y="490" as="geometry" />
+        <mxCell id="p3-c16" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.item&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="805" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-17" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="End" vertex="1">
-          <mxGeometry height="60" width="120" x="150" y="580" as="geometry" />
+        <mxCell id="p3-c17" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="item projection ID · RabbitMQ" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="770" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-20" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
-          <mxGeometry height="180" width="120" x="490" y="580" as="geometry" />
+        <mxCell id="p3-c18" data-relation-kind="shallow" edge="1" parent="1" source="p3-c15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c16" value="">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-22" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Reusable workflow" vertex="1">
-          <mxGeometry height="30" width="120" x="490" y="590" as="geometry" />
+        <mxCell id="p3-c19" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="995" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-24" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#36393d;" value="Version and tag" vertex="1">
-          <mxGeometry height="40" width="90" x="505" y="630" as="geometry" />
+        <mxCell id="p3-c20" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;spacing=10;" value="&lt;b&gt;StoryPath.character_owner&lt;/b&gt;&lt;br&gt;character_id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="995" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-25" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#36393d;" value="&lt;div&gt;Publish&lt;/div&gt;&amp;nbsp;to GHCR" vertex="1">
-          <mxGeometry height="40" width="90" x="505" y="690" as="geometry" />
+        <mxCell id="p3-c21" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="character ID · VARCHAR ↔ INT" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="960" as="geometry" />
         </mxCell>
-        <mxCell id="LewyN9_-nIy5QgsYO52p-26" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="Pull request or push to main" vertex="1">
-          <mxGeometry height="30" width="140" x="310" y="170" as="geometry" />
+        <mxCell id="p3-c22" data-relation-kind="shallow" edge="1" parent="1" source="p3-c19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c20" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c23" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" value="&lt;b&gt;StoryContent.scene&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="1185" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c24" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;spacing=10;" value="&lt;b&gt;StoryPath.player_choice&lt;/b&gt;&lt;br&gt;scene_id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="1185" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c25" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="source scene snapshot ID" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="1150" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c26" data-relation-kind="shallow" edge="1" parent="1" source="p3-c23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c24" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c27" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fff0c2;strokeColor=#c99832;fontSize=18;spacing=10;" value="&lt;b&gt;StoryContent.scene&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="1375" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c28" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;spacing=10;" value="&lt;b&gt;StoryPath.player_choice&lt;/b&gt;&lt;br&gt;destination_scene_id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="1375" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c29" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="destination snapshot ID" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="1340" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c30" data-relation-kind="shallow" edge="1" parent="1" source="p3-c27" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c28" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c31" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="1565" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c32" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;spacing=10;" value="&lt;b&gt;Recap.character_ownership&lt;/b&gt;&lt;br&gt;character_id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="1565" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c33" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="character ID" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="1530" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c34" data-relation-kind="shallow" edge="1" parent="1" source="p3-c31" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c32" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c35" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="1755" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c36" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;character_id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="1755" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c37" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="deletion target ID; may outlive character" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="1720" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c38" data-relation-kind="shallow" edge="1" parent="1" source="p3-c35" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c36" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c39" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="45" y="1945" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c40" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_deletion_character&lt;/b&gt;&lt;br&gt;character_id" vertex="1">
+          <mxGeometry height="85" width="760" x="985" y="1945" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c41" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="deletion target ID; may outlive character" vertex="1">
+          <mxGeometry height="30" width="1700" x="45" y="1910" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c42" data-relation-kind="shallow" edge="1" parent="1" source="p3-c39" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c40" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c43" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;id" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c44" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_deletion_receipt&lt;/b&gt;&lt;br&gt;character_id" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c45" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="deletion target ID; may outlive character" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c46" data-relation-kind="shallow" edge="1" parent="1" source="p3-c43" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c44" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c47" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;saga_id" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="425" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c48" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;deletion_saga_id" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="425" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c49" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="deletion lock owner" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c50" data-relation-kind="shallow" edge="1" parent="1" source="p3-c47" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c48" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c51" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;saga_id" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="615" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c52" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;spacing=10;" value="&lt;b&gt;StoryPath.character_journey&lt;/b&gt;&lt;br&gt;deletion_saga_id" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="615" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c53" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="deletion lock owner" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c54" data-relation-kind="shallow" edge="1" parent="1" source="p3-c51" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c52" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c55" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;saga_id" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="805" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c56" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;spacing=10;" value="&lt;b&gt;Recap.character_path&lt;/b&gt;&lt;br&gt;deletion_saga_id" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="805" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c57" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="deletion lock owner" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c58" data-relation-kind="shallow" edge="1" parent="1" source="p3-c55" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c56" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c59" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;saga_id" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="995" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c60" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;spacing=10;" value="&lt;b&gt;Recap.character_ownership&lt;/b&gt;&lt;br&gt;deletion_saga_id" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="995" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c61" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="deletion lock owner" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="960" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c62" data-relation-kind="shallow" edge="1" parent="1" source="p3-c59" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c60" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c63" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=18;spacing=10;" value="&lt;b&gt;TTS.speech_job&lt;/b&gt;&lt;br&gt;content_hash" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="1185" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c64" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#fef9c3;strokeColor=#a16207;fontSize=18;spacing=10;" value="&lt;b&gt;MinIO audio object (not SQL)&lt;/b&gt;&lt;br&gt;object_key" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="1185" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c65" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="hash encoded in object key; TTS owns both" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="1150" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c66" data-relation-kind="shallow" edge="1" parent="1" source="p3-c63" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c64" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c67" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=18;spacing=10;" value="&lt;b&gt;Keycloak identity (logical contract)&lt;/b&gt;&lt;br&gt;subject" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="1375" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c68" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_profile&lt;/b&gt;&lt;br&gt;oidc_subject" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="1375" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c69" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="OIDC subject, scoped by issuer" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="1340" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c70" data-relation-kind="shallow" edge="1" parent="1" source="p3-c67" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c68" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c71" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=18;spacing=10;" value="&lt;b&gt;Keycloak identity (logical contract)&lt;/b&gt;&lt;br&gt;subject" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="1565" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c72" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;spacing=10;" value="&lt;b&gt;Account.account_deletion&lt;/b&gt;&lt;br&gt;oidc_subject" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="1565" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c73" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="OIDC deletion target" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="1530" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c74" data-relation-kind="shallow" edge="1" parent="1" source="p3-c71" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c72" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c75" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=18;spacing=10;" value="&lt;b&gt;Keycloak identity (logical contract)&lt;/b&gt;&lt;br&gt;subject" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="1755" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c76" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;spacing=10;" value="&lt;b&gt;Character.character_avatar&lt;/b&gt;&lt;br&gt;owner_subject" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="1755" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c77" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="owner subject; configured issuer trust" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="1720" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c78" data-relation-kind="shallow" edge="1" parent="1" source="p3-c75" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c76" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c79" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=18;spacing=10;" value="&lt;b&gt;Keycloak identity (logical contract)&lt;/b&gt;&lt;br&gt;subject" vertex="1">
+          <mxGeometry height="85" width="760" x="1825" y="1945" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c80" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;spacing=10;" value="&lt;b&gt;Recap.character_ownership&lt;/b&gt;&lt;br&gt;owner_subject" vertex="1">
+          <mxGeometry height="85" width="760" x="2765" y="1945" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c81" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=15;fontColor=#334155;fillColor=none;strokeColor=none;" value="cached owner subject" vertex="1">
+          <mxGeometry height="30" width="1700" x="1825" y="1910" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c82" data-relation-kind="shallow" edge="1" parent="1" source="p3-c79" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#cc3333;strokeWidth=1.4;dashed=1;endArrow=none;endFill=0;fontSize=11;fontColor=#cc3333;labelBackgroundColor=#ffffff;jettySize=auto;jumpStyle=arc;jumpSize=7;dashPattern=8 5;exitX=1;exitY=0.50000000;exitPerimeter=0;entryX=0;entryY=0.50000000;entryPerimeter=0;" target="p3-c80" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-c83" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=4;fontSize=19;fontColor=#334155;fillColor=none;strokeColor=none;" value="Identity is scoped by the trusted issuer; owner_subject is not the numeric account_profile.account_id. StoryPath.character_owner exists physically but is unused by the current flow.&lt;br&gt;The TTS hash-to-object association belongs entirely to TTS: speech/v1/&amp;lt;contentHash&amp;gt;.mp3. It does not link TTS to a character or recap row." vertex="1">
+          <mxGeometry height="140" width="3500" x="45" y="2160" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
